@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:levuvo:dialectic:notebook-update",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_version",
+    "through_seq",
+    "overview",
+    "changes"
+  ],
+  "properties": {
+    "base_version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "through_seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "overview": {
+      "type": "string",
+      "minLength": 1
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation",
+          "item_id",
+          "expected_revision",
+          "type",
+          "title",
+          "body",
+          "lifecycle",
+          "evidence_status",
+          "positions",
+          "refs",
+          "reason"
+        ],
+        "properties": {
+          "operation": {
+            "enum": [
+              "create",
+              "revise"
+            ]
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_revision": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "type": {
+            "enum": [
+              "idea",
+              "hypothesis",
+              "finding",
+              "question",
+              "evidence",
+              "disagreement",
+              "assumption",
+              "definition",
+              "proof",
+              "counterexample",
+              "experiment",
+              "risk",
+              "next_step"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lifecycle": {
+            "enum": [
+              "active",
+              "revised",
+              "rejected",
+              "resolved",
+              "unresolved"
+            ]
+          },
+          "evidence_status": {
+            "enum": [
+              "proposed",
+              "unverified",
+              "supported",
+              "contradicted",
+              "mixed",
+              "not_applicable"
+            ]
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "actor",
+                "statement",
+                "refs"
+              ],
+              "properties": {
+                "actor": {
+                  "enum": [
+                    "user",
+                    "analyst",
+                    "explorer"
+                  ]
+                },
+                "statement": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "message",
+                          "event",
+                          "source",
+                          "artifact",
+                          "brief",
+                          "knowledge"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  },
+                  "uniqueItems": true
+                }
+              }
+            }
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "message",
+                    "event",
+                    "source",
+                    "artifact",
+                    "brief",
+                    "knowledge"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "uniqueItems": true
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

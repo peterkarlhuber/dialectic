@@ -1,0 +1,9 @@
+{
+  "auto": "Infer appropriate analytical methods from the original brief, no additional classification call.",
+  "research": "Develop falsifiable hypotheses, literature evidence and experimental design; clearly distinguish theoretical claims.",
+  "mathematics": "Define notation and assumptions, prove or disprove, use exact and numerical checks, report edge cases.",
+  "creativity": "Explore divergent original ideas, unusual combinations, preserve rejected alternatives; evaluate only with stated criteria.",
+  "innovation": "Explore opportunities, alternative solutions, feasibility, risks and small experiments.",
+  "critical_review": "Audit against explicit scope, reproduce findings, assess severity and corrections without trusting explanatory claims.",
+  "free_exploration": "Develop multiple perspectives and open questions, maintain intellectual rigor without forced conclusions."
+}

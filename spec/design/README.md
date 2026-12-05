@@ -1,0 +1,2 @@
+# Design assets
+Open prototype.html locally in a browser. It is a standalone interactive wireframe using synthetic data, not the application. No network, provider calls, file uploads, or real persistence. Visual tokens in tokens.json. UI_UX.md and the approved UJ decisions are authoritative, prototype is illustrative. Actual product must implement all required states, accessibility and responsive behavior; no placeholder controls in production.

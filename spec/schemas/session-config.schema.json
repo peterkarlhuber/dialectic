@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:levuvo:dialectic:session-config",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profile",
+    "mode",
+    "initial_mode",
+    "max_rounds",
+    "max_active_ms",
+    "final_reserve_ms",
+    "final_review",
+    "observer_interval",
+    "roles",
+    "tools"
+  ],
+  "properties": {
+    "profile": {
+      "enum": [
+        "auto",
+        "research",
+        "mathematics",
+        "creativity",
+        "innovation",
+        "critical_review",
+        "free_exploration"
+      ]
+    },
+    "mode": {
+      "enum": [
+        "fixed",
+        "adaptive",
+        "manual"
+      ]
+    },
+    "initial_mode": {
+      "enum": [
+        "independent",
+        "sequential"
+      ]
+    },
+    "max_rounds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "max_active_ms": {
+      "type": "integer",
+      "minimum": 60000
+    },
+    "final_reserve_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "final_review": {
+      "type": "boolean"
+    },
+    "observer_interval": {
+      "enum": [
+        1,
+        2,
+        3,
+        5,
+        "final"
+      ]
+    },
+    "roles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "analyst",
+        "explorer",
+        "observer"
+      ],
+      "properties": {
+        "analyst": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "model",
+            "effort",
+            "prompt_version"
+          ],
+          "properties": {
+            "provider": {
+              "const": "openai"
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "effort": {
+              "type": "string",
+              "minLength": 1
+            },
+            "prompt_version": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "explorer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "model",
+            "effort",
+            "prompt_version"
+          ],
+          "properties": {
+            "provider": {
+              "const": "anthropic"
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "effort": {
+              "type": "string",
+              "minLength": 1
+            },
+            "prompt_version": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "observer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "model",
+            "effort",
+            "final_effort",
+            "prompt_version"
+          ],
+          "properties": {
+            "provider": {
+              "enum": [
+                "openai",
+                "anthropic"
+              ]
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "effort": {
+              "type": "string",
+              "minLength": 1
+            },
+            "final_effort": {
+              "type": "string",
+              "minLength": 1
+            },
+            "prompt_version": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "web",
+        "read_inputs",
+        "python",
+        "write_artifacts"
+      ],
+      "properties": {
+        "web": {
+          "type": "boolean"
+        },
+        "read_inputs": {
+          "type": "boolean"
+        },
+        "python": {
+          "type": "boolean"
+        },
+        "write_artifacts": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:levuvo:dialectic:turn",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "message_markdown",
+    "recommendation",
+    "next_step",
+    "new_insights",
+    "unresolved_issues",
+    "refs"
+  ],
+  "properties": {
+    "message_markdown": {
+      "type": "string",
+      "minLength": 1
+    },
+    "recommendation": {
+      "enum": [
+        "continue",
+        "conclude"
+      ]
+    },
+    "next_step": {
+      "type": "string"
+    },
+    "new_insights": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "unresolved_issues": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "id"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "message",
+              "event",
+              "source",
+              "artifact",
+              "brief",
+              "knowledge"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "uniqueItems": true
+    }
+  }
+}

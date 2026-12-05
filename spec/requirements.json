@@ -1,0 +1,846 @@
+{
+  "baseline": "1.0",
+  "approved": true,
+  "requirements": [
+    {
+      "id": "F-001",
+      "decision": "UJ-01",
+      "release": "V0.1",
+      "title": "Free prompt",
+      "acceptance": "Accept nonblank arbitrary text without mandatory fields; preserve exact original; blank with no files rejected.",
+      "test_id": "AT-001",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-002",
+      "decision": "UJ-04",
+      "release": "V0.1",
+      "title": "Attachments and file-only discussion",
+      "acceptance": "Upload PDF MD TXT CSV XLSX DOCX JSON code and images; validate size/type; file-only accepted; original bytes unchanged; unsupported extraction identified.",
+      "test_id": "AT-002",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-003",
+      "decision": "UJ-04",
+      "release": "V0.1",
+      "title": "Profiles",
+      "acceptance": "Auto and six selectable profiles; Auto sends topic adaptation instructions without extra classifier; chosen profile persisted.",
+      "test_id": "AT-003",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-004",
+      "decision": "UJ-04",
+      "release": "V0.1",
+      "title": "Optional goals constraints language",
+      "acceptance": "All optional values included in immutable brief; output language independent of UI.",
+      "test_id": "AT-004",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-005",
+      "decision": "UJ-05",
+      "release": "V0.1",
+      "title": "Models and effort",
+      "acceptance": "Select only verified capabilities per CLI; unsupported pair rejected before start; no silent substitution.",
+      "test_id": "AT-005",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-006",
+      "decision": "UJ-05",
+      "release": "V0.1",
+      "title": "Editable system prompts",
+      "acceptance": "Version, preview, reset and snapshot per role; edits cannot weaken enforced policy.",
+      "test_id": "AT-006",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-007",
+      "decision": "UJ-06",
+      "release": "V0.1",
+      "title": "Independent start",
+      "acceptance": "Default parallel independent initial turns; neither sees peer output/files until both committed; optional sequential mode; first round counted once.",
+      "test_id": "AT-007",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-008",
+      "decision": "UJ-06",
+      "release": "V0.1",
+      "title": "Alternating debate",
+      "acceptance": "After reveal one Analyst then one Explorer turn per round; no overlapping debate turns.",
+      "test_id": "AT-008",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-009",
+      "decision": "UJ-05",
+      "release": "V0.1",
+      "title": "Native planning tools",
+      "acceptance": "CLI determines research steps; application stores real emitted plan/tool events, no fabricated progress.",
+      "test_id": "AT-009",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-010",
+      "decision": "UJ-05",
+      "release": "V0.1",
+      "title": "Web and website access",
+      "acceptance": "Read-only research on approved public endpoints with permission; disable means blocked; demonstrate actual fetch/search in PoC.",
+      "test_id": "AT-010",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-011",
+      "decision": "UJ-05",
+      "release": "V0.1",
+      "title": "Python experiments",
+      "acceptance": "Run bounded Python calculation in isolated workspace; capture exit status and output.",
+      "test_id": "AT-011",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-012",
+      "decision": "UJ-07",
+      "release": "V0.1",
+      "title": "Result files",
+      "acceptance": "Create output only in permitted workspace; peer can read explicitly published versions and verify them.",
+      "test_id": "AT-012",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-013",
+      "decision": "UJ-06",
+      "release": "V0.1",
+      "title": "Persistent sessions",
+      "acceptance": "Store provider native IDs; resume verified or reconstruct from saved context with visible discontinuity.",
+      "test_id": "AT-013",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-014",
+      "decision": "UJ-07",
+      "release": "V0.1",
+      "title": "Streaming",
+      "acceptance": "Display actual available output incrementally; reconnect replays by event ID without duplicate messages.",
+      "test_id": "AT-014",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-015",
+      "decision": "UJ-05",
+      "release": "V0.1",
+      "title": "Modes",
+      "acceptance": "Adaptive, fixed and manual selectable; manual requires explicit next turn; fixed does not end on recommendation.",
+      "test_id": "AT-015",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-016",
+      "decision": "UJ-05",
+      "release": "V0.1",
+      "title": "Hard limits",
+      "acceptance": "Round, active-time and resource limits enforced before and during subprocesses; reserve final budget; no agent extension.",
+      "test_id": "AT-016",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-017",
+      "decision": "UJ-05",
+      "release": "V0.1",
+      "title": "Saved defaults",
+      "acceptance": "Save explicit preferences and reuse/override for next session; session snapshot not changed by later defaults.",
+      "test_id": "AT-017",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-018",
+      "decision": "UJ-08",
+      "release": "V0.1",
+      "title": "Neutral Observer",
+      "acceptance": "Third separate CLI session; no debate turns; provider configurable using existing auth.",
+      "test_id": "AT-018",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-019",
+      "decision": "UJ-08",
+      "release": "V0.1",
+      "title": "Raw event log",
+      "acceptance": "Append available sanitized messages/tool events and lifecycle transitions with provenance; no hidden thought reconstruction.",
+      "test_id": "AT-019",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-020",
+      "decision": "UJ-08",
+      "release": "V0.1",
+      "title": "Living notebook",
+      "acceptance": "Produce versioned structured notebook with atomic updates and read-only snapshots.",
+      "test_id": "AT-020",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-021",
+      "decision": "UJ-08",
+      "release": "V0.2",
+      "title": "Profile categories",
+      "acceptance": "Render research/math/creative/innovation/audit/free categories from common types and labels.",
+      "test_id": "AT-021",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-022",
+      "decision": "UJ-08",
+      "release": "V0.2",
+      "title": "Knowledge registers",
+      "acceptance": "Stable typed entries for hypotheses ideas findings evidence and questions; searchable and linked.",
+      "test_id": "AT-022",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-023",
+      "decision": "UJ-08",
+      "release": "V0.2",
+      "title": "Sources and evidence",
+      "acceptance": "Distinguish mentioned/retrieved/claim-checked; evidence references actual events/artifacts; not equate retrieval with validation.",
+      "test_id": "AT-023",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-024",
+      "decision": "UJ-08",
+      "release": "V0.2",
+      "title": "Disagreements",
+      "acceptance": "Store attributed competing positions and unresolved state even if other points agreed.",
+      "test_id": "AT-024",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-025",
+      "decision": "UJ-08",
+      "release": "V0.2",
+      "title": "Rejected ideas",
+      "acceptance": "Rejected entries retained with reason and origin, not deleted or silently overwritten.",
+      "test_id": "AT-025",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-026",
+      "decision": "UJ-08",
+      "release": "V0.2",
+      "title": "Position history",
+      "acceptance": "Display old/new position and cited reason, original contribution immutable.",
+      "test_id": "AT-026",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-027",
+      "decision": "UJ-08",
+      "release": "V0.1",
+      "title": "Stable IDs and provenance",
+      "acceptance": "Every notebook item links to existing discussion/message/event/file IDs; invalid links rejected.",
+      "test_id": "AT-027",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-028",
+      "decision": "UJ-08",
+      "release": "V0.2",
+      "title": "Historical notebook",
+      "acceptance": "View previous snapshots exactly as recorded; current update cannot mutate past snapshot.",
+      "test_id": "AT-028",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-029",
+      "decision": "UJ-08",
+      "release": "V0.2",
+      "title": "Search and pin",
+      "acceptance": "Search within notebook and pin by stable ID; pin persists through revisions.",
+      "test_id": "AT-029",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-030",
+      "decision": "UJ-08",
+      "release": "V0.1",
+      "title": "Observer cadence",
+      "acceptance": "Every 1/2/3/5 completed rounds or final only; manual refresh; coalesce duplicates.",
+      "test_id": "AT-030",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-031",
+      "decision": "UJ-08",
+      "release": "V0.1",
+      "title": "Async Observer",
+      "acceptance": "Independent job on committed watermark; serialized per notebook; debate continues unless provider concurrency requires queuing.",
+      "test_id": "AT-031",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-032",
+      "decision": "UJ-09",
+      "release": "V0.1",
+      "title": "User participation",
+      "acceptance": "Add durable messages during run/pause; deliver at next safe turn; status visible.",
+      "test_id": "AT-032",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-033",
+      "decision": "UJ-09",
+      "release": "V0.2",
+      "title": "Address agent",
+      "acceptance": "Select both/Analyst/Explorer; targeted agent receives instruction, peer gets public context after isolation barrier.",
+      "test_id": "AT-033",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-034",
+      "decision": "UJ-09",
+      "release": "V0.2",
+      "title": "Observer instruction",
+      "acceptance": "Documentation-only instruction queued to Observer, not routed as debate task.",
+      "test_id": "AT-034",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-035",
+      "decision": "UJ-09",
+      "release": "V0.2",
+      "title": "Notebook intervention",
+      "acceptance": "Choose item and action deepen/challenge/verify/revisit/experiment; attach immutable item revision.",
+      "test_id": "AT-035",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-036",
+      "decision": "UJ-09",
+      "release": "V0.2",
+      "title": "New files mid-run",
+      "acceptance": "Stage validated immutable files; deliver at safe boundary; preserve earlier manifests.",
+      "test_id": "AT-036",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-037",
+      "decision": "UJ-09",
+      "release": "V0.2",
+      "title": "Versioned direction",
+      "acceptance": "Append new goal revision with author/time; both agents receive updated objective; original unchanged.",
+      "test_id": "AT-037",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-038",
+      "decision": "UJ-09",
+      "release": "V0.1",
+      "title": "Persistent queue",
+      "acceptance": "Message commit before ack; stable idempotency key and per-recipient state survive restart.",
+      "test_id": "AT-038",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-039",
+      "decision": "UJ-09",
+      "release": "V0.2",
+      "title": "Withdraw queued",
+      "acceptance": "Withdraw/edit only before delivery claim; race handled transactionally; audit retained.",
+      "test_id": "AT-039",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-040",
+      "decision": "UJ-09",
+      "release": "V0.2",
+      "title": "Revision of instructions",
+      "acceptance": "New revision references previous delivered instruction; past work not erased.",
+      "test_id": "AT-040",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-041",
+      "decision": "UJ-09",
+      "release": "V0.1",
+      "title": "Pause interrupt resume end",
+      "acceptance": "Pause at safe boundary, interrupt cancels process group and marks partial, resume restores checkpoint, end starts finalization.",
+      "test_id": "AT-041",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-042",
+      "decision": "UJ-09",
+      "release": "V0.1",
+      "title": "Change limits",
+      "acceptance": "Only authenticated user may extend limits; validate, persist audit event and effective boundary; no hidden reset.",
+      "test_id": "AT-042",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-043",
+      "decision": "UJ-09",
+      "release": "V0.2",
+      "title": "Change cadence live",
+      "acceptance": "New cadence applies to future committed rounds; no duplicate watermark updates.",
+      "test_id": "AT-043",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-044",
+      "decision": "UJ-09",
+      "release": "V0.2",
+      "title": "Model/effort change",
+      "acceptance": "At safe boundary use supported session change or new native session and explicit context continuity notice.",
+      "test_id": "AT-044",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-045",
+      "decision": "UJ-10",
+      "release": "V0.1",
+      "title": "Profile-specific reports",
+      "acceptance": "Final Markdown and structured metadata reflect brief/profile; handle no solution, incomplete work and uncertainty.",
+      "test_id": "AT-045",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-046",
+      "decision": "UJ-10",
+      "release": "V0.1",
+      "title": "Summary and full report",
+      "acceptance": "Both generated in same synthesis; consistent evidence status and original objective.",
+      "test_id": "AT-046",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-047",
+      "decision": "UJ-10",
+      "release": "V0.3",
+      "title": "Independent reviews",
+      "acceptance": "Both receive same draft hash and frozen dataset; reviews unaware of each other; no unbounded new debate.",
+      "test_id": "AT-047",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-048",
+      "decision": "UJ-10",
+      "release": "V0.3",
+      "title": "Single revision cycle",
+      "acceptance": "Observer applies or explains each review finding; exactly one automatic revision.",
+      "test_id": "AT-048",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-049",
+      "decision": "UJ-10",
+      "release": "V0.3",
+      "title": "Optional direct synthesis",
+      "acceptance": "User can disable review; status explicitly says not reviewed; V0.1 direct mode clearly marked.",
+      "test_id": "AT-049",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-050",
+      "decision": "UJ-10",
+      "release": "V0.3",
+      "title": "Structured review findings",
+      "acceptance": "IDs severity evidence references proposed change and disposition; invalid output safely handled.",
+      "test_id": "AT-050",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-051",
+      "decision": "UJ-10",
+      "release": "V0.1",
+      "title": "Evidence and review status",
+      "acceptance": "Report labels proposed/unverified/supported/contradicted and review status; no false validity or quality scores.",
+      "test_id": "AT-051",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-052",
+      "decision": "UJ-10",
+      "release": "V0.1",
+      "title": "Remaining disagreements",
+      "acceptance": "Report includes unresolved conflicting positions and limits with traceable references.",
+      "test_id": "AT-052",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-053",
+      "decision": "UJ-10",
+      "release": "V0.3",
+      "title": "Idea provenance",
+      "acceptance": "Distinguish existing literature, original user input and new discussion ideas; novelty not claimed without evidence.",
+      "test_id": "AT-053",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-054",
+      "decision": "UJ-10",
+      "release": "V0.3",
+      "title": "Report revisions",
+      "acceptance": "Store immutable prior published versions; targeted revision creates new version with reason.",
+      "test_id": "AT-054",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-055",
+      "decision": "UJ-10",
+      "release": "V0.1",
+      "title": "HTML reader",
+      "acceptance": "Safe responsive rendered report with headings, math, code, tables, links.",
+      "test_id": "AT-055",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-056",
+      "decision": "UJ-10",
+      "release": "V0.3",
+      "title": "Document exports",
+      "acceptance": "PDF DOCX MD JSON exports contain report metadata and correct content; verify openability, formulas and provenance; V0.1 MD/JSON.",
+      "test_id": "AT-056",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-057",
+      "decision": "UJ-10",
+      "release": "V0.3",
+      "title": "ZIP research package",
+      "acceptance": "Manifest with checksums, requested transcript notebook references artifacts and reports; no auth material or path traversal.",
+      "test_id": "AT-057",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-058",
+      "decision": "UJ-11",
+      "release": "V0.1",
+      "title": "Library",
+      "acceptance": "List owned discussions with status title profile date; open previous work after restart.",
+      "test_id": "AT-058",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-059",
+      "decision": "UJ-11",
+      "release": "V0.4",
+      "title": "Full text search",
+      "acceptance": "FTS5 indexes prompt messages notebook reports; test matching and deletion cleanup; V0.1 title search.",
+      "test_id": "AT-059",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-060",
+      "decision": "UJ-11",
+      "release": "V0.4",
+      "title": "Organization",
+      "acceptance": "Favorites tags filters and sort persisted and combinable.",
+      "test_id": "AT-060",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-061",
+      "decision": "UJ-11",
+      "release": "V0.4",
+      "title": "Archive restore",
+      "acceptance": "Archived records excluded by default, restorable without data loss.",
+      "test_id": "AT-061",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-062",
+      "decision": "UJ-11",
+      "release": "V0.4",
+      "title": "Controlled deletion",
+      "acceptance": "Explicit confirm and show affected snapshots/branches; no cascade to child discussions; clean index and files safely.",
+      "test_id": "AT-062",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-063",
+      "decision": "UJ-11",
+      "release": "V0.4",
+      "title": "Reopen completed",
+      "acceptance": "Explicit additional limits; previous reports and round counts preserved; new epoch/session recovery visible.",
+      "test_id": "AT-063",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-064",
+      "decision": "UJ-11",
+      "release": "V0.4",
+      "title": "Branching",
+      "acceptance": "Create fresh draft from parent version; new IDs, sessions, notebook and report.",
+      "test_id": "AT-064",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-065",
+      "decision": "UJ-11",
+      "release": "V0.4",
+      "title": "Branch from item",
+      "acceptance": "From hypothesis idea question finding rejected item or message; origin revision retained.",
+      "test_id": "AT-065",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-066",
+      "decision": "UJ-11",
+      "release": "V0.4",
+      "title": "Selective context",
+      "acceptance": "Minimal Relevant Complete presets plus custom items/files; review selected context before launch.",
+      "test_id": "AT-066",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-067",
+      "decision": "UJ-11",
+      "release": "V0.4",
+      "title": "Immutable snapshots",
+      "acceptance": "Parent later edit/deletion cannot mutate transferred snapshot; retained local copy and manifest.",
+      "test_id": "AT-067",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-068",
+      "decision": "UJ-11",
+      "release": "V0.4",
+      "title": "Discovery map",
+      "acceptance": "List and simple accessible tree of parent-child links, no graph DB; missing parent shown explicitly.",
+      "test_id": "AT-068",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-069",
+      "decision": "UJ-11",
+      "release": "V0.4",
+      "title": "Backup restore",
+      "acceptance": "Consistent DB+files snapshot, checksum and schema version; restore into empty staging and verify; secrets excluded.",
+      "test_id": "AT-069",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-070",
+      "decision": "UJ-02",
+      "release": "V0.1",
+      "title": "Smart setup",
+      "acceptance": "Guided environment connections preferences; errors actionable; no fake ready state.",
+      "test_id": "AT-070",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-071",
+      "decision": "UJ-02",
+      "release": "V0.1",
+      "title": "CLI checks",
+      "acceptance": "Check version auth Python workspace network capabilities and show verified/unknown/fail.",
+      "test_id": "AT-071",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-072",
+      "decision": "UJ-02",
+      "release": "V0.1",
+      "title": "Official authentication",
+      "acceptance": "Supported native login on server; no pasted tokens in UI, no automatic paid API fallback.",
+      "test_id": "AT-072",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-073",
+      "decision": "UJ-03",
+      "release": "V0.1",
+      "title": "Discovery studio",
+      "acceptance": "Central prompt with attachment, profiles and recent sessions, collapsible nav.",
+      "test_id": "AT-073",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-074",
+      "decision": "UJ-07",
+      "release": "V0.1",
+      "title": "Research workspace",
+      "acceptance": "Chronological main stream and toggleable notebook sidebar/mobile tab.",
+      "test_id": "AT-074",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-075",
+      "decision": "UJ-07",
+      "release": "V0.1",
+      "title": "Rich rendering",
+      "acceptance": "Sanitized Markdown tables fenced code and math; escape dangerous HTML and URL schemes.",
+      "test_id": "AT-075",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-076",
+      "decision": "UJ-07",
+      "release": "V0.1",
+      "title": "Tool activities",
+      "acceptance": "Expandable provider event summaries and errors; distinguish actual vs unavailable.",
+      "test_id": "AT-076",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-077",
+      "decision": "UJ-07",
+      "release": "V0.2",
+      "title": "File/source views",
+      "acceptance": "Session-scoped lists with safe preview/download and jump to originating turn.",
+      "test_id": "AT-077",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-078",
+      "decision": "UJ-07",
+      "release": "V0.2",
+      "title": "Versioned artifacts",
+      "acceptance": "Immutable content hash and parent version; no invisible overwrite; published peer access read-only.",
+      "test_id": "AT-078",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-079",
+      "decision": "UJ-03",
+      "release": "V0.1",
+      "title": "Responsive",
+      "acceptance": "320px mobile through desktop without horizontal page overflow; keyboard and touch navigation.",
+      "test_id": "AT-079",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-080",
+      "decision": "UJ-03",
+      "release": "V0.1",
+      "title": "Theme",
+      "acceptance": "Light dark system setting persisted; test contrast and non-color role identifiers.",
+      "test_id": "AT-080",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-081",
+      "decision": "UJ-07",
+      "release": "V0.1",
+      "title": "Server execution",
+      "acceptance": "Close browser/disconnect, server run continues within authorized limits; no reliance on client timers.",
+      "test_id": "AT-081",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-082",
+      "decision": "UJ-07",
+      "release": "V0.1",
+      "title": "Reconnect",
+      "acceptance": "SSE cursor replay and state snapshot after connection loss; no duplicates or lost committed turns.",
+      "test_id": "AT-082",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-083",
+      "decision": "UJ-02",
+      "release": "V0.1",
+      "title": "System status",
+      "acceptance": "Show capability, auth, quota, errors, pause, recovery and actionable details without leaking secrets.",
+      "test_id": "AT-083",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    },
+    {
+      "id": "F-084",
+      "decision": "UJ-01",
+      "release": "V0.1",
+      "title": "Deployment",
+      "acceptance": "Docker Compose on private Tailscale endpoint only; restart persistence, no public binding; verify ARM64/AMD64 support.",
+      "test_id": "AT-084",
+      "required_for": "V1.0",
+      "status": "not_implemented"
+    }
+  ]
+}

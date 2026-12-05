@@ -1,0 +1,27 @@
+# Approved decisions and user journey
+All options B explicitly approved by owner; overall approval granted Dec 5 2026.
+| ID | Choice | binding intent |
+|---|---|---|
+| UJ-01 | Self-hosted web app | central Docker deployment, private Tailscale, browser mobile and desktop |
+| UJ-02 | Smart Setup | guided environment, official CLI auth, preferences, advanced later |
+| UJ-03 | Discovery Studio | central input, optional profiles, recent work, collapsible nav |
+| UJ-04 | Adaptive Discussion Brief | prompt and/or files, optional goals, language constraints, no mandatory form, original preserved |
+| UJ-05 | Controlled Autonomy | quick/balanced/deep, fixed/adaptive/manual, user limits and tool permission enforcement |
+| UJ-06 | Independent Exploration & Mutual Reveal | separated parallel first round, optional sequential, commit both before reveal |
+| UJ-07 | Adaptive Research Workspace | chronological debate, actual tool events, collapsible Observer, files/sources, mobile, reconnect |
+| UJ-08 | Living Knowledge Notebook | neutral third CLI, versioned structured knowledge, provenance, revisions, dissent, search pin and cadence |
+| UJ-09 | Human-in-the-Loop Discovery | address agents, intervene from items, files, change goals/limits, pause interrupt resume end |
+| UJ-10 | Reviewed Knowledge Product | observer draft, independent reviews by both, one revision, optional direct, versioned portable reports |
+| UJ-11 | Connected Discovery Library | search organization, resume reopen, branch with explicit frozen context, lineage and backups |
+## Journey
+1 Connect: check environment, authenticate separately, choose defaults.
+2 Discover: prompt, profiles, recent discussions and library.
+3 Describe: exact input and attachments, optional brief metadata.
+4 Configure: presets, agent settings, tools, caps, observer, review reserve.
+5 Explore: preflight, independent initial contributions, reveal.
+6 Discuss: streaming alternating contributions; sources and artifacts accessible.
+7 Understand: parallel observer updates and historical notebook.
+8 Intervene: public targeted input, queue, goal and budget control.
+9 Synthesize: final snapshot, draft, optional independent reviews, revision, export.
+10 Rediscover: search, resume or reopen, branch from snapshot/item, backup.
+Stages 6–8 interleave. User may leave browser; server maintains bounded work. Approval does not prove technical capabilities. Names/model IDs, default time budgets, schema and phase allocation are implementation proposals subject to PoC, not authority to change scope.

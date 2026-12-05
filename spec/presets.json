@@ -1,0 +1,39 @@
+{
+  "note": "Proposed starting defaults; validate provider capability IDs and budget before launch. Time is total active cap, including finalization. Efforts are display labels, not CLI arguments.",
+  "quick": {
+    "mode": "adaptive",
+    "max_rounds": 3,
+    "max_active_minutes": 15,
+    "final_reserve_minutes": 5,
+    "analyst_effort": "Medium",
+    "explorer_effort": "Low",
+    "observer_effort": "Low",
+    "final_effort": "Medium",
+    "observer_interval": "final",
+    "final_review": true
+  },
+  "balanced": {
+    "mode": "adaptive",
+    "max_rounds": 8,
+    "max_active_minutes": 60,
+    "final_reserve_minutes": 15,
+    "analyst_effort": "High",
+    "explorer_effort": "Medium",
+    "observer_effort": "Medium",
+    "final_effort": "High",
+    "observer_interval": 2,
+    "final_review": true
+  },
+  "deep": {
+    "mode": "adaptive",
+    "max_rounds": 15,
+    "max_active_minutes": 180,
+    "final_reserve_minutes": 30,
+    "analyst_effort": "Extra High",
+    "explorer_effort": "High",
+    "observer_effort": "Medium",
+    "final_effort": "High",
+    "observer_interval": 2,
+    "final_review": true
+  }
+}

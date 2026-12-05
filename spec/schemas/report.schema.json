@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:levuvo:dialectic:report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "title",
+    "profile",
+    "through_seq",
+    "summary_markdown",
+    "report_markdown",
+    "limitations",
+    "unresolved_questions",
+    "refs",
+    "review_dispositions"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profile": {
+      "enum": [
+        "auto",
+        "research",
+        "mathematics",
+        "creativity",
+        "innovation",
+        "critical_review",
+        "free_exploration"
+      ]
+    },
+    "through_seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "summary_markdown": {
+      "type": "string",
+      "minLength": 1
+    },
+    "report_markdown": {
+      "type": "string",
+      "minLength": 1
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "unresolved_questions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "id"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "message",
+              "event",
+              "source",
+              "artifact",
+              "brief",
+              "knowledge"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "uniqueItems": true
+    },
+    "review_dispositions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "finding_id",
+          "status",
+          "reason",
+          "refs"
+        ],
+        "properties": {
+          "finding_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "applied",
+              "partially_applied",
+              "unresolved",
+              "rejected_with_reason"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "message",
+                    "event",
+                    "source",
+                    "artifact",
+                    "brief",
+                    "knowledge"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    }
+  }
+}
