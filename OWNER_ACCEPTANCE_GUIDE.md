@@ -3,6 +3,11 @@
 Your steps only, in order. Everything else is done. Each step says what it costs and what "good" looks like.
 If a step fails, stop and send the printed output (it never contains tokens).
 
+Every `scripts/dialectic.sh` step ends with a clear exit code (`echo $?` right after it): **0** = fully succeeded,
+**1** = error or failed check, **3** = live gates skipped (that is *not* a success), **4** = app running but not
+ready for agent turns (no valid security clearance). `scripts/dialectic.sh all` stops at the first step that is not 0.
+Every step can be repeated: `deploy/.env`, your data, sign-ins and the database are kept.
+
 You need: your Linux server (AMD64 or ARM64) with Docker Engine ≥ 24, Docker Compose ≥ 2.20, Node.js 22, Git and
 Tailscale (signed in). Your ChatGPT and Claude subscriptions. About 60–90 minutes in total.
 
@@ -32,9 +37,13 @@ Good: both sign-ins end without an error; running `login` again says "already si
 ```sh
 scripts/dialectic.sh poc
 ```
-First the offline sandbox checks (must be 15× PASS), then it **asks** before starting the live gates.
-Good: P01–P10, P12, P14 show PASS; `evidence/poc/REPORT.md` is written; the P13 check shows PASS for ports,
-volumes and "no Tailscale Funnel".
+First the offline sandbox checks (must be 15× PASS, otherwise it stops), then it **asks** before starting the live
+gates (answering "no" ends with exit 3: nothing verified).
+Good: exit 0; P01–P10, P12, P14 show PASS; `evidence/poc/REPORT.md` is written; the P13 check shows PASS for ports,
+volumes and "no Tailscale Funnel". Any FAIL ends with exit 1 and the release stays blocked.
+**P12** decides the Observer mode: it runs two sessions of your subscriptions at the same time. PASS → the Observer
+works in parallel with the debate (default). If P12 shows that your plan refuses parallel sessions, set
+`DIALECTIC_OBSERVER_PARALLEL=0` in `deploy/.env` and run step 5 again: the Observer then runs between debate turns.
 Then send the evidence back (only the JSON summaries and the report: the PoC test prompts and answers, no credentials; raw event captures stay on the server):
 ```sh
 git checkout -b owner-evidence && git add -f evidence/poc/live-*/*.json evidence/poc/REPORT.md \
@@ -47,7 +56,8 @@ scripts/dialectic.sh up
 ```
 Asks once for your Dialectic passphrase (≥ 12 characters), starts the app on 127.0.0.1 only, imports the security
 clearance from your P09 evidence and publishes it inside your tailnet with Tailscale Serve (never Funnel).
-Good: `security clearance granted` and the printed `https://<host>.<tailnet>.ts.net` opens the sign-in page.
+Good: exit 0, `security clearance granted`, `app running and ready.`, and the printed `https://<host>.<tailnet>.ts.net`
+opens the sign-in page. Exit 4 means the app runs but agent turns stay blocked (no valid clearance).
 If the clearance is refused, the message says what differs (for example: the image was rebuilt after the PoC);
 re-run step 4, then step 5.
 
@@ -60,6 +70,10 @@ In the app: **Setup → Run checks** (all green) → save defaults. Then one *Qu
 profiles (for example mathematics and research). For one of them also: send a message to one agent, End, read the
 reviewed report, export PDF and ZIP, reopen it once, and create one branch.
 Good: both reports are labelled "Reviewed by Analyst and Explorer", exports open, nothing shows "BLOCKED".
+**Parallel Observer (F-031):** in one discussion with Observer cadence "every round", watch the notebook sidebar
+during the debate. Good: "Observer is updating the notebook in the background — the discussion continues." appears
+while an Analyst/Explorer turn is running at the same time, and the notebook version rises without the debate waiting.
+(With `DIALECTIC_OBSERVER_PARALLEL=0` the update runs between turns instead.)
 
 ## 8. Backup and restore rehearsal (10 min)
 Settings → *Create backup now*. Then follow `BACKUP_RESTORE_GUIDE.md` → "Verified restore" (restore into an empty staging
@@ -71,4 +85,6 @@ directory and open it). Good: the restored copy shows your discussions.
   per requirement, marks live tests PASS only where your evidence shows it, and tags `v1.0.0`.
 
 Nothing in steps 1–8 sends data anywhere except to OpenAI and Anthropic through their official CLIs, and to
-websites the agents look up when you allow web access for a discussion.
+websites the agents look up when you allow web access for a discussion — only hosts on the approved research
+allowlist (`DIALECTIC_EGRESS_ALLOW_HOSTS` in `deploy/.env`, default: the two providers plus encyclopedias, arXiv,
+DOI/Crossref, PubMed, OEIS, Wolfram, StackExchange/MathOverflow, GitHub, python.org and major publishers).

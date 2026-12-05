@@ -6,7 +6,11 @@
 #   scripts/dialectic.sh poc          Phase 0 live gates; uses subscription quota, asks before it starts
 #   scripts/dialectic.sh up           start the app on 127.0.0.1, import the P09 clearance, Tailscale Serve (tailnet only)
 #   scripts/dialectic.sh status       containers, health, security clearance, P13 deployment check
-#   scripts/dialectic.sh all          install → login → poc → up
+#   scripts/dialectic.sh all          install → login → poc → up (stops at the first step that does not succeed)
+#
+# Exit codes: 0 = step fully succeeded; 1 = error / a check failed; 2 = usage; 3 = live gates skipped (not a success);
+# 4 = app running but NOT ready for agent turns (no valid security clearance). Every step can be run again safely:
+# existing deploy/.env, data, auth volumes and the database are kept.
 #
 # Never opens a public port, never enables Tailscale Funnel, never reads, prints or copies a provider token,
 # and never touches Docker resources it did not create (they carry the dialectic labels / compose project).
@@ -86,18 +90,28 @@ login() {
   else say "OpenAI Codex — official ChatGPT sign-in (device code)"; docker run --rm -it -v "$codex:/auth" -e CODEX_HOME=/auth/codex "$image" codex login --device-auth; fi
   if docker run --rm --network none -v "$claude:/auth" "$image" test -s /auth/claude/.credentials.json; then echo "Claude Code: already signed in (credentials file present; contents not read)"
   else say "Anthropic Claude Code — official claude.ai sign-in"; docker run --rm -it -v "$claude:/auth" -e CLAUDE_CONFIG_DIR=/auth/claude "$image" claude auth login; fi
-  npm run -s poc -- doctor || true
+  npm run -s poc -- doctor || echo "note: doctor reported problems (see above)"
+  # Billing guard: only a ChatGPT sign-in counts; an API-key login is a failure, not a success.
+  docker run --rm --network none -v "$codex:/auth" -e CODEX_HOME=/auth/codex "$image" codex login status 2>&1 | grep -qi chatgpt || die "Codex is not signed in with ChatGPT"
+  docker run --rm --network none -v "$claude:/auth" "$image" test -s /auth/claude/.credentials.json || die "Claude Code sign-in not completed"
+  echo "login complete. Next: scripts/dialectic.sh poc"
 }
 
 poc() {
   preflight
-  say "Offline sandbox checks (no provider call)"; npm run -s poc -- sandbox-test
+  say "Offline sandbox checks (no provider call)"; npm run -s poc -- sandbox-test || die "sandbox checks failed — live gates not started"
   say "Phase 0 live gates"
   echo "This runs ~26 small turns on YOUR ChatGPT and Claude subscriptions (no API billing)."
-  if [ "${1:-}" != "--yes" ]; then read -r -p "Start the live gates now? [y/N] " a; [ "$a" = y ] || [ "$a" = Y ] || { echo "skipped"; return 0; }; fi
-  DIALECTIC_LIVE=1 npm run -s poc -- live-test --all --i-authorize-live-calls || echo "some live gates did not pass — see the evidence directory"
-  npm run -s poc -- report
-  bash scripts/p13-deploy-check.sh || true
+  if [ "${1:-}" != "--yes" ]; then
+    read -r -p "Start the live gates now? [y/N] " a || a=
+    [ "$a" = y ] || [ "$a" = Y ] || { echo "live gates SKIPPED — nothing was verified (exit 3)"; exit 3; }
+  fi
+  local rc=0
+  DIALECTIC_LIVE=1 npm run -s poc -- live-test --all --i-authorize-live-calls || rc=$?
+  npm run -s poc -- report || rc=1
+  bash scripts/p13-deploy-check.sh || rc=1
+  [ "$rc" = 0 ] || die "some live gates or checks did NOT pass — see the evidence directory; the release stays blocked"
+  echo "all live gates passed. Next: scripts/dialectic.sh up"
 }
 
 latest_p09() { ls -1t evidence/poc/live-*/P09.live.json 2>/dev/null | head -1; }
@@ -107,29 +121,36 @@ up() {
   [ -f "$ENV" ] || die "run scripts/dialectic.sh install first"
   local data port; data=$(envval DLX_DATA_DIR); port=$(envval DLX_PORT); port=${port:-8787}
   say "Starting the app (127.0.0.1:$port only)"; compose up -d --wait app
-  if curl -fsS -H "host: 127.0.0.1:$port" "http://127.0.0.1:$port/api/session" | grep -q '"setup_required":true'; then
+  local sess; sess=$(curl -fsS -H "host: 127.0.0.1:$port" "http://127.0.0.1:$port/api/session") || die "the app does not answer on 127.0.0.1:$port"
+  if printf '%s' "$sess" | grep -q '"setup_required":true'; then
     say "Owner passphrase (at least 12 characters; typed, not shown)"
     read -rs -p "Passphrase: " pw; echo; [ ${#pw} -ge 12 ] || die "passphrase too short"
     printf '%s' "$pw" | compose exec -T app node --disable-warning=ExperimentalWarning server/src/main.ts set-password >/dev/null; unset pw
   fi
-  local ev; ev=$(latest_p09)
+  local ev ready=0; ev=$(latest_p09)
   if [ -n "$ev" ]; then
     say "Security clearance from $ev"
     mkdir -p "$data/evidence"; cp "$ev" "$data/evidence/P09.live.json"
-    compose exec -T app node --disable-warning=ExperimentalWarning server/src/main.ts clearance import "$data/evidence/P09.live.json" || echo "clearance NOT granted — agent turns stay blocked (see the message above)"
-  else echo "No live P09 evidence yet: the app runs, but agent turns stay blocked until 'scripts/dialectic.sh poc' passes P09."; fi
+    if compose exec -T app node --disable-warning=ExperimentalWarning server/src/main.ts clearance import "$data/evidence/P09.live.json"; then ready=1
+    else echo "clearance NOT granted — agent turns stay blocked (see the message above)"; fi
+  else echo "No live P09 evidence yet: agent turns stay blocked until 'scripts/dialectic.sh poc' passes P09."; fi
   if command -v tailscale >/dev/null; then
-    tailscale funnel status 2>/dev/null | grep -qi 'funnel on' && die "Tailscale Funnel is ON — turn it off (tailscale funnel reset); Dialectic must stay private"
-    say "Tailscale Serve (tailnet only, HTTPS)"; sudo tailscale serve --bg --https=443 "http://127.0.0.1:$port" >/dev/null && echo "open https://$(ts_field host)"
+    if tailscale funnel status 2>/dev/null | grep -qi 'funnel on'; then die "Tailscale Funnel is ON — turn it off (tailscale funnel reset); Dialectic must stay private"; fi
+    say "Tailscale Serve (tailnet only, HTTPS)"
+    sudo tailscale serve --bg --https=443 "http://127.0.0.1:$port" >/dev/null || die "tailscale serve failed"
+    echo "open https://$(ts_field host)"
   else echo "Tailscale not found: the app is reachable only on this host (127.0.0.1:$port)."; fi
+  [ "$ready" = 1 ] || { echo "app is running but NOT ready for agent turns (no valid security clearance) — exit 4"; exit 4; }
+  echo "app running and ready."
 }
 
 status() {
   compose ps
-  local port; port=$(envval DLX_PORT); port=${port:-8787}
-  curl -fsS -H "host: 127.0.0.1:$port" "http://127.0.0.1:$port/api/health" && echo || echo "health: not reachable"
-  compose exec -T app node --disable-warning=ExperimentalWarning server/src/main.ts clearance status || true
-  bash scripts/p13-deploy-check.sh || true
+  local port rc=0; port=$(envval DLX_PORT); port=${port:-8787}
+  if curl -fsS -H "host: 127.0.0.1:$port" "http://127.0.0.1:$port/api/health"; then echo; else echo "health: not reachable"; rc=1; fi
+  compose exec -T app node --disable-warning=ExperimentalWarning server/src/main.ts clearance status || { [ "$rc" = 1 ] || rc=4; }
+  bash scripts/p13-deploy-check.sh || rc=1
+  return "$rc"
 }
 
 loadenv
