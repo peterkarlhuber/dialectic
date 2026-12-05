@@ -76,3 +76,23 @@ test('T-STATE: a failing step inside a transaction leaves no partial state or ev
   assert.throws(() => transition(db, id, 'reveal', { actor: 'c' }));
   assert.equal(eventsAfter(db, id, 0).length, before);
 });
+
+test('existing database is backed up before pending migrations run', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { mkdtempSync, readdirSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { MIGRATIONS } = await import('../src/migrations.ts');
+  const { migrate } = await import('../src/db.ts');
+  const dir = mkdtempSync(join(tmpdir(), 'dlx-mig-'));
+  const raw = new DatabaseSync(join(dir, 'db.sqlite'));
+  raw.exec('CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)');
+  raw.exec(MIGRATIONS[0]!); raw.prepare('INSERT INTO schema_migrations VALUES (1, ?)').run(new Date().toISOString());
+  migrate(raw, dir);
+  const backups = readdirSync(dir).filter((f) => f.startsWith('pre-migrate-v1-'));
+  assert.equal(backups.length, 1);
+  const b = new DatabaseSync(join(dir, backups[0]!));
+  assert.equal((b.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number }).v, 1);
+  migrate(raw, dir); // no pending migrations → no new backup
+  assert.equal(readdirSync(dir).filter((f) => f.startsWith('pre-migrate')).length, 1);
+});

@@ -34,7 +34,7 @@ const rows = spec.requirements.map((r) => {
     work_package: wpOf(r), acceptance: r.acceptance, test_ids: [r.test_id],
     status: p.status ?? 'NOT_STARTED', source_files: p.source_files ?? [], test_result: p.test_result ?? 'NOT_RUN',
     evidence: p.evidence ?? [], open_findings: p.open_findings ?? [], limitations: p.limitations ?? [],
-    poc_groundwork: GROUNDWORK[r.id] ?? p.poc_groundwork ?? null,
+    poc_groundwork: GROUNDWORK[r.id] ?? p.poc_groundwork ?? null, notes: p.notes ?? null,
   };
 });
 const unassigned = rows.filter((r) => r.work_package === 'UNASSIGNED').map((r) => r.id);

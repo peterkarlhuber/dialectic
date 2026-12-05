@@ -12,8 +12,9 @@
   ],
   "rule": "VERIFIED only when the acceptance test was executed and passed with recorded evidence; real-provider behaviour requires real-provider evidence.",
   "summary": {
-    "NOT_STARTED": 80,
-    "IN_PROGRESS": 4
+    "IN_PROGRESS": 3,
+    "NOT_STARTED": 79,
+    "IMPLEMENTED": 2
   },
   "requirements": [
     {
@@ -27,13 +28,16 @@
       "test_ids": [
         "AT-001"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/app.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": "Text prompt preserved exactly + blank rejection; file-only briefs in W2."
     },
     {
       "id": "F-002",
@@ -52,7 +56,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-003",
@@ -71,7 +76,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-004",
@@ -90,7 +96,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-005",
@@ -109,7 +116,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": "poc/src/adapters/* reject unsupported effort values; P02 tests bogus model (no substitution)"
+      "poc_groundwork": "poc/src/adapters/* reject unsupported effort values; P02 tests bogus model (no substitution)",
+      "notes": null
     },
     {
       "id": "F-006",
@@ -128,7 +136,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-007",
@@ -147,7 +156,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-008",
@@ -166,7 +176,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-009",
@@ -185,7 +196,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": "poc adapters normalize real plan/tool events only (P07)"
+      "poc_groundwork": "poc adapters normalize real plan/tool events only (P07)",
+      "notes": null
     },
     {
       "id": "F-010",
@@ -204,7 +216,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": "P03 live gate; egress proxy (P09)"
+      "poc_groundwork": "P03 live gate; egress proxy (P09)",
+      "notes": null
     },
     {
       "id": "F-011",
@@ -223,7 +236,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": "P04 live gate; native sandbox Python verified offline (sandbox-test)"
+      "poc_groundwork": "P04 live gate; native sandbox Python verified offline (sandbox-test)",
+      "notes": null
     },
     {
       "id": "F-012",
@@ -242,7 +256,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-013",
@@ -261,7 +276,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": "P06 live gate (native resume)"
+      "poc_groundwork": "P06 live gate (native resume)",
+      "notes": null
     },
     {
       "id": "F-014",
@@ -280,7 +296,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": "P07 stream normalization"
+      "poc_groundwork": "P07 stream normalization",
+      "notes": null
     },
     {
       "id": "F-015",
@@ -299,7 +316,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-016",
@@ -318,7 +336,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": "poc/src/budget.ts + runner deadlines (P10/P12)"
+      "poc_groundwork": "poc/src/budget.ts + runner deadlines (P10/P12)",
+      "notes": null
     },
     {
       "id": "F-017",
@@ -337,7 +356,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-018",
@@ -356,7 +376,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": "P12 live gate (observer concurrency)"
+      "poc_groundwork": "P12 live gate (observer concurrency)",
+      "notes": null
     },
     {
       "id": "F-019",
@@ -375,17 +396,14 @@
       ],
       "test_result": "NOT_RUN",
       "evidence": [
-        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) \u2014 not an acceptance-test pass"
+        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) — not an acceptance-test pass"
       ],
       "open_findings": [],
       "limitations": [
         "Append-only sanitized journal with per-discussion seq; provider-event ingestion pending (W3)."
       ],
       "poc_groundwork": "poc/src/redact.ts + normalized events",
-      "tests_partial": [
-        "server/test/state.test.ts",
-        "server/test/sse.test.ts"
-      ]
+      "notes": "Lifecycle journal done; provider tool/message events arrive with W3 adapters."
     },
     {
       "id": "F-020",
@@ -404,7 +422,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-021",
@@ -423,7 +442,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-022",
@@ -442,7 +462,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-023",
@@ -461,7 +482,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-024",
@@ -480,7 +502,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-025",
@@ -499,7 +522,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-026",
@@ -518,7 +542,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-027",
@@ -537,7 +562,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-028",
@@ -556,7 +582,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-029",
@@ -575,7 +602,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-030",
@@ -594,7 +622,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-031",
@@ -613,7 +642,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-032",
@@ -632,7 +662,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-033",
@@ -651,7 +682,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-034",
@@ -670,7 +702,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-035",
@@ -689,7 +722,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-036",
@@ -708,7 +742,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-037",
@@ -727,7 +762,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-038",
@@ -740,22 +776,23 @@
       "test_ids": [
         "AT-038"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
-        "server/src/interventions.ts"
+        "server/src/interventions.ts",
+        "server/src/app.ts",
+        "server/test/queue.test.ts",
+        "server/test/app.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [
-        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) \u2014 not an acceptance-test pass"
+        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) — not an acceptance-test pass"
       ],
       "open_findings": [],
       "limitations": [
         "Durable idempotent per-recipient queue; REST ack path pending (W2/W3)."
       ],
       "poc_groundwork": null,
-      "tests_partial": [
-        "server/test/queue.test.ts"
-      ]
+      "notes": "Durable idempotent queue + REST; restart/recovery covered offline (queue.test.ts). Delivery to real agents pending W3/live gates."
     },
     {
       "id": "F-039",
@@ -774,7 +811,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-040",
@@ -793,7 +831,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-041",
@@ -812,7 +851,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": "runner process-group kill + container kill (P10)"
+      "poc_groundwork": "runner process-group kill + container kill (P10)",
+      "notes": null
     },
     {
       "id": "F-042",
@@ -831,7 +871,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-043",
@@ -850,7 +891,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-044",
@@ -869,7 +911,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-045",
@@ -888,7 +931,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-046",
@@ -907,7 +951,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-047",
@@ -926,7 +971,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-048",
@@ -945,7 +991,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-049",
@@ -964,7 +1011,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-050",
@@ -983,7 +1031,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-051",
@@ -1002,7 +1051,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-052",
@@ -1021,7 +1071,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-053",
@@ -1040,7 +1091,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-054",
@@ -1059,7 +1111,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-055",
@@ -1078,7 +1131,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-056",
@@ -1097,7 +1151,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-057",
@@ -1116,7 +1171,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-058",
@@ -1135,7 +1191,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-059",
@@ -1154,7 +1211,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-060",
@@ -1173,7 +1231,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-061",
@@ -1192,7 +1251,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-062",
@@ -1211,7 +1271,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-063",
@@ -1230,7 +1291,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-064",
@@ -1249,7 +1311,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-065",
@@ -1268,7 +1331,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-066",
@@ -1287,7 +1351,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-067",
@@ -1306,7 +1371,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-068",
@@ -1325,7 +1391,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-069",
@@ -1344,7 +1411,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-070",
@@ -1363,7 +1431,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-071",
@@ -1382,7 +1451,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-072",
@@ -1401,7 +1471,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": "owner login via official CLI flows only; API-key env refused (runner.ts)"
+      "poc_groundwork": "owner login via official CLI flows only; API-key env refused (runner.ts)",
+      "notes": null
     },
     {
       "id": "F-073",
@@ -1420,7 +1491,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-074",
@@ -1439,7 +1511,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-075",
@@ -1458,7 +1531,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-076",
@@ -1477,7 +1551,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-077",
@@ -1496,7 +1571,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-078",
@@ -1515,7 +1591,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-079",
@@ -1534,7 +1611,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-080",
@@ -1553,7 +1631,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-081",
@@ -1568,20 +1647,19 @@
       ],
       "status": "IN_PROGRESS",
       "source_files": [
-        "server/src/state.ts"
+        "server/src/state.ts",
+        "server/src/main.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [
-        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) \u2014 not an acceptance-test pass"
+        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) — not an acceptance-test pass"
       ],
       "open_findings": [],
       "limitations": [
         "Server-side persistent state machine; runner execution pending (W3)."
       ],
       "poc_groundwork": null,
-      "tests_partial": [
-        "server/test/state.test.ts"
-      ]
+      "notes": "Server process + state independent of client; controller execution loop in W3."
     },
     {
       "id": "F-082",
@@ -1594,23 +1672,24 @@
       "test_ids": [
         "AT-082"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
         "server/src/sse.ts",
-        "server/src/events.ts"
+        "server/src/events.ts",
+        "server/src/app.ts",
+        "server/test/sse.test.ts",
+        "server/test/app.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [
-        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) \u2014 not an acceptance-test pass"
+        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) — not an acceptance-test pass"
       ],
       "open_findings": [],
       "limitations": [
         "SSE replay/reset implemented; UI reconnect + snapshot route pending (W5)."
       ],
       "poc_groundwork": null,
-      "tests_partial": [
-        "server/test/sse.test.ts"
-      ]
+      "notes": "SSE replay/reset/live through authenticated app route; snapshot+cursor in one tx. UI reconnect pending W5."
     },
     {
       "id": "F-083",
@@ -1629,7 +1708,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": null
+      "poc_groundwork": null,
+      "notes": null
     },
     {
       "id": "F-084",
@@ -1648,7 +1728,8 @@
       "evidence": [],
       "open_findings": [],
       "limitations": [],
-      "poc_groundwork": "runner image, seccomp profile, egress proxy, scripts/p13-deploy-check.sh"
+      "poc_groundwork": "runner image, seccomp profile, egress proxy, scripts/p13-deploy-check.sh",
+      "notes": null
     }
   ]
 }

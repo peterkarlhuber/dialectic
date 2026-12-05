@@ -5,18 +5,24 @@ import { MIGRATIONS } from './migrations.ts';
 
 export type Db = DatabaseSync;
 
-export function openDb(path: string): Db {
+export function openDb(path: string, o: { backupDir?: string } = {}): Db {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA synchronous = FULL;');
-  migrate(db);
+  migrate(db, o.backupDir);
   return db;
 }
 
-export function migrate(db: Db): number {
+/** Applies pending migrations. With backupDir, an existing non-empty DB is first copied (VACUUM INTO,
+ *  consistent snapshot) so a failed or unwanted upgrade can be rolled back (DEPLOYMENT.md). */
+export function migrate(db: Db, backupDir?: string): number {
   db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)');
   const row = db.prepare('SELECT COALESCE(MAX(version), 0) AS v FROM schema_migrations').get() as { v: number };
   let v = row.v;
   if (v > MIGRATIONS.length) throw new Error(`database schema v${v} is newer than this application (v${MIGRATIONS.length})`);
+  if (backupDir && v > 0 && v < MIGRATIONS.length) {
+    const target = `${backupDir}/pre-migrate-v${v}-${new Date().toISOString().replace(/[:.]/g, '-')}.sqlite`;
+    db.prepare('VACUUM INTO ?').run(target);
+  }
   for (; v < MIGRATIONS.length; v++) {
     tx(db, () => {
       db.exec(MIGRATIONS[v]!);

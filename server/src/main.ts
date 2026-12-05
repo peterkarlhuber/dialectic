@@ -1,0 +1,59 @@
+// Server entry point. Binds to loopback only (Tailscale Serve terminates TLS and proxies to it; DEPLOYMENT.md).
+// Usage:
+//   node server/src/main.ts                 start the server
+//   node server/src/main.ts set-password    read a new owner passphrase from stdin (revokes all sessions)
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { openDb } from './db.ts';
+import { buildApp, type AppConfig } from './app.ts';
+import { setOwnerPassword } from './auth.ts';
+
+export interface ServerEnv extends AppConfig { dataDir: string; port: number; bind: string }
+
+const list = (v: string | undefined) => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
+export function loadEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
+  const port = Number(env.DLX_PORT ?? 8787);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('DLX_PORT must be a TCP port');
+  const bind = env.DLX_BIND ?? '127.0.0.1';
+  // Public exposure is forbidden; only loopback or an explicitly given private/Tailscale address is accepted.
+  if (!/^(127\.\d+\.\d+\.\d+|::1|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(bind))
+    throw new Error(`DLX_BIND=${bind} is not a loopback/private address; public binding is not allowed`);
+  const allowedHosts = list(env.DLX_ALLOWED_HOSTS);
+  if (allowedHosts.length === 0) allowedHosts.push(`127.0.0.1:${port}`, `localhost:${port}`);
+  const allowedOrigins = list(env.DLX_ALLOWED_ORIGINS);
+  if (allowedOrigins.length === 0) allowedOrigins.push(`http://127.0.0.1:${port}`, `http://localhost:${port}`);
+  return {
+    dataDir: env.DLX_DATA_DIR ?? join(process.cwd(), 'data'),
+    port, bind, allowedHosts, allowedOrigins,
+    secureCookie: env.DLX_SECURE_COOKIE !== 'false',
+    tailscaleLogin: env.DLX_TAILSCALE_LOGIN || undefined,
+  };
+}
+
+async function readStdin(): Promise<string> {
+  let s = '';
+  process.stdin.setEncoding('utf8');
+  for await (const c of process.stdin) s += c;
+  return s.replace(/\r?\n$/, '');
+}
+
+export async function main(argv = process.argv.slice(2)): Promise<void> {
+  const env = loadEnv();
+  mkdirSync(join(env.dataDir, 'backups'), { recursive: true, mode: 0o700 });
+  const db = openDb(join(env.dataDir, 'dialectic.sqlite'), { backupDir: join(env.dataDir, 'backups') });
+  if (argv[0] === 'set-password') {
+    setOwnerPassword(db, await readStdin());
+    db.close();
+    process.stdout.write('owner passphrase set; all sessions revoked\n');
+    return;
+  }
+  if (argv.length) throw new Error(`unknown command: ${argv.join(' ')}`);
+  const app = buildApp(db, env);
+  await app.listen({ port: env.port, host: env.bind });
+  process.stdout.write(`dialectic listening on ${env.bind}:${env.port}\n`);
+  const stop = async () => { await app.close(); db.close(); process.exit(0); };
+  process.once('SIGTERM', stop); process.once('SIGINT', stop);
+}
+
+if (import.meta.main) main().catch((e: Error) => { process.stderr.write(`error: ${e.message}\n`); process.exit(1); });
