@@ -20,3 +20,9 @@ Notes
 * A first sandbox-test run failed because of a harness bug (`/proc` is not mounted inside the Codex sandbox, so
   the capability check must run outside it); fixed and re-run. A first P11 run exposed a missing workspace
   ownership step and a too-coarse Codex classification; both fixed.
+
+## W1 groundwork — 2026-12-05
+| Suite | Command | Result |
+|---|---|---|
+| T-STATE (7), T-QUEUE (6), T-REPLAY (4) groundwork | `npm test` | 17/17 PASS (offline, no provider) |
+These are foundation tests, not acceptance-test passes for any F-requirement.

@@ -9,7 +9,7 @@
   },
   "scripts": {
     "poc": "node --disable-warning=ExperimentalWarning poc/src/cli.ts",
-    "test": "node --disable-warning=ExperimentalWarning --test poc/test/*.test.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test poc/test/*.test.ts server/test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json",
     "check": "npm run typecheck && npm test"
   },
