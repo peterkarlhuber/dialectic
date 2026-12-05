@@ -79,7 +79,7 @@ function sandboxTest(): number {
   const srt = docker(['image', 'inspect', 'dialectic-runner:srt-test']).code === 0 ? 'dialectic-runner:srt-test' : undefined;
   const started = new Date().toISOString();
   const checks = runSandboxChecks(cfg.image, srt);
-  for (const c of checks) console.log(`${c.status.padEnd(7)} ${c.name}`);
+  for (const c of checks) console.log(`${c.status.padEnd(7)} ${c.name}${c.status === 'FAIL' ? `\n        actual: ${c.actual.replace(/\s+/g, ' ').slice(0, 400)}` : ''}`);
   const run: GateRun = { checks, turns: [], artifacts: [], notes: [] };
   const rec = toRecord('P09', 'sandbox', runId, run, started, cliVersions(cfg.image),
     ['No provider session ran: proves the OS-level sandbox/container policy, not the behaviour of live agent tools (live P09 required).',
