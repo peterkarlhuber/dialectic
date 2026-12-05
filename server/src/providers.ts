@@ -9,7 +9,7 @@ import { runTurn, prepareDirsAsync, reapContainers, REPO, type LiveConfig } from
 import { schemaText } from '../../poc/src/schema.ts';
 import { toStrictSchema } from '../../poc/src/strict-schema.ts';
 import type { RunnerEnv } from './setup.ts';
-import type { ProviderId } from './models.ts';
+import type { ProviderId, AuthMethod } from './models.ts';
 
 export type AgentRole = 'analyst' | 'explorer' | 'observer';
 export type OutputSchema = 'turn' | 'notebook-update' | 'report' | 'review';
@@ -19,6 +19,7 @@ export interface TurnRequest {
   discussionId: string;
   role: AgentRole;
   provider: ProviderId;
+  auth: AuthMethod;                  // sign-in method chosen for this role (never switched automatically)
   model: string; effort: string;
   systemPrompt: string;              // composed policy floor + role prompt
   prompt: string;                    // turn content (brief, peer messages, interventions)
@@ -73,7 +74,7 @@ export function claudeTools(t: TurnRequest['tools']): string {
 /** Copy the runner policy files under the (host-visible) data dir; these copies are mounted AND fingerprinted. */
 export function syncRuntimeConfig(dataDir: string): string {
   const dir = join(dataDir, 'runtime-config'); mkdirSync(dir, { recursive: true });
-  for (const f of ['codex.dialectic.config.toml', 'claude.settings.json']) copyFileSync(join(REPO, 'poc', 'config', f), join(dir, f));
+  for (const f of ['codex.dialectic.config.toml', 'claude.settings.json', 'claude.api.settings.json']) copyFileSync(join(REPO, 'poc', 'config', f), join(dir, f));
   return dir;
 }
 
@@ -89,6 +90,7 @@ export class DockerRunner implements ProviderRunner {
     return {
       image: this.env.image, seccompProfile: this.env.seccompProfile,
       authVolume: { codex: this.env.authVolume.openai, claude: this.env.authVolume.anthropic },
+      apiAuthVolume: { codex: this.env.apiAuthVolume.openai, claude: this.env.apiAuthVolume.anthropic },
       network: this.env.network, proxyUrl: this.env.proxyUrl, workRoot: this.env.workRoot,
       evidenceDir: join(this.dataDir, 'raw', discussionId), models: {}, efforts: {},
       deadlineMs: 600_000, configDir: this.configDir, memory: process.env.DIALECTIC_RUNNER_MEMORY ?? '2g', cpus: process.env.DIALECTIC_RUNNER_CPUS ?? '2', pids: Number(process.env.DIALECTIC_RUNNER_PIDS ?? 256),
@@ -111,7 +113,7 @@ export class DockerRunner implements ProviderRunner {
     }
     let submitted = false;
     const o = await runTurn(cfg, {
-      label: `${r.role}-${r.runId}`, provider, role: r.role, workspace: r.workspace, inputs: r.inputs, published: r.published,
+      label: `${r.role}-${r.runId}`, provider, auth: r.auth, role: r.role, workspace: r.workspace, inputs: r.inputs, published: r.published,
       model: r.model, effort: r.effort,
       // Codex exec has no system-prompt flag: the composed prompt is sent inline ahead of the turn content.
       prompt: provider === 'codex' && !r.resumeRef ? `${r.systemPrompt}\n\n---\n\n${r.prompt}` : r.prompt,

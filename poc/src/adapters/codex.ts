@@ -95,7 +95,7 @@ export function parseCodexLine(line: string): NormalizedEvent[] {
 export function classifyCodexText(text: string): FailureReason {
   const s = text.toLowerCase();
   if (/not logged in|unauthori[sz]ed|401|invalid.*(token|credential)|login|refresh token|expired/.test(s)) return 'auth';
-  if (/usage limit|rate limit|429|quota|too many requests|limit reached/.test(s)) return 'quota';
+  if (/usage limit|rate limit|429|quota|too many requests|limit reached|billing|insufficient.*(credit|funds|balance)/.test(s)) return 'quota';
   if (/model.*(not (found|supported|available))|unsupported model|does not exist/.test(s)) return 'unsupported_model';
   if (/connection failed|error sending request|dns|lookup address|network|timed out|stream disconnected/.test(s)) return 'network';
   return 'unknown';

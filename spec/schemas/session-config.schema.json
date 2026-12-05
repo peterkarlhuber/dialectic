@@ -85,7 +85,10 @@
           ],
           "properties": {
             "provider": {
-              "const": "openai"
+              "enum": [
+                "openai",
+                "anthropic"
+              ]
             },
             "model": {
               "type": "string",
@@ -98,6 +101,13 @@
             "prompt_version": {
               "type": "string",
               "minLength": 1
+            },
+            "auth": {
+              "enum": [
+                "subscription",
+                "api"
+              ],
+              "description": "Sign-in method for this role (2026-12-05 addition). Missing = subscription."
             }
           }
         },
@@ -112,7 +122,10 @@
           ],
           "properties": {
             "provider": {
-              "const": "anthropic"
+              "enum": [
+                "openai",
+                "anthropic"
+              ]
             },
             "model": {
               "type": "string",
@@ -125,6 +138,13 @@
             "prompt_version": {
               "type": "string",
               "minLength": 1
+            },
+            "auth": {
+              "enum": [
+                "subscription",
+                "api"
+              ],
+              "description": "Sign-in method for this role (2026-12-05 addition). Missing = subscription."
             }
           }
         },
@@ -160,6 +180,13 @@
             "prompt_version": {
               "type": "string",
               "minLength": 1
+            },
+            "auth": {
+              "enum": [
+                "subscription",
+                "api"
+              ],
+              "description": "Sign-in method for this role (2026-12-05 addition). Missing = subscription."
             }
           }
         }

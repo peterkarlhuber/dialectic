@@ -7,13 +7,15 @@ import { type Db, tx, now, AppError } from './db.ts';
 import { SPEC_DIR } from '../../poc/src/schema.ts';
 import { validateBudget, plannedFinalTurns } from '../../poc/src/budget.ts';
 import { specErrors } from './validate.ts';
-import { CLI_EFFORTS, EFFORT_LABELS, MODEL_RE, type ProviderId } from './models.ts';
+import { CLI_EFFORTS, EFFORT_LABELS, MODEL_RE, AUTH_LABEL, type ProviderId, type AuthMethod, type CredentialPath } from './models.ts';
+import { missingApiKeys } from './connections.ts';
 import { getPrompt, ROLES, type Role } from './prompts.ts';
 import { getPreferences } from './preferences.ts';
 import { getDiscussion } from './state.ts';
 import { appendEvent } from './events.ts';
 
-export interface RoleCfg { provider: ProviderId; model: string; effort: string; prompt_version: string }
+/** auth: missing in configs saved before 2026-12-05 → read as 'subscription' (getConfig normalizes). */
+export interface RoleCfg { provider: ProviderId; auth?: AuthMethod; model: string; effort: string; prompt_version: string }
 export interface SessionConfig {
   profile: string; mode: 'fixed' | 'adaptive' | 'manual'; initial_mode: 'independent' | 'sequential';
   max_rounds: number; max_active_ms: number; final_reserve_ms: number; final_review: boolean;
@@ -36,17 +38,18 @@ export function draftConfig(db: Db, presetName: keyof typeof PRESETS, profile?: 
   const p = PRESETS[presetName]; if (!p) throw new AppError(400, 'bad_preset', 'unknown preset');
   const prefs = getPreferences(db);
   const pv = (r: Role) => String(getPrompt(db, r).version);
-  const obsProvider = prefs.roles.observer.provider;
+  const r = prefs.roles;
+  const role = (k: 'analyst' | 'explorer' | 'observer', effortLabel: string) => ({ provider: r[k].provider, auth: r[k].auth, model: r[k].model,
+    effort: r[k].effort || label(effortLabel, r[k].provider), prompt_version: pv(k) });
   return {
     profile: profile ?? prefs.default_profile, mode: prefs.mode, initial_mode: prefs.initial_mode,
     max_rounds: p.max_rounds, max_active_ms: p.max_active_minutes * 60_000, final_reserve_ms: p.final_reserve_minutes * 60_000,
     final_review: REVIEW_AVAILABLE && p.final_review,
     observer_interval: p.observer_interval as SessionConfig['observer_interval'],
     roles: {
-      analyst: { provider: 'openai', model: prefs.roles.analyst.model, effort: prefs.roles.analyst.effort || label(p.analyst_effort, 'openai'), prompt_version: pv('analyst') },
-      explorer: { provider: 'anthropic', model: prefs.roles.explorer.model, effort: prefs.roles.explorer.effort || label(p.explorer_effort, 'anthropic'), prompt_version: pv('explorer') },
-      observer: { provider: obsProvider, model: prefs.roles.observer.model, effort: prefs.roles.observer.effort || label(p.observer_effort, obsProvider),
-        final_effort: prefs.roles.observer.final_effort || label(p.final_effort, obsProvider), prompt_version: pv('observer') },
+      analyst: role('analyst', p.analyst_effort),
+      explorer: role('explorer', p.explorer_effort),
+      observer: { ...role('observer', p.observer_effort), final_effort: r.observer.final_effort || label(p.final_effort, r.observer.provider) },
     },
     tools: { ...prefs.tools },
   };
@@ -73,6 +76,9 @@ export function configErrors(db: Db, c: SessionConfig): string[] {
     if (!CLI_EFFORTS[prov].includes(effort)) errs.push(`${who}: effort "${effort}" is not accepted by the ${prov === 'openai' ? 'Codex' : 'Claude Code'} CLI (${CLI_EFFORTS[prov].join(', ')})`);
   }
   for (const r of ROLES) { try { getPrompt(db, r, Number(c.roles[r].prompt_version)); } catch { errs.push(`${r}: prompt version ${c.roles[r].prompt_version} does not exist`); } }
+  // An API-key role needs a stored key; there is never a fallback to the subscription (or the other way round).
+  for (const r of ROLES) if (missingApiKeys(db, [`${c.roles[r].provider}:${authOf(c.roles[r])}` as CredentialPath]).length)
+    errs.push(`${r}: uses the ${AUTH_LABEL[`${c.roles[r].provider}:api` as CredentialPath]}, but none is stored — add it in Settings → Provider connections or choose the subscription`);
   return errs;
 }
 
@@ -124,5 +130,11 @@ export function getConfig(db: Db, discussionId: string, version?: number): Store
   const r = (version === undefined
     ? db.prepare('SELECT json FROM config WHERE discussion_id = ? ORDER BY version DESC LIMIT 1').get(discussionId)
     : db.prepare('SELECT json FROM config WHERE discussion_id = ? AND version = ?').get(discussionId, version)) as { json: string } | undefined;
-  return r ? JSON.parse(r.json) : undefined;
+  if (!r) return undefined;
+  const c = JSON.parse(r.json) as StoredConfig;
+  for (const k of ['analyst', 'explorer', 'observer'] as const) c.session.roles[k].auth ??= 'subscription'; // configs saved before sign-in methods existed
+  return c;
 }
+
+/** The sign-in method of a role (explicit; never derived from availability). */
+export const authOf = (rc: RoleCfg): AuthMethod => rc.auth ?? 'subscription';
