@@ -20,12 +20,12 @@ import { AppError, type Db } from '../src/db.ts';
 import { searchLibrary, setFavorite, setTags, saveLibraryView, getLibraryView, setArchived, deletePreview, deleteDiscussion, reopen, branchSnapshot, createBranch, getBranchInfo, discoveryMap } from '../src/library.ts';
 import { createBackup, restoreBackup } from '../src/backup.ts';
 import { reindexDiscussion } from '../src/search.ts';
-import { tempDb, seedVerified } from './helpers.ts';
+import { tempDb, seedModels } from './helpers.ts';
 import { scripted, FakeClock } from './scripts.ts';
 
 interface Ctx { db: Db; c: Controller; runner: FakeRunner; clock: FakeClock; store: BlobStore; ws: Workspaces; base: string }
 function env(script?: (clock: FakeClock) => FakeScript): Ctx {
-  const { db } = tempDb(); seedVerified(db);
+  const { db } = tempDb(); seedModels(db);
   const base = mkdtempSync(join(tmpdir(), 'dlx-w8-'));
   const store = new BlobStore(join(base, 'blobs')); const clock = new FakeClock(); const ws = new Workspaces(join(base, 'work'));
   const runner = new FakeRunner(script ? script(clock) : scripted((req) => req.schema === 'turn'

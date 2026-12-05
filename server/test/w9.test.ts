@@ -23,13 +23,13 @@ import { saveSetup } from '../src/setup.ts';
 import { createExport } from '../src/exports.ts';
 import { createBackup, restoreBackup } from '../src/backup.ts';
 import type { Db } from '../src/db.ts';
-import { tempDb, seedVerified } from './helpers.ts';
+import { tempDb, seedModels } from './helpers.ts';
 import { scripted, FakeClock } from './scripts.ts';
 
 const SECRET = 'sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789'; // secret-scan: allow-fake
 interface Ctx { db: Db; path: string; c: Controller; runner: FakeRunner; store: BlobStore; base: string }
 function env(script?: (clock: FakeClock) => FakeScript): Ctx {
-  const { db, path } = tempDb(); seedVerified(db);
+  const { db, path } = tempDb(); seedModels(db);
   const base = mkdtempSync(join(tmpdir(), 'dlx-w9-')); const clock = new FakeClock();
   const store = new BlobStore(join(base, 'blobs'));
   const runner = new FakeRunner(script ? script(clock) : scripted(undefined, clock));

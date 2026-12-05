@@ -21,13 +21,13 @@ import { listFindings, requestReportRevision } from '../src/synthesis.ts';
 import { blocks, safePath } from '../src/docexport.ts';
 import { startGate } from '../src/app.ts';
 import { AppError, type Db } from '../src/db.ts';
-import { tempDb, seedVerified } from './helpers.ts';
+import { tempDb, seedModels } from './helpers.ts';
 import { scripted, FakeClock } from './scripts.ts';
 
 const require = createRequire(import.meta.url);
 interface Ctx { db: Db; c: Controller; runner: FakeRunner; clock: FakeClock; id: string; store: BlobStore }
 function setup(o: { script?: (clock: FakeClock) => FakeScript; cfg?: (c: SessionConfig) => void } = {}): Ctx {
-  const { db } = tempDb(); seedVerified(db);
+  const { db } = tempDb(); seedModels(db);
   const base = mkdtempSync(join(tmpdir(), 'dlx-w7-'));
   const store = new BlobStore(join(base, 'blobs')); const clock = new FakeClock();
   const runner = new FakeRunner(o.script ? o.script(clock) : scripted(undefined, clock));

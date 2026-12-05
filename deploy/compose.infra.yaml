@@ -1,0 +1,26 @@
+# Levuvo Dialectic — runner infrastructure (audit A04: single owner and lifecycle).
+# Owned by the Docker Compose project "dialectic": the internal runner network, the outbound network and the egress
+# proxy. Used by BOTH the PoC harness (`npm run poc -- net-up` → `docker compose -f deploy/compose.infra.yaml up -d`)
+# and the production stack (deploy/compose.yaml includes this file), so the resources are created exactly once and
+# re-running setup/upgrade is idempotent. Nothing here is published on a host port.
+name: dialectic
+
+services:
+  egress-proxy:
+    image: ${DIALECTIC_RUNNER_IMAGE:-dialectic-runner:poc}
+    container_name: dialectic-egress-proxy
+    entrypoint: ["node", "/app/egress-proxy.ts", "3128"]
+    volumes: [../poc/src/egress-proxy.ts:/app/egress-proxy.ts:ro]
+    networks: [egress, outbound]
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 256m
+    labels: { dialectic.infra: "egress-proxy" }
+
+networks:
+  egress: { name: dialectic-egress, internal: true, labels: { dialectic.infra: "runner-network" } }   # runners: no route except the proxy
+  outbound: { name: dialectic-outbound, labels: { dialectic.infra: "proxy-outbound" } }               # proxy only

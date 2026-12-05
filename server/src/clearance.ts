@@ -4,9 +4,9 @@
 //   1. was granted from a live P09 evidence record (credential isolation) with status PASS from a clean commit, and
 //   2. whose recorded environment fingerprint (Docker host, runner image = CLI versions, policy files, seccomp,
 //      runner code, network/proxy/volume/limit settings) equals the CURRENT environment.
-// Any difference invalidates it until P09 is run again. The only provider calls allowed without clearance are the
-// owner-authorized capability probes (fixed marker prompt, no tools, no discussion content) and the PoC harness itself,
-// which runs outside the app — so the PoC can always be executed (no circular dependency).
+// Any difference invalidates it until P09 is run again. Enforced at the single path to the provider (Controller.
+// runAgentTurn); start/resume/reopen check it up front only to answer the owner immediately. The PoC harness runs
+// outside the app, so the PoC itself never needs the clearance (no circular dependency).
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { type Db, now, AppError, tx } from './db.ts';

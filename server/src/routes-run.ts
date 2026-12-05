@@ -6,8 +6,6 @@ import type { Controller } from './controller.ts';
 import { latestNotebook, listReports, getReport } from './observer.ts';
 import { createExport, getExport, STATUS_LABEL, EXPORT_FORMATS, type ExportFormat } from './exports.ts';
 import type { BlobStore } from './files.ts';
-import { verifyCapability, requireAuthorization } from './probe.ts';
-import { requireClearance } from './clearance.ts';
 import { getConfig } from './config.ts';
 import { listFindings, requestReportRevision } from './synthesis.ts';
 import type { PackageOptions } from './docexport.ts';
@@ -19,16 +17,8 @@ const idParam = { type: 'object', required: ['id'], properties: { id: { type: 's
 const verQuery = { type: 'object', additionalProperties: false, properties: { version: { type: 'string', pattern: '^\\d{1,6}$' } } } as const;
 
 export function registerRunRoutes(app: FastifyInstance, db: Db, store: BlobStore, c: Controller): void {
-  app.post('/api/capabilities/verify', { schema: { body: { type: 'object', additionalProperties: false, required: ['provider', 'model', 'effort', 'authorize_live_call'], properties: {
-    provider: { enum: ['openai', 'anthropic'] }, model: { type: 'string', maxLength: 100 }, effort: { type: 'string', maxLength: 20 }, authorize_live_call: { type: 'boolean' } } } } },
-  async (req: FastifyRequest<{ Body: { provider: string; model: string; effort: string; authorize_live_call: boolean } }>) => {
-    requireAuthorization(req.body.authorize_live_call);
-    return { capability: await verifyCapability(db, c.runner, c.ws.root, req.body.provider, req.body.model, req.body.effort) };
-  });
-
   app.post('/api/discussions/:id/next', { schema: { params: idParam, body: { type: 'object', additionalProperties: false, required: ['expected_version'], properties: { expected_version: { type: 'integer', minimum: 1 } } } } },
     async (req: FastifyRequest<{ Params: { id: string }; Body: { expected_version: number } }>) => {
-      await requireClearance(c.clearance);
       const d = c.authorizeNext(req.params.id, req.body.expected_version); c.kick(d.id); return { discussion: d };
     });
 
@@ -101,7 +91,6 @@ export function registerRunRoutes(app: FastifyInstance, db: Db, store: BlobStore
     });
 
   app.post('/api/discussions/:id/notebook/refresh', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>, reply) => {
-    await requireClearance(c.clearance);
     const r = c.requestNotebookRefresh(req.params.id); c.kick(req.params.id); return reply.code(202).send(r);
   });
 
@@ -130,7 +119,6 @@ export function registerRunRoutes(app: FastifyInstance, db: Db, store: BlobStore
   app.post('/api/discussions/:id/reports/:version/revise', { schema: { params: { type: 'object', required: ['id', 'version'], properties: { id: { type: 'string', pattern: UUID }, version: { type: 'string', pattern: '^[1-9][0-9]{0,5}$' } } },
     body: { type: 'object', additionalProperties: false, required: ['reason', 'instructions', 'idempotency_key'], properties: { reason: { type: 'string', minLength: 1, maxLength: 500 }, instructions: { type: 'string', minLength: 1, maxLength: 20_000 }, idempotency_key: { type: 'string', pattern: '^[A-Za-z0-9_-]{8,128}$' } } } } },
     async (req: FastifyRequest<{ Params: { id: string; version: string }; Body: { reason: string; instructions: string; idempotency_key: string } }>, reply) => {
-      await requireClearance(c.clearance);
       const r = requestReportRevision(db, req.params.id, { reportVersion: Number(req.params.version), reason: req.body.reason, instructions: req.body.instructions, idempotencyKey: req.body.idempotency_key });
       c.kick(req.params.id);
       return reply.code(r.created ? 202 : 200).send(r);

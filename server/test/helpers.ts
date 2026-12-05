@@ -16,11 +16,8 @@ export function testDeps(dbPath: string, exec?: Exec) {
   return { store: new BlobStore(join(base, 'blobs')), runnerEnv: testRunnerEnv(base), exec };
 }
 import type { Db } from '../src/db.ts';
-import { recordCapability } from '../src/capabilities.ts';
 import { patchPreferences } from '../src/preferences.ts';
-/** Test-only: mark fake model pairs as verified (production verification needs a real call). */
-export function seedVerified(db: Db): void {
-  for (const [provider, model, effort] of [['openai', 'test-gpt', 'medium'], ['openai', 'test-gpt', 'high'], ['openai', 'test-gpt', 'xhigh'], ['anthropic', 'test-claude', 'low'], ['anthropic', 'test-claude', 'medium'], ['anthropic', 'test-claude', 'high']] as const)
-    recordCapability(db, { provider, model, effort, status: 'verified', cli_version: 'test', detail: 'TEST FIXTURE — not a real verification' });
+/** Test-only: choose fake model ids for every role (they are passed to the FakeRunner unchanged). */
+export function seedModels(db: Db): void {
   patchPreferences(db, { roles: { analyst: { model: 'test-gpt' }, explorer: { model: 'test-claude' }, observer: { provider: 'anthropic', model: 'test-claude' } } });
 }

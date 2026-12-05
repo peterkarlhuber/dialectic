@@ -43,7 +43,6 @@ export type FailureReason =
   | 'not_installed'
   | 'process'         // non-zero exit without a better classification
   | 'policy'          // refused by Dialectic before submission (security clearance, runner policy)
-  | 'model_mismatch'  // provider served a different model than requested (substitution refused)
   | 'unknown';
 
 export interface TurnResult {

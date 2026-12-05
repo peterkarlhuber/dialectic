@@ -89,20 +89,39 @@ function sandboxTest(): number {
   return rec.status === 'PASS' ? 0 : 1;
 }
 
-function netUp(): number {
-  const cfg = defaultLiveConfig(runId);
-  if (docker(['network', 'inspect', cfg.network]).code !== 0) {
-    const r = docker(['network', 'create', '--internal', cfg.network]); if (r.code !== 0) { console.error(r.err); return 1; }
+const INFRA = ['compose', '-f', join(REPO, 'deploy', 'compose.infra.yaml')];
+
+/** Docker resources named like ours but NOT owned by the "dialectic" Compose project (never deleted automatically, A04). */
+export function foreignInfra(): string[] {
+  const out: string[] = [];
+  const c = docker(['container', 'inspect', '--format', '{{index .Config.Labels "com.docker.compose.project"}}', 'dialectic-egress-proxy']);
+  if (c.code === 0 && c.out.trim() !== 'dialectic') out.push('container dialectic-egress-proxy');
+  for (const n of ['dialectic-egress', 'dialectic-outbound']) {
+    const r = docker(['network', 'inspect', '--format', '{{index .Labels "com.docker.compose.project"}}', n]);
+    if (r.code === 0 && r.out.trim() !== 'dialectic') out.push(`network ${n}`);
   }
-  docker(['rm', '-f', 'dialectic-egress-proxy']);
-  const r = docker(['run', '-d', '--name', 'dialectic-egress-proxy', '--restart', 'unless-stopped', '--user', '10001:10001', '--cap-drop', 'ALL',
-    '--security-opt', 'no-new-privileges', '--read-only', '--pids-limit', '64', '--memory', '256m',
-    '-v', `${join(REPO, 'poc', 'src', 'egress-proxy.ts')}:/app/egress-proxy.ts:ro`, '--entrypoint', 'node', cfg.image, '/app/egress-proxy.ts', '3128']);
-  if (r.code !== 0) { console.error(r.err); return 1; }
-  const c = docker(['network', 'connect', cfg.network, 'dialectic-egress-proxy']);
-  if (c.code !== 0) { console.error(c.err); return 1; }
-  console.log(`egress proxy up on ${cfg.network} as http://dialectic-egress-proxy:3128 (public :443 only, private/link-local/CGNAT refused)`);
+  return out;
+}
+
+function netUp(): number {
+  // Single owner (A04): the Compose project "dialectic" (deploy/compose.infra.yaml) creates the runner network and the
+  // egress proxy for the PoC AND production; repeated runs are idempotent and never remove foreign resources.
+  const foreign = foreignInfra();
+  if (foreign.length) {
+    console.error(`refusing: ${foreign.join(', ')} exist but are not managed by the "dialectic" Compose project (e.g. created by an older \`net-up\`).\n` +
+      'Inspect them; if they are leftovers of Dialectic, remove them yourself (docker rm -f dialectic-egress-proxy; docker network rm dialectic-egress dialectic-outbound) and run net-up again.');
+    return 1;
+  }
+  const r = spawnSync('docker', [...INFRA, 'up', '-d', '--wait'], { stdio: 'inherit', env: process.env });
+  if (r.status !== 0) return r.status ?? 1;
+  console.log('egress proxy up on dialectic-egress as http://dialectic-egress-proxy:3128 (public :443 only, private/link-local/CGNAT refused)');
   return 0;
+}
+
+function netDown(): number {
+  // Removes only resources of the Compose project (proxy + networks); volumes (auth, data) are never touched.
+  const r = spawnSync('docker', [...INFRA, 'down'], { stdio: 'inherit', env: process.env });
+  return r.status ?? 1;
 }
 
 async function liveTest(): Promise<number> {
@@ -154,7 +173,7 @@ const main = async (): Promise<number> => {
     case 'mock-test': return mockTest();
     case 'sandbox-test': return sandboxTest();
     case 'net-up': return netUp();
-    case 'net-down': { const c = defaultLiveConfig(runId); docker(['rm', '-f', 'dialectic-egress-proxy']); docker(['network', 'rm', c.network]); return 0; }
+    case 'net-down': return netDown();
     case 'live-test': return liveTest();
     case 'report': return report();
     default:

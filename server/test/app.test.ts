@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { buildApp, type AppConfig } from '../src/app.ts';
 import { setOwnerPassword } from '../src/auth.ts';
 import { appendEvent } from '../src/events.ts';
-import { tempDb, testDeps, seedVerified } from './helpers.ts';
+import { tempDb, testDeps, seedModels } from './helpers.ts';
 import { TEST_CLEARANCE, type ClearanceGuard } from '../src/clearance.ts';
 
 const HOST = 'dialectic.test';
@@ -153,7 +153,7 @@ test('actions use optimistic concurrency: stale version 409, illegal transition 
   let d = (await c('POST', '/api/discussions', { prompt: 'p' })).json().discussion;
   const noCfg = await c('POST', `/api/discussions/${d.id}/start`, { expected_version: d.version });
   assert.equal(noCfg.statusCode, 409); assert.equal(noCfg.json().error, 'config_invalid');
-  seedVerified(db);
+  seedModels(db);
   const draft = (await c('GET', '/api/config/draft?preset=quick')).json();
   assert.deepEqual(draft.errors, []);
   const put = await c('PUT', `/api/discussions/${d.id}/config`, { config: draft.config, preset: 'quick', expected_version: d.version });

@@ -17,6 +17,21 @@ web_search = "live"                  # provider-side search tool; VERIFY in P03 
 [permissions.dialectic.network]
 enabled = false                      # agent shell commands have no network; research uses provider web tools
 
+# Same policy with a READ-ONLY workspace: selected per turn with -c default_permissions="dialectic_ro" when the owner
+# disabled file writing (audit A05). Enforced by the CLI sandbox (bubblewrap), not by prompts.
+[permissions.dialectic_ro.filesystem]
+":minimal" = "read"
+"/usr/local/lib/node_modules" = "read"
+"/inputs" = "read"
+"/published" = "read"
+"/auth" = "deny"
+
+[permissions.dialectic_ro.filesystem.":workspace_roots"]
+"." = "read"
+
+[permissions.dialectic_ro.network]
+enabled = false
+
 [features]
 unbounded_connection_retries = false # observed: without this, exec waits for network forever
 apps = false

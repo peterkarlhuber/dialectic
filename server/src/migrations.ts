@@ -341,9 +341,8 @@ export const MIGRATIONS: string[] = [
   ) STRICT;
   CREATE INDEX branch_parent ON branch(parent_id);
   `,
-  /* v9 — 1.0.0-rc.1 audit: persistent security clearance log (A01); capability evidence with requested/accepted/
-     observed/verified model and effort and the new status "accepted" (A02). Earlier "verified" rows were produced by
-     a too-lenient rule (a marker reply counted as model verification) and are reset to "unknown" for re-verification. */
+  /* v9 — 1.0.0-rc.1: persistent security clearance log (audit A01). The capability table is dropped: model and effort
+     are passed unchanged to the official CLIs, which decide support (owner decision 2026-12-05). */
   `
   CREATE TABLE security_clearance (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -351,22 +350,6 @@ export const MIGRATIONS: string[] = [
     json TEXT NOT NULL,
     created_at TEXT NOT NULL
   ) STRICT;
-  CREATE TABLE capability_v9 (
-    provider TEXT NOT NULL CHECK (provider IN ('openai','anthropic')),
-    model TEXT NOT NULL,
-    effort TEXT NOT NULL,
-    status TEXT NOT NULL CHECK (status IN ('verified','accepted','unsupported','unknown')),
-    cli_version TEXT,
-    checked_at TEXT NOT NULL,
-    detail TEXT,
-    evidence_json TEXT,
-    PRIMARY KEY (provider, model, effort)
-  ) STRICT;
-  INSERT INTO capability_v9 (provider, model, effort, status, cli_version, checked_at, detail)
-    SELECT provider, model, effort, CASE WHEN status = 'verified' THEN 'unknown' ELSE status END, cli_version, checked_at,
-      CASE WHEN status = 'verified' THEN 're-verify: verification rules were tightened in 1.0.0-rc.1 (previously: ' || COALESCE(detail, '') || ')' ELSE detail END
-    FROM capability;
   DROP TABLE capability;
-  ALTER TABLE capability_v9 RENAME TO capability;
   `,
 ];

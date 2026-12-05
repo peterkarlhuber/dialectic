@@ -9,7 +9,7 @@ import { validateUpload, normalizeFilename, inspectZip } from '../src/files.ts';
 import { runSetupChecks, type Exec } from '../src/setup.ts';
 import { POLICY_FLOOR } from '../src/prompts.ts';
 import { AppError } from '../src/db.ts';
-import { tempDb, testDeps, seedVerified, testRunnerEnv } from './helpers.ts';
+import { tempDb, testDeps, seedModels, testRunnerEnv } from './helpers.ts';
 
 const HOST = 'h.test', ORIGIN = 'https://h.test', PW = 'correct horse battery staple';
 
@@ -138,18 +138,16 @@ test('AT-006: prompts versioned, previewed with enforced policy floor, reset to 
   assert.equal((await c('GET', '/api/prompts/hacker')).statusCode, 400);
 });
 
-test('AT-017 + AT-005: saved defaults feed drafts; snapshot unaffected by later defaults; unverified pairs rejected', async () => {
+test('AT-017 + AT-005: saved defaults feed drafts; snapshot unaffected by later defaults; efforts the CLI does not accept and unsafe model ids rejected', async () => {
   const { c, db } = await ctx();
   const p = (await c('GET', '/api/preferences')).json().preferences;
   assert.equal(p.theme, 'system'); assert.equal('owner_auth' in p, false);
   assert.equal((await c('PATCH', '/api/preferences', { owner_auth: 'x' })).statusCode, 400);
   const draft0 = (await c('GET', '/api/config/draft?preset=balanced')).json();
-  assert.ok(draft0.errors.some((e: string) => /no model selected/.test(e)), 'no models verified → cannot start');
-  assert.equal((await c('POST', '/api/capabilities', { provider: 'openai', model: 'gpt;rm -rf', effort: 'high' })).statusCode, 400);
-  assert.equal((await c('POST', '/api/capabilities', { provider: 'openai', model: 'gpt-x', effort: 'ultra' })).statusCode, 400);
-  const cand = (await c('POST', '/api/capabilities', { provider: 'openai', model: 'gpt-x', effort: 'high' })).json().capability;
-  assert.equal(cand.status, 'unknown', 'adding a candidate never marks it verified');
-  seedVerified(db);
+  assert.ok(draft0.errors.some((e: string) => /no model selected/.test(e)), 'no model chosen → cannot start');
+  const models = (await c('GET', '/api/models')).json();
+  assert.deepEqual(models.efforts.openai, ['minimal', 'low', 'medium', 'high', 'xhigh']); assert.ok(models.efforts.anthropic.includes('max'));
+  seedModels(db);
   await c('PATCH', '/api/preferences', { theme: 'dark', default_preset: 'quick' });
   const d = (await c('POST', '/api/discussions', { prompt: 'p' })).json().discussion;
   const draft = (await c('GET', '/api/config/draft')).json();
@@ -162,11 +160,12 @@ test('AT-017 + AT-005: saved defaults feed drafts; snapshot unaffected by later 
   assert.equal(snap.config.session.roles.analyst.model, 'test-gpt', 'snapshot unchanged by later defaults');
   assert.equal(snap.config.prompts.analyst.version, 0);
   assert.match(snap.config.prompts.analyst.sha256, /^[0-9a-f]{64}$/);
-  const bad = structuredClone(draft.config); bad.roles.analyst.model = 'unverified-model';
+  const bad = structuredClone(draft.config); bad.roles.analyst.effort = 'max'; bad.roles.explorer.model = 'x;rm -rf /';
   const put2 = (await c('PUT', `/api/discussions/${d.id}/config`, { config: bad, expected_version: put.discussion.version })).json();
-  assert.ok(put2.errors.some((e: string) => /unverified-model/.test(e)));
+  assert.ok(put2.errors.some((e: string) => /effort "max" is not accepted by the Codex CLI/.test(e)));
+  assert.ok(put2.errors.some((e: string) => /unsupported characters/.test(e)));
   const start = await c('POST', `/api/discussions/${d.id}/start`, { expected_version: put2.discussion.version });
-  assert.equal(start.json().error, 'config_invalid', 'unsupported pair rejected before start');
+  assert.equal(start.json().error, 'config_invalid', 'rejected before start');
   const r = structuredClone(draft.config); r.final_reserve_ms = r.max_active_ms;
   assert.ok((await c('PUT', `/api/discussions/${d.id}/config`, { config: r, expected_version: put2.discussion.version })).json().errors.some((e: string) => /reserve/.test(e)));
   const rv = structuredClone(draft.config); rv.final_review = true;
@@ -178,7 +177,7 @@ test('AT-017 + AT-005: saved defaults feed drafts; snapshot unaffected by later 
 
 test('config: after start only runtime-mutable fields may change, never below progress', async () => {
   const { c, db } = await ctx();
-  seedVerified(db);
+  seedModels(db);
   const d = (await c('POST', '/api/discussions', { prompt: 'p' })).json().discussion;
   const cfg = (await c('GET', '/api/config/draft?preset=quick')).json().config;
   let v = (await c('PUT', `/api/discussions/${d.id}/config`, { config: cfg, expected_version: d.version })).json().discussion.version;

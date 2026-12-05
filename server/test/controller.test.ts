@@ -13,18 +13,18 @@ import { Workspaces } from '../src/workspace.ts';
 import { BlobStore } from '../src/files.ts';
 import { observerHooks, latestNotebook, applyNotebookUpdate, getReport } from '../src/observer.ts';
 import { createWithBrief } from '../src/brief.ts';
-import { draftConfig, saveConfig, type SessionConfig } from '../src/config.ts';
+import { draftConfig, saveConfig, getConfig, type SessionConfig } from '../src/config.ts';
 import { transition, getDiscussion } from '../src/state.ts';
 import { enqueue } from '../src/interventions.ts';
 import { createExport } from '../src/exports.ts';
 import { startGate } from '../src/app.ts';
 import { AppError, type Db } from '../src/db.ts';
-import { tempDb, seedVerified } from './helpers.ts';
+import { tempDb, seedModels } from './helpers.ts';
 import { scripted, FakeClock } from './scripts.ts';
 
 interface Ctx { db: Db; c: Controller; runner: FakeRunner; clock: FakeClock; id: string; store: BlobStore }
 function setup(o: { script?: FakeScript; cfg?: (c: SessionConfig) => void; clock?: FakeClock; prompt?: string } = {}): Ctx {
-  const { db, path } = tempDb(); seedVerified(db);
+  const { db, path } = tempDb(); seedModels(db);
   const base = mkdtempSync(join(tmpdir(), 'dlx-ctl-'));
   const store = new BlobStore(join(base, 'blobs'));
   const clock = o.clock ?? new FakeClock();
@@ -347,4 +347,16 @@ test('review #5/#6: recovery fails stale running jobs; a paused refresh cannot r
   assert.equal(j.coalesced, false);
   // While that refresh is queued, starting another discussion waits.
   assert.throws(() => startGate(x.db, other.id), (e: unknown) => e instanceof AppError && (e.code === 'busy' || e.code === 'config_invalid'));
+});
+
+test('AT-005 (owner decision 2026-12-05): model/effort go unchanged to the CLI; a CLI rejection blocks with a clear message, no retry, no substitution', async () => {
+  const x = setup({ script: (req, n) => req.role === 'explorer'
+    ? { result: { status: 'failed', reason: 'unsupported_model', detail: 'model "test-claude" not available' }, submitted: false }
+    : defaultScript(req, n) });
+  const d = await start(x);
+  assert.equal(d.state, 'BLOCKED'); assert.match(String(d.block_reason), /CLI rejected the configured model or effort/);
+  const ex = x.runner.calls.filter((c) => c.role === 'explorer');
+  assert.equal(ex.length, 1, 'never retried automatically');
+  assert.equal(ex[0]!.model, 'test-claude', 'exact owner choice passed through'); assert.equal(ex[0]!.effort, getConfig(x.db, x.id)!.session.roles.explorer.effort);
+  assert.ok(x.runner.calls.every((c) => c.role !== 'explorer' || c.model === 'test-claude'), 'no substitute model tried');
 });

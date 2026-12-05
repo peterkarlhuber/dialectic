@@ -113,7 +113,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   const store = new BlobStore(join(env.dataDir, 'blobs'));
   const cs = await guard.check();
   process.stdout.write(`security clearance: ${cs.state} — ${cs.reason}\n`);
-  const controller = new Controller({ db, store, runner: new DockerRunner(rEnv, env.dataDir, guard), workspaces: new Workspaces(rEnv.workRoot), hooks: observerHooks, clearance: guard,
+  const controller = new Controller({ db, store, runner: new DockerRunner(rEnv, env.dataDir), workspaces: new Workspaces(rEnv.workRoot), hooks: observerHooks, clearance: guard,
     perTurnCapMs: Number(process.env.DIALECTIC_TURN_CAP_MS ?? 20 * 60_000) });
   const n = ensureIndexed(db);
   if (n) process.stdout.write(`search index built for ${n} discussion(s)\n`);

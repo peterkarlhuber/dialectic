@@ -158,7 +158,9 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
   if (strip.code !== 0) throw new Error(`workspace preparation failed: ${strip.err}`);
   const volName = t.authVolumeOverride ?? cfg.authVolume[t.provider];
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/.test(volName)) throw new Error('invalid volume name');
-  const mounts: string[] = ['--mount', `type=volume,src=${volName},dst=/auth`, ...bind(t.workspace, '/work', t.workspaceReadOnly === true)];
+  // File writing disabled (A05): Claude → kernel-level read-only bind mount; Codex → its read-only permission profile
+  // (bubblewrap needs to create mount points inside the workspace root, so a read-only mount would stop every command).
+  const mounts: string[] = ['--mount', `type=volume,src=${volName},dst=/auth`, ...bind(t.workspace, '/work', t.workspaceReadOnly === true && t.provider === 'claude')];
   if (t.inputs) mounts.push(...bind(t.inputs, '/inputs', true));
   if (t.published) mounts.push(...bind(t.published, '/published', true));
   const env: Record<string, string> = { ...PRIVACY_ENV, HOME: '/home/agent', TERM: 'dumb' };
@@ -169,7 +171,7 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
     env.CODEX_HOME = '/auth/codex';
     mounts.push(...bind(join(cfg.configDir ?? join(REPO, 'poc', 'config'), 'codex.dialectic.config.toml'), '/auth/codex/dialectic.config.toml', true));
     const req: CodexTurnRequest = { workspace: '/work', prompt: t.prompt, model: t.model ?? cfg.models.codex, effort: t.effort ?? cfg.efforts.codex,
-      resumeSessionId: t.resumeSessionId, webSearch: t.webSearch, shell: t.codexShell !== false };
+      resumeSessionId: t.resumeSessionId, webSearch: t.webSearch, shell: t.codexShell !== false, readOnlyWorkspace: t.workspaceReadOnly === true };
     if (t.outputSchemaHostPath) { mounts.push(...bind(t.outputSchemaHostPath, '/etc/dialectic/output.schema.json', true)); req.outputSchemaPath = '/etc/dialectic/output.schema.json'; }
     cliArgs = codexArgs(req);
   } else {

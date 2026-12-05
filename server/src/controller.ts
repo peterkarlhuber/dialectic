@@ -314,7 +314,7 @@ export class Controller {
     if (s) return s;
     const id = randomUUID();
     this.db.prepare('INSERT INTO agent_session (id, discussion_id, epoch, role, provider, workspace_id, capability_snapshot, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, d.id, d.epoch, role, provider, `e${d.epoch}/${role}`, JSON.stringify(getConfig(this.db, d.id)?.capabilities ?? {}), now());
+      .run(id, d.id, d.epoch, role, provider, `e${d.epoch}/${role}`, JSON.stringify({ model: getConfig(this.db, d.id)?.session.roles[role].model ?? null }), now());
     return { id, native_ref: null };
   }
 
@@ -373,7 +373,7 @@ export class Controller {
     const d = getDiscussion(this.db, id);
     if (d.state === 'INTERRUPTING' || d.state === 'PAUSING' || d.state === 'FINALIZING') return; // user action wins; step handles it
     const why = meta.reason === 'policy' ? `refused before submission: ${t.error ?? 'security policy'}`
-      : meta.reason === 'model_mismatch' ? `the provider answered with a different model than configured (substitution refused, output discarded): ${t.error ?? ''}`
+      : meta.reason === 'unsupported_model' ? `the CLI rejected the configured model or effort (${t.error ?? ''}) — choose another one in the run settings, then resume`
       : meta.reason === 'auth' ? 'provider login missing or expired — sign in again on the server (official CLI login), then resume'
       : meta.reason === 'quota' ? 'provider usage limit reached — resume when your subscription quota is available'
       : meta.reason === 'timeout' ? 'turn reached its time limit'

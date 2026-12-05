@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { get, put, post } from '../api.ts';
 import { ErrorNotice, Loading, useLoad } from '../ui.tsx';
-import { Checks, Capabilities, Defaults } from './Setup.tsx';
+import { Checks, Defaults } from './Setup.tsx';
 import { PROFILES } from './Studio.tsx';
 
 interface PromptV { role: string; version: number; text: string; sha256: string; is_default: boolean; created_at: string }
@@ -44,7 +44,7 @@ function Backups() {
 }
 
 export function Settings() {
-  return <div><h1>Settings</h1><Defaults /><Prompts /><Capabilities /><Checks /><Backups />
+  return <div><h1>Settings</h1><Defaults /><Prompts /><Checks /><Backups />
     <section><h2>Privacy</h2><p className="muted">No telemetry. Provider credentials stay in the official CLIs' own storage on the server; this app never reads or stores them. Inputs you attach are sent to the providers you configured.</p></section>
   </div>;
 }

@@ -5,9 +5,9 @@ import { ErrorNotice, Loading, useLoad, STATE_LABEL, fmtBytes } from '../ui.tsx'
 
 interface Fix { id: string; label: string; detail: string; action: string | null }
 interface Provider { provider: string; cli: string; auth: { status: string; detail: string; action: string | null; checked_at: string | null };
-  last_turn: { at: string; outcome: string; usage: unknown } | null; quota: { remaining: string; note: string; last_limit_at: string | null }; last_auth_failure_at: string | null; verified_models: string[] }
+  last_turn: { at: string; outcome: string; usage: unknown } | null; quota: { remaining: string; note: string; last_limit_at: string | null }; last_auth_failure_at: string | null }
 interface Status { generated_at: string; server: { uptime_s: number; node: string; schema_version: number; app_schema_version: number };
-  setup: { checked_at: string | null; ready: boolean; failing: Fix[]; unknown: Fix[] }; providers: Provider[]; capabilities: { verified: number; unverified: number };
+  setup: { checked_at: string | null; ready: boolean; failing: Fix[]; unknown: Fix[] }; providers: Provider[];
   attention: Array<{ id: string; title: string; state: string; block_reason: string | null; updated_at: string }>; recent_errors: Array<{ discussion_id: string; title: string; kind: string; at: string; message: string }>;
   recovery: { at: string; unknown_turns: number; reaped_containers: number } | null;
   storage: { database_bytes: number | null; files: number; file_bytes: number; disk: { free_bytes: number; total_bytes: number } | null; low_disk: boolean | null };
@@ -34,7 +34,7 @@ export function StatusView() {
         <p>Remaining quota: <span className="chip warn">{p.quota.remaining}</span> <small className="muted">{p.quota.note}</small></p>
         <p><small>Last usage-limit error: {when(p.quota.last_limit_at)} · last sign-in failure during a turn: {when(p.last_auth_failure_at)}</small></p>
         <p><small>Last turn: {p.last_turn ? `${when(p.last_turn.at)} (${p.last_turn.outcome === 'none' ? 'ok' : p.last_turn.outcome})` : 'none yet'}</small></p>
-        <p><small>Verified models: {p.verified_models.length ? p.verified_models.join(', ') : 'none — verify a model in Setup'}</small></p></div>)}</div>
+        </div>)}</div>
     </section>
     <section><h2>Needs attention</h2>
       {s.attention.length ? <ul className="plain">{s.attention.map((d) => <li key={d.id}><a {...linkProps(`/d/${d.id}`)}>{d.title || 'Untitled'}</a> <span className="chip">{STATE_LABEL[d.state] ?? d.state}</span>

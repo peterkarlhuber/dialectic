@@ -1,5 +1,6 @@
 // V0.2 workspace panels (UJ-07/UJ-09): files and sources (F-077/F-078, F-023), direction and mid-run files
 // (F-036/F-037), run settings at the next safe boundary (F-042/F-043/F-044), editable/revisable interventions (F-039/F-040).
+import { EFFORTS, ModelInput } from './Setup.tsx';
 import { useState } from 'react';
 import { get, post, put, patch, del, api, idempotencyKey, type Intervention, type Snapshot } from '../api.ts';
 import { ErrorNotice, Loading, RoleTag, useLoad, fmtBytes } from '../ui.tsx';
@@ -68,9 +69,7 @@ export function DirectionPanel({ id, snap, onDone }: { id: string; snap: Snapsho
   </details>;
 }
 
-interface Cap { provider: string; model: string; effort: string; status: string }
 export function RunSettings({ id, cfg, version, onDone }: { id: string; cfg: NonNullable<Snapshot['config']>['session']; version: number; onDone: () => void }) {
-  const caps = useLoad(() => get<{ capabilities: Cap[] }>('/api/capabilities'), []);
   const [c, setC] = useState(cfg); const [err, setErr] = useState<unknown>(); const [ok, setOk] = useState(false);
   const roles = ['analyst', 'explorer', 'observer'] as const;
   const set = (r: typeof roles[number], k: 'model' | 'effort', v: string) => setC({ ...c, roles: { ...c.roles, [r]: { ...c.roles[r], [k]: v } } });
@@ -82,10 +81,9 @@ export function RunSettings({ id, cfg, version, onDone }: { id: string; cfg: Non
       <div><label htmlFor="lc">Observer cadence</label><select id="lc" value={String(c.observer_interval)} onChange={(e) => setC({ ...c, observer_interval: (e.target.value === 'final' ? 'final' : Number(e.target.value)) as typeof c.observer_interval })}>
         {['1', '2', '3', '5', 'final'].map((v) => <option key={v} value={v}>{v === 'final' ? 'Final only' : `Every ${v} round(s)`}</option>)}</select></div>
     </div>
-    {caps.data && roles.map((r) => { const pv = c.roles[r].provider; const list = caps.data!.capabilities.filter((x) => x.provider === pv && x.status === 'verified');
-      const models = [...new Set(list.map((x) => x.model))]; const efforts = list.filter((x) => x.model === c.roles[r].model).map((x) => x.effort);
-      return <div key={r} className="grid2"><div><label htmlFor={`m-${r}`}>{r} model</label><select id={`m-${r}`} value={c.roles[r].model} onChange={(e) => set(r, 'model', e.target.value)}>{models.map((m) => <option key={m}>{m}</option>)}</select></div>
-        <div><label htmlFor={`e-${r}`}>{r} effort</label><select id={`e-${r}`} value={c.roles[r].effort} onChange={(e) => set(r, 'effort', e.target.value)}>{[...new Set([c.roles[r].effort, ...efforts])].map((m) => <option key={m}>{m}</option>)}</select></div></div>; })}
+    {roles.map((r) => { const pv = c.roles[r].provider as 'openai' | 'anthropic';
+      return <div key={r} className="grid2"><div><label htmlFor={`m-${r}`}>{r} model</label><ModelInput id={`m-${r}`} provider={pv} value={c.roles[r].model} onChange={(v) => set(r, 'model', v)} /></div>
+        <div><label htmlFor={`e-${r}`}>{r} effort</label><select id={`e-${r}`} value={c.roles[r].effort} onChange={(e) => set(r, 'effort', e.target.value)}>{EFFORTS[pv].map((m) => <option key={m}>{m}</option>)}</select></div></div>; })}
     <ErrorNotice error={err} />
     <div className="row end">{ok && <span className="chip ok">Saved</span>}<button onClick={async () => { setErr(undefined); setOk(false);
       try { await put(`/api/discussions/${id}/config`, { config: c, expected_version: version }); setOk(true); onDone(); } catch (e) { setErr(e); } }}>Apply at next turn</button></div>

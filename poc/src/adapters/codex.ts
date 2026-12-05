@@ -16,6 +16,7 @@ export interface CodexTurnRequest {
   profile?: string;            // CODEX_HOME/<profile>.config.toml, default "dialectic"
   webSearch?: boolean;         // false → web_search="disabled" for this turn (owner tool permission)
   shell?: boolean;             // false → shell tools off for this turn (features.shell_tool / unified_exec)
+  readOnlyWorkspace?: boolean; // true → permission profile "dialectic_ro" (workspace read-only inside the CLI sandbox)
 }
 
 const DANGEROUS = ['--dangerously-bypass-approvals-and-sandbox', 'danger-full-access', '--full-auto', '--trust'];
@@ -27,6 +28,7 @@ export function codexArgs(r: CodexTurnRequest): string[] {
   if (r.effort) a.push('-c', `model_reasoning_effort="${r.effort.replace(/[^a-z_]/gi, '')}"`);
   if (r.webSearch === false) a.push('-c', 'web_search="disabled"');
   if (r.shell === false) a.push('-c', 'features.shell_tool=false', '-c', 'features.unified_exec=false');
+  if (r.readOnlyWorkspace) a.push('-c', 'default_permissions="dialectic_ro"');
   if (r.outputSchemaPath) a.push('--output-schema', r.outputSchemaPath);
   if (r.lastMessagePath) a.push('-o', r.lastMessagePath);
   if (r.ephemeral) a.push('--ephemeral');

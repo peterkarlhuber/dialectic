@@ -11,12 +11,11 @@ import { Controller } from '../src/controller.ts';
 import { FakeRunner } from '../src/fake-runner.ts';
 import { Workspaces } from '../src/workspace.ts';
 import { observerHooks } from '../src/observer.ts';
-import { DockerRunner } from '../src/providers.ts';
 import { runSetupChecks, saveSetup } from '../src/setup.ts';
 import { evaluate, grantFromEvidence, revoke, DockerClearanceGuard, requireClearance, type ClearanceGuard, type ClearanceStatus } from '../src/clearance.ts';
 import { fingerprintDiff, type Fingerprint } from '../../poc/src/fingerprint.ts';
 import { getDiscussion } from '../src/state.ts';
-import { tempDb, testDeps, seedVerified, testRunnerEnv } from './helpers.ts';
+import { tempDb, testDeps, seedModels, testRunnerEnv } from './helpers.ts';
 import { scripted } from './scripts.ts';
 
 const FP: Fingerprint = { docker_engine_id: 'ENGINE-A', docker_arch: 'x86_64', runner_image_id: 'sha256:image1', policy_sha256: { 'codex.dialectic.config.toml': 'c1', 'claude.settings.json': 'c2', 'seccomp-bwrap.json': 'c3' },
@@ -78,8 +77,8 @@ test('A01: DockerClearanceGuard caches the fingerprint, fails closed when it can
   await assert.rejects(requireClearance(undefined), /security clearance/i, 'no guard configured → refused');
 });
 
-test('A01: start/resume/reopen/next/refresh/report-revision are refused without clearance; a revoked clearance stops a running discussion before the next submission', async () => {
-  const { db, path } = tempDb(); setOwnerPassword(db, 'pw-pw-pw-pw-pw-pw'); seedVerified(db);
+test('A01: start/resume/reopen are refused without clearance; a revoked clearance stops a running discussion before the next submission', async () => {
+  const { db, path } = tempDb(); setOwnerPassword(db, 'pw-pw-pw-pw-pw-pw'); seedModels(db);
   const deps = testDeps(path);
   const runner = new FakeRunner(scripted());
   const guard = new Switch();
@@ -102,13 +101,10 @@ test('A01: start/resume/reopen/next/refresh/report-revision are refused without 
   d = getDiscussion(db, d.id); assert.equal(d.state, 'DEBATE'); const callsBefore = runner.calls.length; assert.ok(callsBefore >= 2);
   // Clearance becomes invalid (e.g. CLI image upgraded): no further provider call through any route.
   guard.valid = false;
-  for (const [url, body] of [[`/api/discussions/${d.id}/next`, { expected_version: d.version }], [`/api/discussions/${d.id}/notebook/refresh`, undefined]] as const) {
-    const r = await c('POST', url, body); assert.equal(r.json().error, 'security_clearance_required', url);
-  }
-  // Even if the controller is woken by another path, the turn is refused before a turn row exists.
-  db.prepare('UPDATE discussion SET manual_next = 1 WHERE id = ?').run(d.id);
+  // Whatever route wakes the controller (here: manual "next"), the turn is refused before a turn row exists.
   const turnsBefore = (db.prepare('SELECT COUNT(*) AS n FROM turn WHERE discussion_id = ?').get(d.id) as { n: number }).n;
-  controller.kick(d.id); await controller.settled();
+  assert.equal((await c('POST', `/api/discussions/${d.id}/next`, { expected_version: d.version })).statusCode, 200);
+  await controller.settled();
   assert.equal(runner.calls.length, callsBefore, 'no provider call');
   assert.equal((db.prepare('SELECT COUNT(*) AS n FROM turn WHERE discussion_id = ?').get(d.id) as { n: number }).n, turnsBefore, 'no UNKNOWN/failed turn row from a refusal');
   d = getDiscussion(db, d.id); assert.equal(d.state, 'BLOCKED'); assert.match(String(d.block_reason), /security clearance/i);
@@ -118,7 +114,6 @@ test('A01: start/resume/reopen/next/refresh/report-revision are refused without 
   db.prepare("UPDATE discussion SET state = 'COMPLETED' WHERE id = ?").run(d.id);
   d = getDiscussion(db, d.id);
   assert.equal((await c('POST', `/api/discussions/${d.id}/reopen`, { expected_version: d.version, add_rounds: 1, add_minutes: 5 })).json().error, 'security_clearance_required');
-  assert.equal((await c('POST', `/api/discussions/${d.id}/reports/1/revise`, { reason: 'r', instructions: 'i', idempotency_key: 'abcdefgh1' })).json().error, 'security_clearance_required');
   assert.equal(getDiscussion(db, d.id).epoch, 1, 'reopen did not happen');
   // Regression (audit): the revise route's numeric path parameter is accepted (it was rejected with 400 'validation' before).
   guard.valid = true;
@@ -126,11 +121,8 @@ test('A01: start/resume/reopen/next/refresh/report-revision are refused without 
   assert.notEqual(rv.json().error, 'validation', rv.body);
 });
 
-test('A01: DockerRunner refuses production turns without clearance before touching Docker; setup is never "ready" without clearance', async () => {
+test('A01: setup is never "ready" without clearance', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dlx-run-'));
-  const r = new DockerRunner(testRunnerEnv(dir), dir, new Switch());
-  await assert.rejects(r.run({ runId: 'x', discussionId: 'd', role: 'analyst', provider: 'openai', model: 'm', effort: 'high', systemPrompt: '', prompt: '', workspace: dir,
-    tools: { web: false, read_inputs: false, python: false, write_artifacts: false }, deadlineMs: 1000, signal: new AbortController().signal, onEvent: () => {} }), /security clearance/i);
   const { db } = tempDb();
   const exec = async (_c: string, args: string[]) => ({ code: 0, out: args.includes('{{.Internal}}') ? 'true' : args[0] === 'run' && args.includes('login') ? 'Logged in using ChatGPT' : args.includes('auth') ? '{"loggedIn":true,"authMethod":"claude.ai"}' : 'codex-cli 0.174.0\n2.1.337 (Claude Code)\n5\n', err: '' });
   writeFileSync(join(dir, 'seccomp.json'), '{}');

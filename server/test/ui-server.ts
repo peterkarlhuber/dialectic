@@ -13,14 +13,14 @@ import { FakeRunner } from '../src/fake-runner.ts';
 import { Workspaces } from '../src/workspace.ts';
 import { observerHooks } from '../src/observer.ts';
 import { REPO } from '../../poc/src/live.ts';
-import { seedVerified, testRunnerEnv } from './helpers.ts';
+import { seedModels, testRunnerEnv } from './helpers.ts';
 import { scripted } from './scripts.ts';
 
 export async function startUiServer(port = 0, delayMs = 300) {
   const dir = mkdtempSync(join(tmpdir(), 'dlx-ui-'));
   const db = openDb(join(dir, 'db.sqlite'));
   setOwnerPassword(db, 'ui test passphrase 123');
-  seedVerified(db);
+  seedModels(db);
   const store = new BlobStore(join(dir, 'blobs'));
   const base = scripted();
   const runner = new FakeRunner((req, n) => {

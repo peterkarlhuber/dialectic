@@ -17,16 +17,15 @@ import { transition, getDiscussion } from '../src/state.ts';
 import { enqueue, claimForTurn } from '../src/interventions.ts';
 import { appendEvent, seqBounds } from '../src/events.ts';
 import { categoryOf, itemViews, searchItems, setPin, itemHistory, registerSources, deriveClaimChecks, listSources, listArtifacts, isDisagreement } from '../src/knowledge.ts';
-import { recordCapability } from '../src/capabilities.ts';
 import { startGate, buildApp } from '../src/app.ts';
 import { setOwnerPassword } from '../src/auth.ts';
 import { AppError, type Db } from '../src/db.ts';
-import { tempDb, seedVerified } from './helpers.ts';
+import { tempDb, seedModels } from './helpers.ts';
 import { scripted, FakeClock } from './scripts.ts';
 
 interface Ctx { db: Db; c: Controller; runner: FakeRunner; clock: FakeClock; id: string; store: BlobStore; base: string }
 function setup(o: { script?: FakeScript; cfg?: (c: SessionConfig) => void; prompt?: string } = {}): Ctx {
-  const { db } = tempDb(); seedVerified(db);
+  const { db } = tempDb(); seedModels(db);
   const base = mkdtempSync(join(tmpdir(), 'dlx-w6-'));
   const store = new BlobStore(join(base, 'blobs'));
   const clock = new FakeClock();
@@ -207,7 +206,6 @@ test('AT-043: cadence change applies to future rounds without duplicate watermar
 
 test('AT-044: model change → new native session + continuity notice; effort change keeps the session', async () => {
   const x = setup({ cfg: (c) => { c.max_rounds = 4; c.mode = 'manual'; } });
-  recordCapability(x.db, { provider: 'openai', model: 'test-gpt-2', effort: 'medium', status: 'verified', cli_version: 'test', detail: 'TEST FIXTURE' });
   await start(x);
   let cfg = getConfig(x.db, x.id)!.session; const oldModel = cfg.roles.analyst.model;
   cfg.roles.analyst.model = 'test-gpt-2'; cfg.roles.analyst.effort = 'medium';
@@ -219,13 +217,13 @@ test('AT-044: model change → new native session + continuity notice; effort ch
   assert.equal(ev(x.db, x.id, 'session_changed')[0].new_native_session, true);
   // Effort only: same session resumed, notice given.
   x.c.authorizeNext(x.id, getDiscussion(x.db, x.id).version); x.c.kick(x.id); await x.c.settled();
-  cfg = getConfig(x.db, x.id)!.session; cfg.roles.analyst.effort = 'high'; recordCapability(x.db, { provider: 'openai', model: 'test-gpt-2', effort: 'high', status: 'verified', cli_version: 'test', detail: 'TEST FIXTURE' });
+  cfg = getConfig(x.db, x.id)!.session; cfg.roles.analyst.effort = 'high';
   saveConfig(x.db, x.id, cfg, { actor: 'owner' });
   x.c.authorizeNext(x.id, getDiscussion(x.db, x.id).version); x.c.kick(x.id); await x.c.settled();
   const a3 = x.runner.calls.find((c) => c.role === 'analyst' && /round 3/.test(c.prompt))!;
   assert.ok(a3.resumeRef, 'session kept'); assert.match(a3.prompt, /reasoning effort from medium to high/);
-  // Provider and unverified pairs cannot change at runtime.
-  cfg = getConfig(x.db, x.id)!.session; cfg.roles.analyst.model = 'never-verified';
+  // Provider cannot change at runtime; an effort the CLI does not accept is rejected.
+  cfg = getConfig(x.db, x.id)!.session; cfg.roles.analyst.effort = 'max';
   assert.throws(() => saveConfig(x.db, x.id, cfg, { actor: 'owner' }), (e: unknown) => e instanceof AppError && e.code === 'config_invalid');
   cfg = getConfig(x.db, x.id)!.session; (cfg.roles.analyst as { provider: string }).provider = 'anthropic';
   assert.throws(() => saveConfig(x.db, x.id, cfg, { actor: 'owner' }), (e: unknown) => e instanceof AppError && ['immutable_field', 'validation'].includes(e.code));
