@@ -245,6 +245,6 @@ export function getArtifact(db: Db, discussionId: string, id: string): ArtifactR
 }
 
 export function artifactsForPrompt(db: Db, discussionId: string, limit = 200): string {
-  const rows = db.prepare('SELECT id, role, name, version FROM artifact WHERE discussion_id = ? ORDER BY rowid DESC LIMIT ?').all(discussionId, limit) as Array<{ id: string; role: string; name: string; version: number }>;
-  return rows.reverse().map((r) => `${r.id} ${r.role}/${r.name} v${r.version}`).join('\n');
+  const rows = db.prepare('SELECT a.id, a.role, a.name, a.version, a.blob_hash, t.round FROM artifact a LEFT JOIN turn t ON t.id = a.turn_id WHERE a.discussion_id = ? ORDER BY a.rowid DESC LIMIT ?').all(discussionId, limit) as Array<{ id: string; role: string; name: string; version: number; blob_hash: string; round: number | null }>;
+  return rows.reverse().map((r) => `${r.id} ${r.role}/${r.name} v${r.version}${r.round !== null ? ` (round ${r.round})` : ''} sha256:${r.blob_hash.slice(0, 12)}`).join('\n');
 }

@@ -69,3 +69,11 @@ test('P09: egress proxy survives a client that resets the connection', async () 
   assert.equal(await connectVia(port, '10.0.0.1:443'), 'status 403'); // still serving
   proxy.close();
 });
+
+test('P01/no API billing: both runner policies force subscription login natively (no API billing fallback)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const toml = readFileSync(new URL('../config/codex.dialectic.config.toml', import.meta.url), 'utf8');
+  assert.match(toml, /^forced_login_method = "chatgpt"/m); // verified offline: an API-key auth.json makes `codex exec` exit 1 ("ChatGPT login is required")
+  const claude = JSON.parse(readFileSync(new URL('../config/claude.settings.json', import.meta.url), 'utf8'));
+  assert.equal(claude.forceLoginMethod, 'claudeai');
+});

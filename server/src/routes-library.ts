@@ -6,7 +6,7 @@ import type { Db } from './db.ts';
 import type { BlobStore } from './files.ts';
 import type { Controller } from './controller.ts';
 import { searchLibrary, setFavorite, setTags, listTags, getLibraryView, saveLibraryView, setArchived, deletePreview, deleteDiscussion, reopen,
-  branchSnapshot, snapshotMarkdown, createBranch, getBranchInfo, discoveryMap, type LibraryQuery, type BranchRequest } from './library.ts';
+  branchSnapshot, snapshotMarkdown, contextSha256, createBranch, getBranchInfo, discoveryMap, type LibraryQuery, type BranchRequest } from './library.ts';
 import { createBackup, listBackups } from './backup.ts';
 import { getDiscussion } from './state.ts';
 import { PROFILES } from './prompts.ts';
@@ -27,7 +27,7 @@ const branchBody = { type: 'object', additionalProperties: false, required: ['or
   include: { type: 'object', additionalProperties: false, properties: {
     item_ids: { type: 'array', maxItems: 500, items: { type: 'string', pattern: '^K[0-9]{1,6}$' } }, turn_ids: { type: 'array', maxItems: 500, items: { type: 'string', pattern: UUID } },
     attachment_ids: { type: 'array', maxItems: 50, items: { type: 'string', pattern: UUID } }, report: { type: 'boolean' } } },
-  prompt: { type: 'string', maxLength: 32_000 }, title: { type: 'string', maxLength: 200 } } } as const;
+  prompt: { type: 'string', maxLength: 32_000 }, title: { type: 'string', maxLength: 200 }, expected_context_sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' } } } as const;
 
 export interface LibraryDeps { store: BlobStore; controller?: Controller; backupRoot?: string; gcLock: { held: boolean } }
 
@@ -62,7 +62,7 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db, deps: Librar
   });
 
   app.post('/api/discussions/:id/branches/preview', { schema: { params: idParam, body: branchBody } },
-    async (req: FastifyRequest<{ Params: { id: string }; Body: BranchRequest }>) => { const s = branchSnapshot(db, req.params.id, req.body); return { snapshot: s, markdown: snapshotMarkdown(s) }; });
+    async (req: FastifyRequest<{ Params: { id: string }; Body: BranchRequest }>) => { const s = branchSnapshot(db, req.params.id, req.body); const markdown = snapshotMarkdown(s); return { snapshot: s, markdown, context_sha256: contextSha256(markdown) }; });
   app.post('/api/discussions/:id/branches', { schema: { params: idParam, body: branchBody } },
     async (req: FastifyRequest<{ Params: { id: string }; Body: BranchRequest }>, reply) => reply.code(201).send(createBranch(db, deps.store, req.params.id, req.body)));
   app.get('/api/discussions/:id/branch', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>) => {

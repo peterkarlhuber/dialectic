@@ -7,7 +7,7 @@ import { ErrorNotice, Loading, Markdown, RoleTag, Confirm, fmtMs, STATE_LABEL } 
 import { FilesPanel, DirectionPanel, RunSettings, InterventionCard } from './WorkspacePanels.tsx';
 import { DiscoveryActions, BranchDialog, type BranchOrigin } from './Discovery.tsx';
 
-interface NotebookResp { notebook: { version: number; through_seq: number; overview: string; items: Array<{ id: string; type: string; title: string; lifecycle: string; evidence_status: string }> }; status: string }
+interface NotebookResp { notebook: { version: number; through_seq: number; overview: string; items: Array<{ id: string; type: string; title: string; lifecycle: string; evidence_status: string }> }; status: string; observer_job: { state: string; trigger: string; since: string } | null }
 interface AgentEvent { seq: number; ts: string; actor: string; kind: string; provider_type: string; text?: string; data?: Record<string, unknown> }
 type Conn = 'connecting' | 'live' | 'reconnecting' | 'offline';
 
@@ -30,8 +30,8 @@ function useDiscussionStream(id: string, cursor: number | undefined, onChange: (
       es.onmessage = () => {};
       const handler = (ev: MessageEvent) => { if (ev.lastEventId) after = Number(ev.lastEventId); let data: Record<string, unknown> = {}; try { data = JSON.parse(ev.data); } catch { /* ignore */ } cb.current(ev.type, data); };
       for (const k of ['state_changed', 'turn_started', 'turn_completed', 'turn_partial', 'turn_failed', 'turn_unknown', 'turn_cancelled', 'agent_event', 'reveal', 'round_completed', 'notebook_version', 'notebook_stale',
-        'notebook_rejected', 'intervention_queued', 'intervention_claimed', 'intervention_delivered', 'intervention_unknown', 'intervention_withdrawn', 'config_changed', 'report_created', 'limit_reached',
-        'brief_revised', 'controller_error', 'next_authorized', 'pause_first_triggered', 'notebook_refresh_requested', 'turn_unknown_acknowledged']) es.addEventListener(k, handler);
+        'notebook_rejected', 'intervention_queued', 'intervention_claimed', 'intervention_delivered', 'intervention_unknown', 'intervention_withdrawn', 'intervention_not_delivered', 'config_changed', 'report_created', 'limit_reached',
+        'brief_revised', 'controller_error', 'next_authorized', 'pause_first_triggered', 'notebook_refresh_requested', 'notebook_job_finished', 'turn_unknown_acknowledged']) es.addEventListener(k, handler);
       es.addEventListener('reset', (ev) => { es?.close(); es = null; cb.current('reset', JSON.parse((ev as MessageEvent).data)); });
     };
     open();
@@ -70,6 +70,7 @@ function TurnCard({ id, t, live, onBranch }: { id: string; t: Turn; live: AgentE
   return <article className={`msg role-bar-${t.role}`} aria-label={`${t.role} ${label}`} id={`turn-${t.id}`} tabIndex={-1}>
     <header><RoleTag role={t.role} provider={PROVIDER_LABEL[t.role]} /><small className="muted">{label} · {t.ended_at ? new Date(t.ended_at).toLocaleTimeString() : 'running'} · {fmtMs(t.active_ms)}</small>
       {t.status !== 'complete' && <span className={`chip ${t.status === 'running' ? '' : 'warn'}`}>{t.status === 'running' ? 'working…' : t.status}</span>}
+      {t.continuity === 'reconstructed' && <span className="chip warn" title="The native agent session could not be resumed (or the model changed). This turn ran in a new session whose context was rebuilt from the recorded transcript; provider-side memory of earlier turns was not available.">context rebuilt</span>}
       {meta?.recommendation && <span className="chip">recommends: {meta.recommendation}</span>}{meta?.metadata_invalid && <span className="chip warn" title="Structured metadata missing or invalid; defaulted to continue">metadata invalid</span>}</header>
     {t.kind === 'notebook' || t.kind === 'final' || t.kind === 'revision' || t.kind === 'report_revision' ? <p className="muted">{t.status === 'complete' ? (t.kind === 'notebook' ? 'Notebook updated (see sidebar).' : 'Report version created — open it from the report link above.') : t.error}</p>
       : t.kind === 'review' && t.output ? <ReviewSummary text={t.output} />
@@ -128,12 +129,14 @@ export function Workspace({ id }: { id: string }) {
   ].sort((a, b) => a.at.localeCompare(b.at));
   const can = (a: string) => snap.allowed_actions.includes(a);
   // Mirrors the server rule (controller needsAck): submitted, non-complete attempts need explicit acknowledgement.
-  const needsAck = turns.some((t) => { const m = (t.metadata ?? {}) as { acknowledged?: number; submitted?: number };
+  const needsAck = turns.some((t) => { if (t.kind === 'notebook') return false; const m = (t.metadata ?? {}) as { acknowledged?: number; submitted?: number };
     return !m.acknowledged && (t.status === 'unknown' || (['failed', 'cancelled', 'partial'].includes(t.status) && m.submitted === 1)); });
   const wide = window.innerWidth > 1100; // F-074: the sidebar can be collapsed on wide screens; below 1100 px it is a tab
   const observer = <aside className={`observer ${tab === 'notebook' ? 'show' : ''}`} aria-label="Observer notebook">
     <div className="card role-bar-observer"><RoleTag role="observer" />
-      <p><small className="muted">{nb?.notebook.version ? `Version ${nb.notebook.version} · covers events through #${nb.notebook.through_seq}` : 'No notebook version yet'} · <span className={nb?.status === 'current' ? '' : 'chip warn'}>{nb?.status}</span></small></p>
+      <p><small className="muted">{nb?.notebook.version ? `Version ${nb.notebook.version} · covers events through #${nb.notebook.through_seq}` : 'No notebook version yet'} · <span className={nb?.status === 'current' ? '' : nb?.status === 'updating' || nb?.status === 'queued' ? 'chip' : 'chip warn'}>{nb?.status}</span></small></p>
+      {nb?.observer_job && <p className="observer-activity" role="status"><span className={nb.observer_job.state === 'running' ? 'pulse' : ''} aria-hidden="true">●</span> {nb.observer_job.state === 'running'
+        ? 'Observer is updating the notebook in the background — the discussion continues.' : 'Notebook update queued; it starts as soon as the Observer is free.'} <small className="muted">({nb.observer_job.trigger})</small></p>}
       {nb?.notebook.overview && <Markdown text={nb.notebook.overview} />}
       <ul className="plain">{nb?.notebook.items.slice(-8).map((i) => <li key={i.id}><small className="muted">{i.id} · {i.type} · {i.lifecycle} · {i.evidence_status}</small><div>{i.title}</div></li>)}</ul>
       <div className="row"><a {...linkProps(`/d/${id}/notebook`)}>Open notebook</a>

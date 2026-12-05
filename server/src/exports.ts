@@ -8,7 +8,7 @@ import { getReport, type ReportRow } from './observer.ts';
 import { appendEvent } from './events.ts';
 import { redact } from '../../poc/src/redact.ts';
 import type { BlobStore } from './files.ts';
-import { provenance, provenanceMarkdown, reviewMarkdown, toPdf, toDocx, researchPackage, type PackageOptions } from './docexport.ts';
+import { provenance, briefAsOf, type AsOf, provenanceMarkdown, reviewMarkdown, toPdf, toDocx, researchPackage, type PackageOptions } from './docexport.ts';
 import { listFindings } from './synthesis.ts';
 
 export const EXPORT_FORMATS = ['md', 'json', 'pdf', 'docx', 'zip'] as const;
@@ -17,8 +17,11 @@ export const STATUS_LABEL: Record<string, string> = {
   direct_not_reviewed: 'Direct synthesis — NOT reviewed', reviewed: 'Reviewed by Analyst and Explorer', partially_reviewed: 'Partially reviewed (one independent review)', draft: 'Draft — not reviewed', revised_after_review: 'Revised by owner request after review — revision itself not reviewed',
 };
 
+/** Exports describe the state the report version was made from (historically correct for older versions). */
+const asOf = (r: ReportRow): AsOf => ({ watermark: r.watermark, created_at: r.created_at });
+
 export function reportMarkdown(db: Db, discussionId: string, r: ReportRow): string {
-  const d = getDiscussion(db, discussionId); const b = getBrief(db, discussionId, 1); const cur = getBrief(db, discussionId);
+  const d = getDiscussion(db, discussionId); const b = getBrief(db, discussionId, 1); const at = asOf(r); const cur = briefAsOf(db, discussionId, at);
   const meta = JSON.parse(r.meta_json) as { title?: string; limitations?: string[]; unresolved_questions?: string[]; refs?: Array<{ kind: string; id: string }>; incomplete_turns?: unknown[] };
   const lines = [`# ${meta.title ?? d.title}`, '', `> **Status:** ${STATUS_LABEL[r.status] ?? r.status} · Report version ${r.version} · Discussion ${d.id} · Profile ${d.profile} · Generated ${r.created_at}`,
     `> Content SHA-256: \`${r.draft_hash}\` · Events covered through #${r.watermark}`, '',
@@ -30,17 +33,17 @@ export function reportMarkdown(db: Db, discussionId: string, r: ReportRow): stri
   if (meta.unresolved_questions?.length) lines.push('## Unresolved questions', '', ...meta.unresolved_questions.map((x) => `- ${x}`), '');
   if (meta.refs?.length) lines.push('## References', '', ...meta.refs.map((x) => `- ${x.kind}: ${x.id}`), '');
   const rv = reviewMarkdown(db, discussionId, r); if (rv) lines.push(rv, '');
-  lines.push(provenanceMarkdown(provenance(db, discussionId)), '');
+  lines.push(provenanceMarkdown(provenance(db, discussionId, at)), '');
   return redact(lines.join('\n'));
 }
 
 export function reportJson(db: Db, discussionId: string, r: ReportRow): string {
-  const d = getDiscussion(db, discussionId); const b = getBrief(db, discussionId);
+  const d = getDiscussion(db, discussionId); const at = asOf(r); const b = briefAsOf(db, discussionId, at);
   const doc = { format: 'levuvo-dialectic-report', format_version: 1, generated_at: now(),
     discussion: { id: d.id, title: d.title, profile: d.profile, epoch: r.epoch },
     brief: { version: b.version, original_prompt: b.original_prompt, objective: b.objective, language: b.language, constraints: b.constraints, attachments: b.attachments.map((a) => ({ name: a.name, sha256: a.blob_hash, bytes: a.bytes, mime: a.mime })) },
     report: { version: r.version, status: r.status, status_label: STATUS_LABEL[r.status] ?? r.status, watermark: r.watermark, sha256: r.draft_hash, created_at: r.created_at, reason: r.reason, summary_markdown: r.summary, report_markdown: r.markdown, ...JSON.parse(r.meta_json) },
-    review_findings: listFindings(db, discussionId, r.id), provenance: provenance(db, discussionId) };
+    review_findings: listFindings(db, discussionId, r.id), provenance: provenance(db, discussionId, at) };
   return redact(JSON.stringify(doc, null, 2));
 }
 

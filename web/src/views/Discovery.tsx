@@ -1,7 +1,7 @@
 // Connected Discovery actions in the workspace (F-061..F-067): archive/restore, controlled deletion with preview,
 // reopen with explicit limits, and branching with a reviewed context snapshot before launch.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { get, post, del, type Discussion, type Turn } from '../api.ts';
+import { ApiError, get, post, del, type Discussion, type Turn } from '../api.ts';
 import { linkProps, navigate } from '../router.ts';
 import { ErrorNotice, Loading, Markdown } from '../ui.tsx';
 
@@ -14,7 +14,7 @@ function Modal({ open, title, onClose, children }: { open: boolean; title: strin
 }
 
 export type BranchOrigin = { type: 'discussion' } | { type: 'item'; id: string; revision?: number; label?: string } | { type: 'message'; id: string; label?: string };
-interface Preview { snapshot: { items: Array<{ id: string; title: string }>; messages: Array<{ id: string; role: string; round: number }>; attachments: Array<{ id: string; name: string }>; report: { version: number } | null }; markdown: string }
+interface Preview { snapshot: { items: Array<{ id: string; title: string }>; messages: Array<{ id: string; role: string; round: number }>; attachments: Array<{ id: string; name: string }>; report: { version: number } | null }; markdown: string; context_sha256: string }
 interface NbItem { id: string; title: string; type: string }
 
 export function BranchDialog({ id, origin, turns, onClose }: { id: string; origin: BranchOrigin | null; turns: Turn[]; onClose: () => void }) {
@@ -30,7 +30,9 @@ export function BranchDialog({ id, origin, turns, onClose }: { id: string; origi
   const body = () => ({ origin: origin.type === 'discussion' ? { type: 'discussion' } : origin.type === 'item' ? { type: 'item', id: origin.id, ...(origin.revision ? { revision: origin.revision } : {}) } : { type: 'message', id: origin.id },
     context: preset, ...(preset === 'custom' ? { include: sel } : {}), ...(title.trim() ? { title: title.trim() } : {}), ...(prompt.trim() ? { prompt: prompt.trim() } : {}) });
   const preview = () => { setBusy(true); setErr(undefined); post<Preview>(`/api/discussions/${id}/branches/preview`, body()).then(setPv, setErr).finally(() => setBusy(false)); };
-  const create = () => { setBusy(true); setErr(undefined); post<{ discussion: Discussion }>(`/api/discussions/${id}/branches`, body()).then((r) => { onClose(); navigate(`/d/${r.discussion.id}/config`); }, setErr).finally(() => setBusy(false)); };
+  const create = () => { setBusy(true); setErr(undefined); post<{ discussion: Discussion }>(`/api/discussions/${id}/branches`, { ...body(), ...(pv ? { expected_context_sha256: pv.context_sha256 } : {}) }).then((r) => { onClose(); navigate(`/d/${r.discussion.id}/config`); },
+    // The parent changed since the preview: show the error and load the new context for another review.
+    (e) => { setErr(e); if (e instanceof ApiError && e.code === 'context_changed') post<Preview>(`/api/discussions/${id}/branches/preview`, body()).then(setPv, () => setPv(null)); }).finally(() => setBusy(false)); };
   const toggle = (k: 'item_ids' | 'turn_ids' | 'attachment_ids', v: string) => { setPv(null); setSel((s) => ({ ...s, [k]: s[k].includes(v) ? s[k].filter((x) => x !== v) : [...s[k], v] })); };
   const debate = turns.filter((t) => ['analyst', 'explorer'].includes(t.role) && ['initial', 'debate'].includes(t.kind) && t.status === 'complete');
   return <Modal open title="Branch into a new discussion" onClose={onClose}>

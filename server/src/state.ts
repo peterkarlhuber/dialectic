@@ -78,8 +78,22 @@ export function transition(db: Db, id: string, action: Action, o: { actor: strin
       .run(to, resume, now(), id, d.version);
     appendEvent(db, id, 'state_changed', o.actor, { action, from: d.state, to, reason: o.reason ?? null });
     if (['FINALIZING', 'COMPLETED', 'BLOCKED', 'FAILED'].includes(to)) dropQueuedRefresh(db, id, to);
+    if (to === 'COMPLETED' || to === 'FAILED') expireUndelivered(db, id, to);
     return getDiscussion(db, id);
   });
+}
+
+/** The run ended: instructions no agent claimed can no longer be delivered. They are marked "not_delivered" (with an
+ *  event) instead of staying "queued" forever; a reopened discussion starts without them (the owner can send them again). */
+function expireUndelivered(db: Db, id: string, to: State): void {
+  const rows = db.prepare("SELECT DISTINCT i.id FROM intervention i JOIN delivery d ON d.intervention_id = i.id WHERE i.discussion_id = ? AND d.state = 'queued'").all(id) as Array<{ id: string }>;
+  for (const r of rows) {
+    db.prepare("UPDATE delivery SET state = 'not_delivered' WHERE intervention_id = ? AND state = 'queued'").run(r.id);
+    const st = (db.prepare('SELECT state FROM delivery WHERE intervention_id = ?').all(r.id) as Array<{ state: string }>).map((x) => x.state);
+    const status = st.some((x) => x === 'unknown') ? 'unknown' : st.some((x) => x === 'delivered') ? 'partially_delivered' : 'not_delivered';
+    db.prepare('UPDATE intervention SET status = ? WHERE id = ?').run(status, r.id);
+    appendEvent(db, id, 'intervention_not_delivered', 'controller', { intervention_id: r.id, reason: to === 'COMPLETED' ? 'discussion ended before a recipient took it' : 'discussion failed before a recipient took it' });
+  }
 }
 
 /** A queued notebook refresh only runs in DEBATE/PAUSED; leaving those for good makes it obsolete (the final

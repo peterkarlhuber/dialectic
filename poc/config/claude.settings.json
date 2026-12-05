@@ -23,6 +23,7 @@
       "Read(//proc/**)", "Read(//etc/**)"
     ]
   },
+  "forceLoginMethod": "claudeai",
   "autoMemoryEnabled": false,
   "includeCoAuthoredBy": false,
   "env": {

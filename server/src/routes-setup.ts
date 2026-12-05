@@ -28,7 +28,8 @@ async function readMultipart(req: FastifyRequest): Promise<{ fields: Record<stri
   const fields: Record<string, string> = {}; const files: UploadedFile[] = [];
   for await (const part of req.parts()) {
     if (part.type === 'file') files.push({ name: part.filename, data: await part.toBuffer() });
-    else if (typeof part.value === 'string') fields[part.fieldname] = part.value;
+    // Multipart encoding turns every line break into CRLF (HTML spec); undo it so a typed prompt is stored exactly as typed.
+    else if (typeof part.value === 'string') fields[part.fieldname] = part.value.replace(/\r\n/g, '\n');
   }
   return { fields, files };
 }

@@ -156,7 +156,9 @@ export function reopen(db: Db, id: string, o: { add_rounds: number; add_minutes:
 
 // ---------------------------------------------------------------- F-064..F-067 branches
 export type ContextPreset = 'minimal' | 'relevant' | 'complete' | 'custom';
-export interface BranchRequest { origin: { type: 'discussion' | 'item' | 'message'; id?: string; revision?: number }; context: ContextPreset; include?: { item_ids?: string[]; turn_ids?: string[]; attachment_ids?: string[]; report?: boolean }; prompt?: string; title?: string }
+export interface BranchRequest { origin: { type: 'discussion' | 'item' | 'message'; id?: string; revision?: number }; context: ContextPreset; include?: { item_ids?: string[]; turn_ids?: string[]; attachment_ids?: string[]; report?: boolean }; prompt?: string; title?: string;
+  /** sha256 of the previewed context markdown: creation refuses (409) if the parent changed since the preview (F-066). */
+  expected_context_sha256?: string }
 interface Snapshot { format: 'levuvo-dialectic-branch-context'; parent: { id: string; title: string; epoch: number; brief_version: number }; origin: BranchRequest['origin'] & { text?: string }; preset: ContextPreset;
   brief: { original_prompt: string; objective: string | null }; items: Array<{ id: string; revision: number; type: string; title: string; body: string; lifecycle: string; evidence_status: string; positions: unknown[] }>;
   messages: Array<{ id: string; role: string; round: number; text: string }>; report: { version: number; status: string; summary: string } | null; attachments: Array<{ id: string; name: string; sha256: string; bytes: number }>; created_at: string }
@@ -200,6 +202,8 @@ export function branchSnapshot(db: Db, parentId: string, r: BranchRequest): Snap
     brief: { original_prompt: b.original_prompt, objective: b.objective }, items, messages, report, attachments, created_at: now() };
 }
 
+export const contextSha256 = (markdown: string) => createHash('sha256').update(markdown, 'utf8').digest('hex');
+
 export function snapshotMarkdown(s: Snapshot): string {
   const out = [`# Context carried over from "${s.parent.title}" (immutable snapshot)`, '', `Branch origin: ${s.origin.type}${s.origin.id ? ` ${s.origin.id}` : ''}${s.origin.revision ? ` revision ${s.origin.revision}` : ''} · context preset: ${s.preset}`, '',
     'This is a copy made when the branch was created; later changes in the parent discussion do not affect it.', '', '## Parent brief', '', s.brief.original_prompt || '(file-only brief)', ''];
@@ -216,6 +220,8 @@ export function createBranch(db: Db, store: BlobStore, parentId: string, r: Bran
   const snap = branchSnapshot(db, parentId, r);
   const json = JSON.stringify(snap); const sha = createHash('sha256').update(json).digest('hex');
   const md = Buffer.from(snapshotMarkdown(snap), 'utf8');
+  if (r.expected_context_sha256 && createHash('sha256').update(md).digest('hex') !== r.expected_context_sha256)
+    throw new AppError(409, 'context_changed', 'the parent discussion changed since the preview; review the context again before creating the branch');
   return tx(db, () => {
     const parent = getDiscussion(db, parentId);
     const prompt = r.prompt?.trim() || (snap.origin.text ? `Continue from this ${r.origin.type} of "${parent.title}":\n\n${snap.origin.text.slice(0, 4000)}` : `Continue the discussion "${parent.title}" from a new angle.`);

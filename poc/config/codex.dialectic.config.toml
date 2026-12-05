@@ -1,5 +1,6 @@
 # Levuvo Dialectic — Codex profile layered via `codex exec -p dialectic` (CODEX_HOME/dialectic.config.toml).
 # Security-relevant: every setting here is enforced by the CLI/bubblewrap, and verified by PoC gate P09.
+forced_login_method = "chatgpt"     # billing guard (native): an API-key login is refused (and logged out) by the CLI on every turn
 approval_policy = "never"            # exec cannot ask; anything outside the policy fails instead of hanging
 default_permissions = "dialectic"
 web_search = "live"                  # provider-side search tool; VERIFY in P03 (key/value not yet confirmed live)
