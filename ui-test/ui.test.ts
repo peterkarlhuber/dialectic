@@ -39,6 +39,11 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     const msgs = await page.$$eval('article.msg', (a: Element[]) => a.map((x) => x.getAttribute('aria-label')));
     assert.equal(new Set(msgs).size, msgs.length, 'no duplicated messages after reconnect');
     const discussionUrl = page.url();
+    // F-075: dangerous HTML/URLs in agent Markdown are removed (no handlers, no javascript: links, no script ran)
+    await page.waitForSelector('text=XSS-PROBE');
+    assert.deepEqual(await page.evaluate(() => ({ xss: (window as unknown as { __xss?: number }).__xss ?? null, handlers: document.querySelectorAll('[onerror],[onclick],[onload]').length,
+      jsLinks: [...document.querySelectorAll('a')].filter((a) => /^\s*javascript:/i.test(a.getAttribute('href') ?? '')).length, scripts: document.querySelectorAll('.body script, .msg script').length })),
+      { xss: null, handlers: 0, jsLinks: 0, scripts: 0 });
     // V0.2: notebook categories, pin, history; files tab with versioned artifacts and preview
     await page.goto(`${discussionUrl}/notebook`); await page.waitForSelector('h2:has-text("Conjectures")');
     await page.click('article#K1 button:has-text("Pin")'); await page.waitForSelector('article#K1 button:has-text("Unpin")');

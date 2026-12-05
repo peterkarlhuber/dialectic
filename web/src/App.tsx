@@ -58,9 +58,12 @@ function Routes() {
   return <div><h1>Not found</h1><a {...linkProps('/')}>Back to Studio</a></div>;
 }
 
+/** Below 850 px the nav is an overlay; above it the menu button collapses/expands the side column (F-073). */
+const narrow = () => window.innerWidth <= 850;
+
 export function App() {
   const [state, setState] = useState<{ authenticated: boolean; setup_required: boolean } | null>(null);
-  const [err, setErr] = useState<unknown>(); const [navOpen, setNavOpen] = useState(false);
+  const [err, setErr] = useState<unknown>(); const [navOpen, setNavOpen] = useState(false); const [navHidden, setNavHidden] = useState(() => !!localStorage.getItem('dlx-nav-hidden'));
   const signOut = async () => { await del('/api/session').catch(() => {}); setCsrf(null); void check(); };
   const check = () => get<{ authenticated: boolean; csrf: string | null; setup_required: boolean }>('/api/session').then((s) => { setCsrf(s.csrf); setState(s); }, setErr);
   useEffect(() => { applyTheme((localStorage.getItem('dlx-theme') as Theme) ?? 'system'); void check(); }, []);
@@ -71,11 +74,11 @@ export function App() {
   return <>
     <a className="skip" href="#main">Skip to content</a>
     <header className="top">
-      <div className="row"><button className="menu-btn" aria-expanded={navOpen} aria-controls="nav" onClick={() => setNavOpen(!navOpen)}>☰<span className="sr-only">Menu</span></button>
+      <div className="row"><button className="menu-btn" aria-expanded={narrow() ? navOpen : !navHidden} aria-controls="nav" onClick={() => { if (narrow()) setNavOpen(!navOpen); else { localStorage.setItem('dlx-nav-hidden', navHidden ? '' : '1'); setNavHidden(!navHidden); } }}>☰<span className="sr-only">Menu</span></button>
         <a {...linkProps('/')} className="brand" style={{ color: 'inherit', textDecoration: 'none' }}>levuvo dialectic</a></div>
       <div className="row"><button onClick={() => navigate('/')} aria-label="New discussion">+<span className="hide-narrow"> New discussion</span></button>
         <button className="hide-narrow" onClick={signOut}>Sign out</button></div>
     </header>
-    <div className="shell"><Nav open={navOpen} onNavigate={() => setNavOpen(false)} onSignOut={signOut} /><main id="main" tabIndex={-1}><Routes /></main></div>
+    <div className={`shell ${navHidden ? 'navless' : ''}`}><Nav open={navOpen} onNavigate={() => setNavOpen(false)} onSignOut={signOut} /><main id="main" tabIndex={-1}><Routes /></main></div>
   </>;
 }

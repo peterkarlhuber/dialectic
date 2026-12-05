@@ -12,6 +12,8 @@ import { Workspaces } from '../src/workspace.ts';
 import { BlobStore } from '../src/files.ts';
 import { observerHooks, latestNotebook, applyNotebookUpdate, type NotebookUpdate } from '../src/observer.ts';
 import { createWithBrief, reviseBrief, getBrief } from '../src/brief.ts';
+import { provenance, provenanceMarkdown } from '../src/docexport.ts';
+import { getReport } from '../src/observer.ts';
 import { draftConfig, saveConfig, getConfig, type SessionConfig } from '../src/config.ts';
 import { transition, getDiscussion } from '../src/state.ts';
 import { enqueue, claimForTurn } from '../src/interventions.ts';
@@ -300,4 +302,33 @@ test('audit (disk/memory): artifact snapshots are bounded per file and per turn;
   assert.deepEqual(out.map((a) => a.name), ['a.txt']);
   const ev = db.prepare("SELECT payload_json FROM event WHERE discussion_id = ? AND kind = 'artifact_skipped'").get(d.id) as { payload_json: string };
   assert.deepEqual(JSON.parse(ev.payload_json).files, ['b.txt', 'big.bin']);
+});
+
+test('AT-052 (audit F-052): the report appendix lists remaining disagreements with every position and its references', async () => {
+  const x = setup({ cfg: (c) => { c.mode = 'manual'; } });
+  await start(x);
+  const t = x.db.prepare("SELECT id FROM turn WHERE discussion_id = ? AND status = 'complete' AND role = 'analyst' LIMIT 1").get(x.id) as { id: string };
+  nbUpdate(x.db, x.id, [item({ type: 'disagreement', title: 'Is the pattern meaningful?', lifecycle: 'unresolved',
+    positions: [{ actor: 'analyst', statement: 'coincidence', refs: [{ kind: 'message', id: t.id }] }, { actor: 'explorer', statement: 'Heegner numbers', refs: [{ kind: 'brief', id: 'v1' }] }] }),
+    item({ title: 'settled', lifecycle: 'resolved' })]);
+  const md = provenanceMarkdown(provenance(x.db, x.id));
+  assert.match(md, /### Remaining disagreements\n\n- K1 Is the pattern meaningful\?/);
+  assert.ok(md.includes(`analyst: coincidence (refs: message:${t.id})`)); assert.ok(md.includes('explorer: Heegner numbers (refs: brief:v1)'));
+  assert.ok(!/- K2 settled\n  -/.test(md), 'resolved items are not listed as disagreements');
+});
+
+test('AT-045 (audit F-045): a failed attempt that was redone successfully is not reported as incomplete work', async () => {
+  let failed = false;
+  const x = setup({ script: scripted((req) => {
+    if (req.role === 'explorer' && /round 2/.test(req.prompt) && !failed) { failed = true; return { result: { status: 'failed', reason: 'process', detail: 'crash' }, submitted: false }; }
+    return undefined;
+  }), cfg: (c) => { c.max_rounds = 2; } });
+  let d = await start(x);
+  assert.equal(d.state, 'BLOCKED');
+  transition(x.db, x.id, 'resume', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled();
+  d = getDiscussion(x.db, x.id); assert.equal(d.state, 'COMPLETED', d.block_reason ?? '');
+  const meta = JSON.parse(getReport(x.db, x.id).meta_json) as { incomplete_turns: unknown[] };
+  assert.deepEqual(meta.incomplete_turns, []);
+  const obs = x.runner.calls.filter((r) => r.role === 'observer' && /Frozen watermark/.test(r.prompt) && /profile = /.test(r.prompt));
+  assert.ok(obs.length > 0 && !obs.some((r) => /Incomplete work to label/.test(r.prompt)));
 });

@@ -26,11 +26,17 @@ const meta = (t: TurnRow) => { const { reason: _r, detail: _d, usage: _u, error:
 const finalReports = (db: Db, d: DiscussionRow) => db.prepare("SELECT * FROM report WHERE discussion_id = ? AND epoch = ? AND json_extract(meta_json, '$.final_stage') IS NOT NULL ORDER BY version").all(d.id, d.epoch) as unknown as ReportRow[];
 const stageOf = (r: ReportRow) => (JSON.parse(r.meta_json) as { final_stage?: string }).final_stage;
 
+/** F-045: debate turns that ended incomplete and were NOT redone successfully (same role, round and kind). */
+function incompleteTurns(db: Db, discussionId: string, epoch: number) {
+  return db.prepare(`SELECT id, role, round, status FROM turn t WHERE discussion_id = ? AND epoch = ? AND role != 'observer' AND status IN ('partial','unknown','failed','cancelled')
+    AND NOT EXISTS (SELECT 1 FROM turn x WHERE x.discussion_id = t.discussion_id AND x.epoch = t.epoch AND x.role = t.role AND x.round = t.round AND x.kind = t.kind AND x.status = 'complete')`).all(discussionId, epoch);
+}
+
 /** Shared report-prompt context: frozen records, not the notebook alone. */
 function frozenContext(c: Controller, d: DiscussionRow, cfg: StoredConfig, watermark: number, marker: string, transcriptName: string): string[] {
   const db = c.db; const brief = getBrief(db, d.id, d.brief_version); const first = getBrief(db, d.id, 1); const nb = latestNotebook(db, d.id);
   const turns = c.committed(d.id, d.epoch);
-  const partial = db.prepare("SELECT id, role, round, status FROM turn WHERE discussion_id = ? AND epoch = ? AND role != 'observer' AND status IN ('partial','unknown','failed','cancelled')").all(d.id, d.epoch) as Array<{ id: string; role: string; round: number; status: string }>;
+  const partial = incompleteTurns(db, d.id, d.epoch) as Array<{ id: string; role: string; round: number; status: string }>;
   const interventions = db.prepare("SELECT id, target, text, status FROM intervention WHERE discussion_id = ? AND status NOT IN ('withdrawn','superseded') ORDER BY created_at").all(d.id) as Array<{ id: string; target: string; text: string; status: string }>;
   const tp = c.ws.writeContext(d.id, d.epoch, 'observer', transcriptName, transcript(brief, turns, marker));
   return [languageLine(brief, getPreferences(db).discussion_language),
@@ -80,7 +86,7 @@ async function reportTurn(c: Controller, d: DiscussionRow, cfg: StoredConfig, o:
 
 function store(c: Controller, d: DiscussionRow, r: ReportOut, o: { status: string; watermark: number; stage: string; turnId: string; reason: string; notes: string[]; extra?: Record<string, unknown> }): ReportRow {
   const nb = latestNotebook(c.db, d.id);
-  const incomplete = c.db.prepare("SELECT id, role, round, status FROM turn WHERE discussion_id = ? AND epoch = ? AND role != 'observer' AND status IN ('partial','unknown','failed','cancelled')").all(d.id, d.epoch);
+  const incomplete = incompleteTurns(c.db, d.id, d.epoch);
   return storeReport(c.db, d, { status: o.status, watermark: o.watermark, markdown: r.report_markdown, summary: r.summary_markdown, turnId: o.turnId, reason: o.reason,
     meta: { title: r.title, profile: r.profile, limitations: [...r.limitations, ...o.notes], unresolved_questions: r.unresolved_questions, refs: r.refs, review_dispositions: r.review_dispositions,
       notebook_version: nb.version, incomplete_turns: incomplete, final_stage: o.stage, ...(o.extra ?? {}) } });

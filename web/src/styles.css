@@ -38,13 +38,14 @@ th, td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 5; }
 .brand { white-space: nowrap; font-size: 19px; font-weight: 700; letter-spacing: -.5px; }
 .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: calc(100vh - 57px); }
-.shell.navless { grid-template-columns: 0 minmax(0, 1fr); }
+.shell.navless { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 851px) { .shell.navless nav.side { display: none; } }
 nav.side { padding: var(--s4); border-right: 1px solid var(--line); overflow: auto; }
 nav.side a { display: block; padding: 6px 10px; border-radius: var(--r2); color: var(--text); text-decoration: none; }
 nav.side a[aria-current="page"], nav.side a:hover { background: var(--surface); }
 nav.side .recent a { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 main { padding: var(--s5); max-width: 1250px; width: 100%; margin: 0 auto; align-self: start; min-width: 0; }
-.menu-btn { display: none; }
+.menu-btn { display: inline-block; }
 @media (max-width: 850px) {
   .shell { grid-template-columns: 1fr; }
   nav.side { display: none; position: fixed; inset: 57px 0 0 0; background: var(--bg); z-index: 20; border-right: 0; }

@@ -18,7 +18,7 @@ import { transition, getDiscussion } from '../src/state.ts';
 import { enqueue } from '../src/interventions.ts';
 import { createExport } from '../src/exports.ts';
 import { listFindings, requestReportRevision } from '../src/synthesis.ts';
-import { blocks, safePath } from '../src/docexport.ts';
+import { blocks, safePath, toDocx, toPdf } from '../src/docexport.ts';
 import { startGate } from '../src/app.ts';
 import { AppError, type Db } from '../src/db.ts';
 import { tempDb, seedModels } from './helpers.ts';
@@ -160,4 +160,16 @@ test('AT-057/T-EXPORT: ZIP research package with SHA-256 manifest, no path escap
   for (const want of ['report/report.md', 'report/report.json', 'report/report.pdf', 'report/report.docx', 'transcript.md', 'notebook.json', 'sources.json', 'reviews.json']) assert.ok(manifest.files.some((f) => f.path === want), want);
   for (const n of names) { const s = await z.file(n)!.async('string'); assert.ok(!s.includes('ghp_ABCDEFGHIJ'), `secret in ${n}`); }
   assert.equal(safePath('a/../../b', '/c'), 'a/b/c');
+});
+
+test('audit F-056: Markdown tables survive as real tables in PDF and DOCX', async () => {
+  const md = '# T\n\n| n | n²+n+41 | prime |\n|---|---:|---|\n| 39 | 1601 | yes |\n| 40 | 1681 | no (41²) |\n\nafter';
+  const b = blocks(md);
+  assert.deepEqual(b.find((x) => x.t === 'table'), { t: 'table', rows: [['n', 'n²+n+41', 'prime'], ['39', '1601', 'yes'], ['40', '1681', 'no (41²)']] });
+  assert.equal(b.at(-1)!.t, 'p');
+  const JSZip = createRequire(import.meta.url)('jszip') as typeof import('jszip');
+  const xml = await (await JSZip.loadAsync(await toDocx('T', md, '2026-01-01T00:00:00Z'))).file('word/document.xml')!.async('string');
+  assert.equal((xml.match(/<w:tr[ >]/g) ?? []).length, 3); assert.match(xml, /no \(41²\)/);
+  const pdf = await toPdf('T', md, '2026-01-01T00:00:00Z');
+  assert.ok(pdf.subarray(0, 5).toString() === '%PDF-' && pdf.length > 1000);
 });

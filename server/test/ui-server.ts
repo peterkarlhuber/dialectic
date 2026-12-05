@@ -25,7 +25,11 @@ export async function startUiServer(port = 0, delayMs = 300) {
   const base = scripted();
   const runner = new FakeRunner((req, n) => {
     if (req.role === 'explorer' && req.workspace) { mkdirSync(req.workspace, { recursive: true }); writeFileSync(join(req.workspace, 'check.py'), `print(${n})\n`); }
-    return { ...base(req, n), delayMs };
+    const r = base(req, n);
+    // F-075 probe: untrusted agent Markdown with script/handler/javascript: payloads must render inert.
+    const st = (r?.result as { structured?: { message_markdown?: string } } | undefined)?.structured;
+    if (req.role === 'analyst' && st?.message_markdown) st.message_markdown += '\n\nXSS-PROBE <img src=x onerror="window.__xss=1"> <script>window.__xss=2</script> [click](javascript:window.__xss=3) <a href="javascript:window.__xss=4">raw</a> <svg><script>window.__xss=5</script></svg>';
+    return { ...r, delayMs };
   });
   const controller = new Controller({ clearance: TEST_CLEARANCE, db, runner, store, workspaces: new Workspaces(join(dir, 'work')), hooks: observerHooks, perTurnCapMs: 60_000 });
   const host = `127.0.0.1`;
