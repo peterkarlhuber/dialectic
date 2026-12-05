@@ -1,8 +1,8 @@
 {
- "generated_by": "1.0.0-rc.1 final engineering audit (requirement-by-requirement review)",
+ "generated_by": "1.0.0-rc.2 (rc.1 audit + 2026-12-05 addendum: async Observer, flexible agents, premium UI)",
  "source": "spec/requirements.json",
  "baseline": "1.0",
- "version": "1.0.0-rc.1",
+ "version": "1.0.0-rc.2",
  "status_dimensions": {
   "implementation": [
    "IMPLEMENTED",
@@ -955,28 +955,26 @@
    "target_release": "V0.1",
    "acceptance_criterion": "Independent job on committed watermark; serialized per notebook; debate continues unless provider concurrency requires queuing.",
    "acceptance_test": "AT-031",
-   "implementation": "PARTIAL",
+   "implementation": "IMPLEMENTED",
    "offline_test": "PASS",
    "live_test": "NOT_RUN",
    "acceptance": "PENDING",
    "tests": [
     "T-SCHEMA/T-PROVENANCE: notebook cadence, stable IDs, stale base and invalid refs rejected atomically",
     "observer output that fails validation leaves the notebook unchanged and marks it",
-    "review \\#5/\\#6: recovery fails stale running jobs; a paused refresh cannot run beside another active discussion"
+    "review \\#5/\\#6: recovery fails stale running jobs; a paused refresh cannot run beside another active discussion",
+    "observer-async F-031 #1–#9: background job overlapping debate turns, coalescing, watermark, failure isolation, pause/interrupt/end, restart"
    ],
    "source_files": [
-    "server/src/observer.ts",
-    "server/src/controller.ts"
+    "server/src/controller.ts",
+    "server/src/observer.ts"
    ],
    "evidence": [],
-   "live_evidence_needed": "P12 provider-concurrency evidence to decide whether Observer may run beside debate turns; real Observer turns.",
+   "live_evidence_needed": "P12 provider-concurrency evidence; real Observer turns beside debate turns.",
    "limitations": [
-    "Debate does not continue while the Observer runs: cadence updates execute inline in the controller loop (controller.ts:31 comment: serial, P12 unverified). Acceptable under the \"unless provider concurrency requires queuing\" clause only once P12 shows that; currently undetermined.",
-    "Cadence updates are not durable jobs: an update interrupted by a restart is not re-queued (next cadence/final reconciliation covers it)."
+    "Parallel by default; set DIALECTIC_OBSERVER_PARALLEL=0 if P12 shows subscriptions refuse two sessions at once (then the Observer runs between debate turns)."
    ],
-   "open_findings": [
-    "LOW: Observer cadence update runs inline in afterRound (observer.ts:181-188, controller.ts:501), blocking the debate for the Observer turn; not an independent job as stated in the criterion."
-   ],
+   "open_findings": [],
    "notes": "Observer updates are serialized by the per-discussion controller loop, validated against a frozen watermark/base version and committed atomically; failures mark the notebook stale/error and the debate continues."
   },
   {
@@ -2517,6 +2515,219 @@
    ],
    "open_findings": [],
    "notes": "Compose app on host network bound to 127.0.0.1 (loadEnv refuses non-private binds), restart unless-stopped, data dir volume, read-only/cap-drop container; internal runner network + egress proxy, no published ports."
+  },
+  {
+   "id": "F-085",
+   "title": "Per-role agent choice",
+   "decision": "UJ-05",
+   "target_release": "V1.0",
+   "acceptance_criterion": "Each of Analyst, Explorer and Observer independently chooses provider (OpenAI or Anthropic), sign-in method (subscription or API key), model and effort; all combinations allowed, including both debaters on one provider; debaters always keep separate native sessions, workspaces and initial positions; model and effort pass unchanged to the official CLI.",
+   "acceptance_test": "AT-085",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "agents-flex: Observer provider is chosen independently; different models of the same provider combine",
+    "agents-flex: mixed subscription / API sign-in per role",
+    "agents-flex: credential paths ... queued; initial positions stay isolated"
+   ],
+   "source_files": [
+    "server/src/config.ts",
+    "server/src/controller.ts",
+    "web/src/views/Agents.tsx",
+    "web/src/views/Configure.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "Real turns over every combination in use (owner live run).",
+   "limitations": [
+    "API-key paths are untested against real providers; they stay blocked until a live P09 run covers them."
+   ],
+   "open_findings": [],
+   "addendum": "2026-12-05"
+  },
+  {
+   "id": "F-086",
+   "title": "Provider connections",
+   "decision": "UJ-02",
+   "target_release": "V1.0",
+   "acceptance_criterion": "Settings shows four sign-in paths (ChatGPT subscription, OpenAI API key, Claude subscription, Anthropic API key) with status; API keys are stored once server-side in a separate credential volume via stdin, never returned (4-character hint only), replaceable and removable; keys never in prompts, transcripts, exports, logs, tests, browser storage or agent-readable files; only the selected credential is mounted per turn; a subscription-only install needs no key.",
+   "acceptance_test": "AT-086",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "agents-flex: API keys go to the credential volume through stdin only; the browser and the database see a 4-character hint",
+    "runner.test: each turn mounts only the credential volume and CLI login policy of its chosen sign-in method"
+   ],
+   "source_files": [
+    "server/src/connections.ts",
+    "server/src/routes-setup.ts",
+    "web/src/views/Setup.tsx",
+    "poc/config/claude.api.settings.json"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "Store a real API key on the target server; P09 API-path run.",
+   "limitations": [
+    "API-key paths are untested against real providers; they stay blocked until a live P09 run covers them."
+   ],
+   "open_findings": [],
+   "addendum": "2026-12-05"
+  },
+  {
+   "id": "F-087",
+   "title": "No billing substitution",
+   "decision": "UJ-05",
+   "target_release": "V1.0",
+   "acceptance_criterion": "No automatic switch between subscription and API in either direction, no provider or model substitution, no paid automatic retry; the CLI login method is forced per turn; quota, credit and invalid-key errors block with a clear message; API billing per role is visible before start.",
+   "acceptance_test": "AT-087",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "agents-flex: no billing substitution ... nothing retries on the other method",
+    "agents-flex: an API role cannot start without a stored key, and never falls back",
+    "w2: codex_api / claude_api checks"
+   ],
+   "source_files": [
+    "poc/src/live.ts",
+    "server/src/controller.ts",
+    "web/src/views/Agents.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "Live: forced login method refuses the other credential (P09).",
+   "limitations": [
+    "API-key paths are untested against real providers; they stay blocked until a live P09 run covers them."
+   ],
+   "open_findings": [],
+   "addendum": "2026-12-05"
+  },
+  {
+   "id": "F-088",
+   "title": "Clearance per sign-in path",
+   "decision": "UJ-02",
+   "target_release": "V1.0",
+   "acceptance_criterion": "Live gate P09 covers every sign-in path in use; the security clearance lists the tested paths and a turn over an untested path is refused.",
+   "acceptance_test": "AT-088",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "clearance: the clearance covers only the credential paths P09 tested; an untested sign-in method stays blocked"
+   ],
+   "source_files": [
+    "poc/src/gates.ts",
+    "server/src/clearance.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "Live P09 per sign-in path in use.",
+   "limitations": [
+    "API-key paths are untested against real providers; they stay blocked until a live P09 run covers them."
+   ],
+   "open_findings": [],
+   "addendum": "2026-12-05"
+  },
+  {
+   "id": "F-089",
+   "title": "Credential concurrency",
+   "decision": "UJ-07",
+   "target_release": "V1.0",
+   "acceptance_criterion": "Sign-in paths that cannot run two sessions at once (P05/P12) are serialized in a simple FIFO queue; otherwise turns run in parallel; the reveal barrier is unchanged.",
+   "acceptance_test": "AT-089",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "agents-flex: credential paths a provider cannot run in parallel are queued"
+   ],
+   "source_files": [
+    "server/src/controller.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "P05/P12 decide which paths need DIALECTIC_SERIAL_CREDENTIALS.",
+   "limitations": [],
+   "open_findings": [],
+   "addendum": "2026-12-05"
+  },
+  {
+   "id": "F-090",
+   "title": "Personal defaults and swap",
+   "decision": "UJ-05",
+   "target_release": "V1.0",
+   "acceptance_criterion": "Personal defaults per role (provider, sign-in, model, effort) feed new drafts; one action swaps the Analyst and Explorer configuration; existing installations and stored configs default to subscription; provider and sign-in are frozen at start and history keeps the agents used.",
+   "acceptance_test": "AT-090",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_REQUIRED",
+   "acceptance": "PENDING",
+   "tests": [
+    "agents-flex: personal defaults per role ... migrate to subscription",
+    "agents-flex: provider and sign-in method are frozen at start"
+   ],
+   "source_files": [
+    "server/src/preferences.ts",
+    "server/src/config.ts",
+    "server/src/docexport.ts",
+    "web/src/views/Configure.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "addendum": "2026-12-05"
+  },
+  {
+   "id": "F-091",
+   "title": "Premium design system",
+   "decision": "UJ-01",
+   "target_release": "V1.0",
+   "acceptance_criterion": "Calm research design: local Inter, light/dark, role colours bound to roles (Analyst #16856C, Explorer #BD8464, Observer #6584BD), professional Markdown, formulas and tables, dedicated mobile layout at 320–1440 px, accessibility in both themes.",
+   "acceptance_test": "AT-091",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_REQUIRED",
+   "acceptance": "PENDING",
+   "tests": [
+    "ui.test T-UX: widths 320/390/430/768/1024/1440, both themes, axe wcag2a/aa"
+   ],
+   "source_files": [
+    "web/src/styles.css",
+    "web/src/icons.tsx",
+    "web/src/App.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "addendum": "2026-12-05"
+  },
+  {
+   "id": "F-092",
+   "title": "Screenshot gallery",
+   "decision": "UJ-01",
+   "target_release": "V1.0",
+   "acceptance_criterion": "Real browser screenshots of all stations (desktop/mobile, light/dark) with clearly labelled FakeRunner sample data and a before/after comparison in docs/screenshots.",
+   "acceptance_test": "AT-092",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_REQUIRED",
+   "acceptance": "PENDING",
+   "tests": [
+    "npm run screenshots (ui-test/gallery.ts)"
+   ],
+   "source_files": [
+    "ui-test/gallery.ts",
+    "docs/screenshots/README.md"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "addendum": "2026-12-05"
   }
  ]
 }

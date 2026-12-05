@@ -841,6 +841,94 @@
       "test_id": "AT-084",
       "required_for": "V1.0",
       "status": "not_implemented"
+    },
+    {
+      "id": "F-085",
+      "decision": "UJ-05",
+      "release": "V1.0",
+      "title": "Per-role agent choice",
+      "acceptance": "Each of Analyst, Explorer and Observer independently chooses provider (OpenAI or Anthropic), sign-in method (subscription or API key), model and effort; all combinations allowed, including both debaters on one provider; debaters always keep separate native sessions, workspaces and initial positions; model and effort pass unchanged to the official CLI.",
+      "test_id": "AT-085",
+      "required_for": "V1.0",
+      "status": "not_implemented",
+      "addendum": "2026-12-05"
+    },
+    {
+      "id": "F-086",
+      "decision": "UJ-02",
+      "release": "V1.0",
+      "title": "Provider connections",
+      "acceptance": "Settings shows four sign-in paths (ChatGPT subscription, OpenAI API key, Claude subscription, Anthropic API key) with status; API keys are stored once server-side in a separate credential volume via stdin, never returned (4-character hint only), replaceable and removable; keys never in prompts, transcripts, exports, logs, tests, browser storage or agent-readable files; only the selected credential is mounted per turn; a subscription-only install needs no key.",
+      "test_id": "AT-086",
+      "required_for": "V1.0",
+      "status": "not_implemented",
+      "addendum": "2026-12-05"
+    },
+    {
+      "id": "F-087",
+      "decision": "UJ-05",
+      "release": "V1.0",
+      "title": "No billing substitution",
+      "acceptance": "No automatic switch between subscription and API in either direction, no provider or model substitution, no paid automatic retry; the CLI login method is forced per turn; quota, credit and invalid-key errors block with a clear message; API billing per role is visible before start.",
+      "test_id": "AT-087",
+      "required_for": "V1.0",
+      "status": "not_implemented",
+      "addendum": "2026-12-05"
+    },
+    {
+      "id": "F-088",
+      "decision": "UJ-02",
+      "release": "V1.0",
+      "title": "Clearance per sign-in path",
+      "acceptance": "Live gate P09 covers every sign-in path in use; the security clearance lists the tested paths and a turn over an untested path is refused.",
+      "test_id": "AT-088",
+      "required_for": "V1.0",
+      "status": "not_implemented",
+      "addendum": "2026-12-05"
+    },
+    {
+      "id": "F-089",
+      "decision": "UJ-07",
+      "release": "V1.0",
+      "title": "Credential concurrency",
+      "acceptance": "Sign-in paths that cannot run two sessions at once (P05/P12) are serialized in a simple FIFO queue; otherwise turns run in parallel; the reveal barrier is unchanged.",
+      "test_id": "AT-089",
+      "required_for": "V1.0",
+      "status": "not_implemented",
+      "addendum": "2026-12-05"
+    },
+    {
+      "id": "F-090",
+      "decision": "UJ-05",
+      "release": "V1.0",
+      "title": "Personal defaults and swap",
+      "acceptance": "Personal defaults per role (provider, sign-in, model, effort) feed new drafts; one action swaps the Analyst and Explorer configuration; existing installations and stored configs default to subscription; provider and sign-in are frozen at start and history keeps the agents used.",
+      "test_id": "AT-090",
+      "required_for": "V1.0",
+      "status": "not_implemented",
+      "addendum": "2026-12-05"
+    },
+    {
+      "id": "F-091",
+      "decision": "UJ-01",
+      "release": "V1.0",
+      "title": "Premium design system",
+      "acceptance": "Calm research design: local Inter, light/dark, role colours bound to roles (Analyst #16856C, Explorer #BD8464, Observer #6584BD), professional Markdown, formulas and tables, dedicated mobile layout at 320–1440 px, accessibility in both themes.",
+      "test_id": "AT-091",
+      "required_for": "V1.0",
+      "status": "not_implemented",
+      "addendum": "2026-12-05"
+    },
+    {
+      "id": "F-092",
+      "decision": "UJ-01",
+      "release": "V1.0",
+      "title": "Screenshot gallery",
+      "acceptance": "Real browser screenshots of all stations (desktop/mobile, light/dark) with clearly labelled FakeRunner sample data and a before/after comparison in docs/screenshots.",
+      "test_id": "AT-092",
+      "required_for": "V1.0",
+      "status": "not_implemented",
+      "addendum": "2026-12-05"
     }
   ]
 }

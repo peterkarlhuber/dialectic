@@ -1,16 +1,16 @@
 # Development status
 
-_Last updated: 2026-12-05, final engineering audit (session: Claude Code Web, Opus 5.5). Update this file at the end of every session._
+_Last updated: 2026-12-05, rc.2 (flexible agents + premium UI; session: Claude Code Web, Opus 5.5). Update this file at the end of every session._
 
 | Item | Value |
 |---|---|
-| Current phase | **1.0.0-rc.1 release candidate (unreleased)** — final engineering audit done; all owner-dependent gates pending |
-| Current release version | none released; code at **1.0.0-rc.1** (no 1.0.0 before the owner live gates and acceptance) |
-| Last completed work | Final engineering audit: A01–A07, 4-agent requirement/security review, all HIGH/MEDIUM fixed, CI, `scripts/dialectic.sh`, docs |
+| Current phase | **1.0.0-rc.2 release candidate (unreleased)** — flexible agents, premium UI, async Observer done; all owner-dependent gates pending |
+| Current release version | none released; code at **1.0.0-rc.2** (no 1.0.0 before the owner live gates and acceptance) |
+| Last completed work | rc.2: per-role provider/sign-in/model/effort, provider connections (API keys server-side), P09 per path, credential queue, UI redesign of all 11 stations, screenshot gallery `docs/screenshots/` |
 | In progress | nothing in code; waiting for the owner steps in OWNER_ACCEPTANCE_GUIDE.md |
 | Last stable commit | `main` after the final-audit PR (evidence JSON records the exact SHA) |
-| Requirements | 83 IMPLEMENTED / 1 PARTIAL (F-031); offline PASS 84; live PASS 0 (58 NOT_RUN, 26 NOT_REQUIRED); acceptance PENDING 84 |
-| Failing tests | none (`npm test` 140/140, `npm run test:ui` 1/1, sandbox-test 15/15, typecheck clean, CI 3/3 green) |
+| Requirements | 92 IMPLEMENTED (F-001–F-084 + addendum F-085–F-092); offline PASS 92; live PASS 0 (63 NOT_RUN, 29 NOT_REQUIRED); acceptance PENDING 92 |
+| Failing tests | none (`npm test` 166/166, `npm run test:ui` 1/1 at 320–1440 px both themes + axe, typecheck clean, secret scan clean) |
 
 ## PoC gate status (details: `evidence/poc/REPORT.md`)
 * Live (real provider): **NOT_RUN** for P01–P10, P12, P14 (owner credentials + authorization required). P11 executed
@@ -95,6 +95,14 @@ External audit A01–A07 fixed (FINAL_ENGINEERING_AUDIT.md). Four review agents 
 security model; 1 HIGH + 13 MEDIUM fixed with regression tests; CI added and green; it also found that Docker's
 AppArmor profile blocks the CLI sandboxes on Ubuntu hosts (fixed with `poc/docker/apparmor-dialectic-runner`).
 Release blockers and residual risks: RELEASE_READINESS.md.
+
+## rc.2 — 2026-12-05 (owner directive 15:01 Vienna: premium UI/UX + flexible agents)
+* Roles decoupled from providers; sign-in per role (subscription | API key); four credential volumes; per-turn forced
+  CLI login method (`-c forced_login_method="api"` / `claude.api.settings.json` with `apiKeyHelper`, `apiKeySource`
+  guard); clearance records `credential_paths`; P09 loops over paths (API paths only when a key exists).
+* UI: design system in `web/src/styles.css` + `web/src/icons.tsx`; agent cards `web/src/views/Agents.tsx`.
+* Gallery: `npm run screenshots` then `python3 scripts/gallery-readme.py`.
+* Untested live: every API path, P05/P12 concurrency per path.
 
 ## Release checklist (owner, in this order)
 OWNER_ACCEPTANCE_GUIDE.md steps 1–9. After "Abnahme erteilt": record acceptance and live results per requirement in

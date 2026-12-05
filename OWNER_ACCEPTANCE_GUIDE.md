@@ -33,6 +33,13 @@ Official sign-ins only: Codex shows a device code for your **ChatGPT** account; 
 **claude.ai** account. Tokens stay in the Docker volumes; Dialectic never reads or shows them.
 Good: both sign-ins end without an error; running `login` again says "already signed in" for both.
 
+**Optional — API keys (rc.2).** Only if a role should use an API key instead of a subscription: after step 5 open
+Settings → Provider connections, store the key (OpenAI `sk-…`, Anthropic `sk-ant-…`), then run P09 again
+(`DIALECTIC_LIVE=1 npm run poc -- live-test --gate P09 --i-authorize-live-calls`) and re-import the clearance.
+P09 then tests that path too (the forced login method must refuse the other credential; no key may appear in any
+event). API turns are billed by the provider. Without this, API paths stay blocked — subscriptions keep working.
+Good: Settings shows the path as connected; Status lists it; a discussion with that role starts.
+
 ## 4. Run the proof of concept (20–40 min, ≈26 small turns on your subscriptions)
 ```sh
 scripts/dialectic.sh poc
@@ -41,7 +48,8 @@ First the offline sandbox checks (must be 15× PASS, otherwise it stops), then i
 gates (answering "no" ends with exit 3: nothing verified).
 Good: exit 0; P01–P10, P12, P14 show PASS; `evidence/poc/REPORT.md` is written; the P13 check shows PASS for ports,
 volumes and "no Tailscale Funnel". Any FAIL ends with exit 1 and the release stays blocked.
-**P12** decides the Observer mode: it runs two sessions of your subscriptions at the same time. PASS → the Observer
+**P05/P12** also decide whether a sign-in path may run two sessions at once; if not, list it in
+`DIALECTIC_SERIAL_CREDENTIALS` (e.g. `openai:subscription`). **P12** decides the Observer mode: it runs two sessions of your subscriptions at the same time. PASS → the Observer
 works in parallel with the debate (default). If P12 shows that your plan refuses parallel sessions, set
 `DIALECTIC_OBSERVER_PARALLEL=0` in `deploy/.env` and run step 5 again: the Observer then runs between debate turns.
 Then send the evidence back (only the JSON summaries and the report: the PoC test prompts and answers, no credentials; raw event captures stay on the server):

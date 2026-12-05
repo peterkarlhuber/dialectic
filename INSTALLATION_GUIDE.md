@@ -30,7 +30,13 @@ your user id; it holds no secrets. Edit it to change the data directory (`DLX_DA
 `/srv/dialectic/data`), runner limits or the port; then `scripts/dialectic.sh up`.
 
 After the first sign-in open `https://<host>.<tailnet>.ts.net`, go to **Setup**, run the checks and save your
-defaults (models and reasoning effort are passed unchanged to the CLIs).
+default agents (provider, sign-in, model and effort per role; passed unchanged to the CLIs).
+
+**API keys (optional).** Subscriptions are enough. If a role should use an API key, store it under
+Settings → Provider connections; it is written into its own volume (`DIALECTIC_CODEX_API_AUTH_VOLUME`,
+`DIALECTIC_CLAUDE_API_AUTH_VOLUME`, created on demand) and never shown again. Then run P09 again so the clearance
+covers that sign-in path. `DIALECTIC_SERIAL_CREDENTIALS` (comma-separated, e.g. `openai:subscription`) queues turns
+of a path that P05/P12 showed cannot run two sessions at once.
 
 ## Upgrade
 ```sh

@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.0.0-rc.2 — 2026-12-05 (release candidate; not released — owner live gates and acceptance pending)
+### Added (owner decision 2026-12-05, addendum F-085–F-092)
+- Flexible agents: Analyst, Explorer and Observer each choose provider (OpenAI or Anthropic), sign-in (subscription or
+  API key), model and effort. All combinations, including both debaters on one provider (separate sessions, workspaces
+  and initial positions). Personal defaults per role; "Swap Analyst ↔ Explorer"; billing summary before start.
+- Provider connections (Settings): status of the four sign-in paths; API keys stored server-side in their own Docker
+  volumes via stdin only (Codex `login --with-api-key`, Claude Code `apiKeyHelper`), shown only as a 4-character hint,
+  replaceable and removable. Subscription-only installs need no key.
+- No billing fallback: the CLI login method is forced per turn (`forced_login_method`, `forceLoginMethod` /
+  `apiKeySource` check); quota, credit and key errors block with a clear message; no paid automatic retry.
+- P09 tests every sign-in path in use; the clearance lists the tested paths and refuses others.
+- Optional FIFO queue for sign-in paths that cannot run in parallel (`DIALECTIC_SERIAL_CREDENTIALS`, from P05/P12).
+- Report provenance lists provider, sign-in, model and effort per role as used.
+- Premium UI/UX redesign of all 11 stations: design system (local Inter, light/dark, role colours bound to roles,
+  inline icons), collapsible sidebar and mobile drawer, Studio, setup with connections, three agent cards, calmer
+  workspace and composer, parallel Observer panel, notebook, report reading mode, library and map.
+- Screenshot gallery `docs/screenshots/` (real browser, FakeRunner sample data, before/after).
+### Changed
+- F-031 async Observer (from PR #10): background job beside the debate; `DIALECTIC_OBSERVER_PARALLEL`.
+- Codex effort accepts `max`; official model ids offered as suggestions.
+- UI test widths 320/390/430/768/1024/1440.
+### Fixed
+- Display math `$$…$$` written directly under a paragraph line rendered as raw text.
+
 ## 1.0.0-rc.1 — 2026-12-05 (release candidate; not released — owner live gates pending)
 ### Security
 - A01: technical security clearance — provider turns run only with a clearance imported from a live P09 PASS whose
