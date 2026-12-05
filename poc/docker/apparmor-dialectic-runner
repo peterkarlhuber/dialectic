@@ -1,0 +1,35 @@
+# Levuvo Dialectic — AppArmor profile for runner containers (load on hosts with AppArmor, e.g. Ubuntu/Debian).
+# Docker's "docker-default" profile denies `mount`, which the CLIs' own sandbox (bubblewrap) needs inside its user
+# namespace; with it every sandboxed command fails closed ("Failed to make / slave"). This profile is docker-default
+# with mount/pivot_root/userns allowed for that purpose. The container still runs without any capability, with
+# no-new-privileges, the custom seccomp profile, a read-only root, a non-root user and no network except the proxy.
+# Load:  sudo apparmor_parser -r -W poc/docker/apparmor-dialectic-runner   (scripts/dialectic.sh install does it)
+#include <tunables/global>
+
+profile dialectic-runner flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  network,
+  capability,
+  file,
+  umount,
+  mount,
+  pivot_root,
+  userns,
+
+  signal (receive) peer=unconfined,
+  signal (send,receive) peer=dialectic-runner,
+  ptrace (trace,read,tracedby,readby) peer=dialectic-runner,
+
+  deny @{PROC}/sys/[^k]** w,
+  deny @{PROC}/sys/kernel/{?,??,[^s][^h][^m]**} w,
+  deny @{PROC}/sysrq-trigger rwklx,
+  deny @{PROC}/kcore rwklx,
+  deny /sys/[^f]*/** wklx,
+  deny /sys/f[^s]*/** wklx,
+  deny /sys/fs/[^c]*/** wklx,
+  deny /sys/fs/c[^g]*/** wklx,
+  deny /sys/fs/cg[^r]*/** wklx,
+  deny /sys/firmware/** rwklx,
+  deny /sys/kernel/security/** rwklx,
+}

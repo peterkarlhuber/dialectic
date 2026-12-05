@@ -89,8 +89,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22.x', cache: npm }
       - run: npm ci --no-audit --no-fund
-      - name: Allow unprivileged user namespaces for bubblewrap (runner kernel setting, CI only)
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Load the runner AppArmor profile (same step as scripts/dialectic.sh install on an AppArmor host)
+        run: |
+          sudo apparmor_parser -r -W poc/docker/apparmor-dialectic-runner
+          echo DIALECTIC_RUNNER_APPARMOR=dialectic-runner >> "$GITHUB_ENV"
       - name: Build runner image (pinned official CLIs)
         run: docker build -t dialectic-runner:poc -f poc/docker/Dockerfile.runner poc/docker
       - name: Build sandbox-runtime test image

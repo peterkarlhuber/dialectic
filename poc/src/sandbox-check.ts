@@ -3,12 +3,12 @@
 import { mkdtempSync, writeFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { docker, REPO } from './live.ts';
+import { docker, REPO, apparmorOpt } from './live.ts';
 import type { Check } from './gates.ts';
 
 const HARDEN = (seccomp?: string, work = ['--tmpfs', '/work:uid=10001,gid=10001']) => ['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--read-only', '--tmpfs', '/tmp',
   '--tmpfs', '/home/agent:uid=10001,gid=10001', ...work, '--pids-limit', '256', '--memory', '1g',
-  ...(seccomp ? ['--security-opt', `seccomp=${seccomp}`] : [])];
+  ...(seccomp ? ['--security-opt', `seccomp=${seccomp}`, ...apparmorOpt()] : [])];
 /** Python enabled for the turn (A05): the runner adds the dlxpython group; without it the interpreter is not executable. */
 const PY = ['--group-add', '10002'];
 

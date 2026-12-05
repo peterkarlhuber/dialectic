@@ -29,6 +29,9 @@ export interface LiveConfig {
   configDir?: string;       // host path of poc/config copies (app in a container: must be a host-visible path)
 }
 
+/** AppArmor profile for runner containers (hosts with AppArmor need one that allows bubblewrap; see poc/docker/apparmor-dialectic-runner). */
+export const apparmorOpt = (): string[] => (process.env.DIALECTIC_RUNNER_APPARMOR ? ['--security-opt', `apparmor=${process.env.DIALECTIC_RUNNER_APPARMOR}`] : []);
+
 export function defaultLiveConfig(runId: string): LiveConfig {
   const e = process.env;
   return {
@@ -185,7 +188,7 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
   }
   const envArgs = Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
   const args = ['run', '--rm', '-i', '--name', name, '--label', RUN_LABEL, '--user', '10001:10001', '--cap-drop', 'ALL',
-    '--security-opt', 'no-new-privileges', '--security-opt', `seccomp=${cfg.seccompProfile}`,
+    '--security-opt', 'no-new-privileges', '--security-opt', `seccomp=${cfg.seccompProfile}`, ...apparmorOpt(),
     '--read-only', '--tmpfs', '/tmp:rw,size=512m', '--tmpfs', '/home/agent:rw,uid=10001,gid=10001,size=128m',
     '--pids-limit', String(cfg.pids), '--memory', cfg.memory, '--cpus', cfg.cpus, ...(t.python === false ? [] : ['--group-add', PYTHON_GID]),
     '--network', cfg.network, ...mounts, ...envArgs, cfg.image, cli, ...cliArgs];

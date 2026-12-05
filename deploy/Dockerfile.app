@@ -22,7 +22,7 @@ COPY package.json ./
 COPY server/src ./server/src
 COPY poc/src ./poc/src
 COPY poc/config ./poc/config
-COPY poc/docker/seccomp-bwrap.json ./poc/docker/seccomp-bwrap.json
+COPY poc/docker/seccomp-bwrap.json poc/docker/apparmor-dialectic-runner ./poc/docker/
 COPY spec ./spec
 ARG DIALECTIC_VERSION=1.0.0-rc.1
 LABEL org.opencontainers.image.title="Levuvo Dialectic" org.opencontainers.image.version="${DIALECTIC_VERSION}"
