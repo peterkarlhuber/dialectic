@@ -7,10 +7,10 @@ _Last updated: 2026-12-05 (session: Claude Code Web, Opus 5.5). Update this file
 | Current phase | **Phase 0 — M0 Technical Proof of Concept** |
 | Current release version | none (0.0.1-poc harness only) |
 | Last completed work packages | P0-A, P0-B (offline/sandbox part), P0-C (offline part) |
-| In progress | P0-D prepared, live gates waiting for owner; **W1 groundwork** (store, state machine, journal, SSE replay, intervention queue) — `server/` |
+| In progress | W1 done (server, auth, REST, SSE); next W2. Live gates waiting for owner (deferred by owner) |
 | Last stable commit | see `git log` on branch `claude/project-thread-xrwafd` (evidence JSON records the exact SHA) |
-| Requirements implemented / verified | 0 / 84 VERIFIED; 4 IN_PROGRESS (F-019, F-038, F-081, F-082 — W1 groundwork) |
-| Failing tests | none (`npm test` 49/49: PoC 32 + server 17; sandbox-test 11/11 PASS) |
+| Requirements implemented / verified | 0 / 84 VERIFIED; IMPLEMENTED F-038, F-082; IN_PROGRESS F-001, F-019, F-081 |
+| Failing tests | none (`npm test` 65/65; sandbox-test 11/11 PASS) |
 
 ## PoC gate status (details: `evidence/poc/REPORT.md`)
 * Live (real provider): **NOT_RUN** for P01–P10, P12, P14 (owner credentials + authorization required). P11 executed
@@ -28,6 +28,19 @@ _Last updated: 2026-12-05 (session: Claude Code Web, Opus 5.5). Update this file
 3. **M0 acceptance** after reviewing the report.
 4. Later at M1: accept the interim *direct, not reviewed* report in V0.1 (spec conflict C3).
 
+## Owner decision 2026-12-05: continue without the live test run
+Peter instructed (project thread, 10:45 Europe/Vienna) to continue development without waiting for the live PoC run.
+Consequences, kept explicit: all live gates stay **NOT_RUN**; production code that relies on CLI behaviour (adapters,
+runner, controller turns) is built against the PoC adapters and documented CLI surface but is **unverified**; no
+requirement depending on real provider behaviour may become VERIFIED; **no V0.1 release** (M1) before the live gates
+pass on the target. This supersedes the CLAUDE.md sequencing rule only by explicit owner instruction.
+
+## Owner decision 2026-12-05 10:49: autonomous to V1.0
+Peter: "Bitte autonom bis version 1 abschließen. Alle meine Tests und ausführungen holen wir später nach."
+→ Work continues through W2–W9 without stopping for owner runs/sign-offs. Owner-dependent items (live gates,
+M0–M5 acceptance, target-host deployment, real-provider E2E) are collected under *Pending owner actions* and stay
+NOT_RUN/pending; requirements whose acceptance needs real providers stay at most IMPLEMENTED, never VERIFIED.
+
 ## Technical blockers
 * None in code. All remaining M0 gates depend on owner credentials / target host.
 
@@ -38,10 +51,8 @@ _Last updated: 2026-12-05 (session: Claude Code Web, Opus 5.5). Update this file
 ## Next concrete tasks
 1. Owner runs live gates; analyse evidence; replace synthetic Codex fixture with sanitized real captures (P07);
    confirm Codex web search config key (`web_search = "live"`) and effort values (P02/P03).
-2. W1 continued: Fastify app shell with owner session auth + CSRF + Tailscale identity check, REST routes for
-   discussions/brief/interventions/events (SSE) using `server/src/*`, snapshot+cursor route, backups before migration.
-   Done so far: `server/src/{db,migrations,state,events,sse,interventions}.ts` with T-STATE/T-REPLAY/T-QUEUE tests.
-3. After M0 acceptance: W2/W3 production adapters from `poc/src/adapters`.
+2. W2: setup status, preferences, brief with attachments, config snapshot, editable prompts.
+3. W3: production adapters from `poc/src/adapters` + controller (unverified until live gates).
 
 ## Key decisions
 ADR-0001 runner isolation · ADR-0002 egress proxy · ADR-0003 runtime stack. Plan: `IMPLEMENTATION_PLAN.md`.

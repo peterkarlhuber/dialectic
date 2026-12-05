@@ -92,4 +92,14 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX event_by_turn ON event(discussion_id, turn_id);
   CREATE INDEX delivery_by_role ON delivery(role, state);
   `,
+  /* v2 — owner authentication: hashed session tokens with CSRF token, idle + absolute expiry */
+  `
+  CREATE TABLE auth_session (
+    token_hash TEXT PRIMARY KEY,
+    csrf TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  ) STRICT;
+  `,
 ];

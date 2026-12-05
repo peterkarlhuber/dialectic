@@ -26,3 +26,11 @@ Notes
 |---|---|---|
 | T-STATE (7), T-QUEUE (6), T-REPLAY (4) groundwork | `npm test` | 17/17 PASS (offline, no provider) |
 These are foundation tests, not acceptance-test passes for any F-requirement.
+
+## W1 server — 2026-12-05
+| Suite | Command | Result |
+|---|---|---|
+| Server API + security (15): auth, cookie flags, rate limit, session revoke, Host/Origin/CSRF, Tailscale binding, discussions, 409 concurrency, interventions, 413, SSE via app, env/bind policy | `npm test` (`server/test/app.test.ts`) | 15/15 PASS (offline) |
+| Backup before migration | `npm test` (`server/test/state.test.ts`) | PASS |
+| Full suite | `npm test` | 65/65 PASS; `npm run typecheck` clean |
+Offline only; no provider involved. Manual smoke: `npm run server -- set-password` + login over loopback.

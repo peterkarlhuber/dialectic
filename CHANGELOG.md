@@ -5,6 +5,10 @@
 - W1 groundwork (`server/`): node:sqlite store with migrations, version-checked discussion state machine,
   append-only event journal, SSE with Last-Event-ID replay/reset, durable idempotent intervention queue with
   UNKNOWN handling (tests T-STATE, T-REPLAY, T-QUEUE).
+- W1 server: Fastify app with owner passphrase (scrypt), hashed session tokens, HttpOnly/SameSite=Strict/Secure
+  cookie, CSRF token, Host and Origin allowlists, optional Tailscale identity binding (loopback only), login rate
+  limit, security headers; REST routes for discussions, lifecycle actions (optimistic versions), interventions and
+  SSE; `npm run server` entry with `set-password`, loopback/private bind enforcement, DB backup before migrations.
 
 ## 0.0.1-poc (Phase 0) — merged 2026-12-05 (PR #1)
 ### Added
