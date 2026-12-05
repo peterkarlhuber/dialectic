@@ -1,4 +1,4 @@
-# Known limitations (current: V0.1 code, unreleased)
+# Known limitations (current: V0.2 code, unreleased)
 
 * **V0.1 code exists but is unreleased and unverified with real providers.** All controller/UI tests use a fake
   provider. No requirement is VERIFIED; V0.1 must not be released before the live gates pass on the target host.
@@ -21,3 +21,8 @@
   reported by either CLI → shown as "unknown".
 * `node:sqlite` is experimental in Node 22 (planned store); fallback documented in ADR-0003.
 * Seccomp profile allows namespace syscalls required by bubblewrap (see SECURITY_REPORT #6).
+* **Sources** are derived from provider events whose real shapes are not yet verified (Claude WebFetch tool calls,
+  Codex `web_search` items); until the live gates run, a real retrieval may be recorded only as "mentioned".
+  Claim-checked is derived (retrieved source cited for a supported/contradicted item), not a validation claim.
+* **Effort change on a resumed session** relies on per-invocation CLI flags; unverified until P02/P03.
+* **Artifact snapshots** cover files up to 50 MB each (published set capped at 200 MB / 2000 files per role).

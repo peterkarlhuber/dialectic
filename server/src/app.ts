@@ -9,7 +9,7 @@ import { type Db, AppError, tx } from './db.ts';
 import { createDiscussion, getDiscussion, transition, allowedActions, busyGate, type Action } from './state.ts';
 import { seqBounds } from './events.ts';
 import { openEventStream } from './sse.ts';
-import { enqueue, withdraw, type Target } from './interventions.ts';
+import { NOTEBOOK_ACTIONS, type NotebookRef, enqueue, withdraw, type Target } from './interventions.ts';
 import type { Controller } from './controller.ts';
 import { registerRunRoutes } from './routes-run.ts';
 import { registerSetupRoutes, type SetupDeps } from './routes-setup.ts';
@@ -148,7 +148,8 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
       const d = getDiscussion(db, req.params.id);
       const brief = getBrief(db, d.id);
       const config = getConfig(db, d.id) ?? null;
-      const interventions = db.prepare('SELECT id, target, text, timing, status, created_at FROM intervention WHERE discussion_id = ? ORDER BY created_at, rowid').all(d.id);
+      const interventions = (db.prepare('SELECT id, target, kind, text, ref_json, revision, revises_id, timing, status, created_at FROM intervention WHERE discussion_id = ? ORDER BY created_at, rowid').all(d.id) as Array<Record<string, unknown>>)
+        .map(({ ref_json, ...r }) => ({ ...r, ref: ref_json ? JSON.parse(String(ref_json)) : null }));
       return { discussion: d, brief, config, config_errors: config ? configErrors(db, config.session) : ['no configuration saved'], interventions, allowed_actions: allowedActions(d.state).filter((a) => Object.values(USER_ACTIONS).includes(a)), awaiting_next: config?.session.mode === 'manual' && d.state === 'DEBATE' && d.manual_next === 0,
         revealed: config?.session.initial_mode === 'sequential' || !!db.prepare("SELECT 1 FROM event WHERE discussion_id = ? AND kind = 'reveal' AND json_extract(payload_json, '$.analyst_turn') IN (SELECT id FROM turn WHERE discussion_id = ? AND epoch = ?)").get(d.id, d.id, d.epoch), cursor: seqBounds(db, d.id).max };
     });
@@ -172,16 +173,19 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
 
   app.get('/api/discussions/:id/interventions', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>) => {
     getDiscussion(db, req.params.id);
-    return { interventions: db.prepare(`SELECT i.id, i.target, i.text, i.timing, i.status, i.created_at,
+    return { interventions: db.prepare(`SELECT i.id, i.target, i.kind, i.text, i.ref_json, i.revision, i.revises_id, i.timing, i.status, i.created_at,
       json_group_object(d.role, d.state) AS deliveries FROM intervention i JOIN delivery d ON d.intervention_id = i.id
-      WHERE i.discussion_id = ? GROUP BY i.id ORDER BY i.created_at, i.rowid`).all(req.params.id).map((r) => ({ ...r, deliveries: JSON.parse(String((r as { deliveries: string }).deliveries)) })) };
+      WHERE i.discussion_id = ? GROUP BY i.id ORDER BY i.created_at, i.rowid`).all(req.params.id).map(({ ref_json, ...r }) => ({ ...r, ref: ref_json ? JSON.parse(String(ref_json)) : null, deliveries: JSON.parse(String((r as { deliveries: string }).deliveries)) })) };
   });
 
   app.post('/api/discussions/:id/interventions', { schema: { params: idParam, body: { type: 'object', additionalProperties: false, required: ['text', 'target', 'idempotency_key'], properties: {
     text: { type: 'string', maxLength: 32_000 }, target: { enum: ['both', 'analyst', 'explorer', 'observer'] },
-    timing: { enum: ['next', 'pause_first'] }, idempotency_key: { type: 'string', pattern: '^[A-Za-z0-9_-]{8,128}$' } } } } },
-  async (req: FastifyRequest<{ Params: { id: string }; Body: { text: string; target: Target; timing?: 'next' | 'pause_first'; idempotency_key: string } }>, reply) => {
-    const r = enqueue(db, { discussionId: req.params.id, target: req.body.target, text: req.body.text, timing: req.body.timing, idempotencyKey: req.body.idempotency_key, actor: 'owner' });
+    timing: { enum: ['next', 'pause_first'] }, idempotency_key: { type: 'string', pattern: '^[A-Za-z0-9_-]{8,128}$' },
+    revises_id: { type: 'string', pattern: UUID },
+    notebook_ref: { type: 'object', additionalProperties: false, required: ['item_id', 'revision', 'action'], properties: { item_id: { type: 'string', pattern: '^K[0-9]{1,6}$' }, revision: { type: 'integer', minimum: 1 }, action: { enum: [...NOTEBOOK_ACTIONS] } } } } } } },
+  async (req: FastifyRequest<{ Params: { id: string }; Body: { text: string; target: Target; timing?: 'next' | 'pause_first'; idempotency_key: string; revises_id?: string; notebook_ref?: NotebookRef } }>, reply) => {
+    const r = enqueue(db, { discussionId: req.params.id, target: req.body.target, text: req.body.text, timing: req.body.timing, idempotencyKey: req.body.idempotency_key, actor: 'owner',
+      revisesId: req.body.revises_id, notebookRef: req.body.notebook_ref });
     deps.controller?.kick(req.params.id);
     return reply.code(r.created ? 201 : 200).send({ intervention: r.intervention, created: r.created });
   });

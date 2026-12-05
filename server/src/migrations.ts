@@ -273,4 +273,17 @@ export const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL
   ) STRICT;
   `,
+  /* v6 — W6 Living Knowledge: pins, staged mid-run files are brief versions (no table), artifact/source indexes */
+  `
+  CREATE TABLE pin (
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    item_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (discussion_id, item_id),
+    FOREIGN KEY (discussion_id, item_id) REFERENCES knowledge_item(discussion_id, id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE INDEX artifact_turn ON artifact(discussion_id, turn_id);
+  CREATE INDEX source_turn ON source(discussion_id, turn_id);
+  CREATE INDEX intervention_revises ON intervention(revises_id);
+  `,
 ];

@@ -35,6 +35,8 @@ export class Workspaces {
     return out;
   }
 
+  publishedRole(id: string, epoch: number, role: AgentRole): string { return join(this.published(id, epoch), role); }
+
   /** Publish a role's workspace as a read-only snapshot for the peer (after reveal). Symlinks and CLI control files are skipped. */
   publish(id: string, epoch: number, role: AgentRole, limits = { maxBytes: 200 * 1024 * 1024, maxFiles: 2000 }): { files: number; bytes: number; truncated: boolean } {
     const src = this.role(id, epoch, role); const dst = join(this.published(id, epoch), role);

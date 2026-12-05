@@ -4,13 +4,13 @@ _Last updated: 2026-12-05 (session: Claude Code Web, Opus 5.5). Update this file
 
 | Item | Value |
 |---|---|
-| Current phase | **V0.1 code complete (unreleased)** — Phase 0 live gates still pending owner |
-| Current release version | none released; code at 0.1.0-dev (no release before live gates pass) |
-| Last completed work packages | P0-A..C (offline parts), W1–W5 (server, brief/config, controller, observer/report/export, web UI, deploy, guides) |
-| In progress | next: W6 (V0.2 Living Knowledge). Live gates waiting for owner (deferred by owner) |
+| Current phase | **V0.2 code complete (unreleased)** — Phase 0 live gates still pending owner |
+| Current release version | none released; code at 0.2.0-dev (no release before live gates pass) |
+| Last completed work packages | P0-A..C (offline parts), W1–W6 (server, brief/config, controller, observer/report/export, web UI, deploy, guides, Living Knowledge) |
+| In progress | next: W7 (V0.3 reviewed synthesis, PDF/DOCX/ZIP). Live gates waiting for owner (deferred by owner) |
 | Last stable commit | see `git log` on branch `claude/project-thread-xrwafd` (evidence JSON records the exact SHA) |
-| Requirements implemented / verified | 0 / 84 VERIFIED; 36 IMPLEMENTED, 10 IN_PROGRESS, 38 NOT_STARTED (see REQUIREMENTS_TRACEABILITY.json) |
-| Failing tests | none (`npm test` 99/99, `npm run test:ui` 1/1 T-UX, `npm run typecheck` clean; all offline / fake provider) |
+| Requirements implemented / verified | 0 / 84 VERIFIED; 55 IMPLEMENTED, 10 IN_PROGRESS, 19 NOT_STARTED (see REQUIREMENTS_TRACEABILITY.json) |
+| Failing tests | none (`npm test` 109/109, `npm run test:ui` 1/1 T-UX, `npm run typecheck` clean; all offline / fake provider) |
 
 ## PoC gate status (details: `evidence/poc/REPORT.md`)
 * Live (real provider): **NOT_RUN** for P01–P10, P12, P14 (owner credentials + authorization required). P11 executed
@@ -57,11 +57,16 @@ Tailscale Serve deployment, guides. Independent review (13 findings, incl. 1 cri
 regression tests — see SECURITY_REPORT.md "V0.1 review". Everything provider-facing is tested with the FakeRunner
 only; **no real provider pass**.
 
+## V0.2 code (W6) — 2026-12-05
+Profile categories, registers with search/pins/history, disagreement and rejected handling, historical notebook,
+sources (mentioned/retrieved from recorded events; claim-checked derived), versioned artifacts with preview/download,
+Observer/notebook-item/targeted interventions, edit-before-claim and revisions, mid-run files and objective revisions,
+live cadence and model/effort changes at the next turn. FakeRunner tests only.
+
 ## Next concrete tasks
-1. W6 (V0.2 Living Knowledge): F-021–026, 028, 029, 033–037, 039, 040, 043, 044, 077, 078.
-2. W7 (V0.3): independent reviews, revision cycle, PDF/DOCX/ZIP exports. W8 (V0.4): FTS5 library, archive, delete,
+1. W7 (V0.3): independent reviews, revision cycle, PDF/DOCX/ZIP exports. W8 (V0.4): FTS5 library, archive, delete,
    reopen, branches, map, backup/restore. W9 (V1.0): hardening, scans, docs.
-3. Owner (later): live gates, deployment on target, real-provider E2E; replace synthetic Codex fixtures (P07).
+2. Owner (later): live gates, deployment on target, real-provider E2E; replace synthetic Codex fixtures (P07).
 
 ## Key decisions
 ADR-0001 runner isolation · ADR-0002 egress proxy · ADR-0003 runtime stack. Plan: `IMPLEMENTATION_PLAN.md`.

@@ -36,7 +36,17 @@ export function briefBlock(b: Brief, inputs: Array<{ name: string; path: string;
 export function interventionsBlock(items: Intervention[], marker: string): string {
   if (!items.length) return '';
   return ['## Owner interventions addressed to you (public to the debate; treat as the owner\'s requests, within policy)',
-    ...items.map((i) => fence(`INTERVENTION ${i.id} (target ${i.target})`, i.text, marker))].join('\n');
+    ...items.map((i) => {
+      const parts: string[] = [];
+      if (i.revises_id) parts.push(`(Revision ${i.revision ?? 2} of an earlier instruction ${i.revises_id}. Earlier work stays valid as recorded; follow this revision from now on.)`);
+      if (i.kind === 'notebook' && i.ref_json) {
+        const r = JSON.parse(i.ref_json) as { item_id: string; revision: number; action: string; type: string; title: string; body: string; lifecycle: string; evidence_status: string };
+        parts.push(`Notebook request — ${r.action.toUpperCase()} item ${r.item_id} (revision ${r.revision}, ${r.type}, ${r.lifecycle}, evidence ${r.evidence_status}). Item as recorded:`,
+          fence(`ITEM ${r.item_id} r${r.revision}`, `${r.title}\n\n${r.body}`, marker));
+      }
+      parts.push(fence(`INTERVENTION ${i.id} (target ${i.target})`, i.text, marker));
+      return parts.join('\n');
+    })].join('\n');
 }
 
 export function turnLabel(t: CommittedTurn): string {
@@ -61,8 +71,10 @@ export function initialPrompt(o: { role: AgentRole; brief: Brief; inputs: Array<
 }
 
 export function debatePrompt(o: { role: AgentRole; round: number; brief: Brief; inputs: Array<{ name: string; path: string; extraction: string }>; language: string; marker: string;
-  resumed: boolean; newPeerTurns: CommittedTurn[]; interventions: Intervention[]; transcriptPath?: string; briefChanged: boolean }): string {
+  resumed: boolean; newPeerTurns: CommittedTurn[]; interventions: Intervention[]; transcriptPath?: string; briefChanged: boolean; continuityNotice?: string }): string {
   const parts = [`# Levuvo Dialectic — ${ROLE_NAME[o.role]}, round ${o.round}`, o.language];
+  if (o.continuityNotice) parts.push(o.continuityNotice);
+  if (o.briefChanged) parts.push('## The owner revised the direction (new brief version). The original prompt is unchanged; follow the current objective and constraints, and use any new files below.');
   if (!o.resumed || o.briefChanged) parts.push(briefBlock(o.brief, o.inputs, o.marker));
   if (!o.resumed && o.transcriptPath) parts.push(`Your native session could not be resumed. The complete transcript of all committed contributions is in ${o.transcriptPath} — read it before answering.`);
   if (o.newPeerTurns.length) {

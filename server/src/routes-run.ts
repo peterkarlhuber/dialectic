@@ -7,6 +7,9 @@ import { latestNotebook, listReports, getReport } from './observer.ts';
 import { createExport, getExport, STATUS_LABEL, EXPORT_FORMATS, type ExportFormat } from './exports.ts';
 import type { BlobStore } from './files.ts';
 import { verifyCapability, requireAuthorization } from './probe.ts';
+import { getConfig } from './config.ts';
+import type { Profile } from './prompts.ts';
+import { CATEGORY_LABELS, itemViews, searchItems, itemHistory, setPin, listSources, listArtifacts, getArtifact, TEXT_PREVIEW, INLINE_IMAGE } from './knowledge.ts';
 
 const UUID = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', pattern: UUID } } } as const;
@@ -46,6 +49,52 @@ export function registerRunRoutes(app: FastifyInstance, db: Db, store: BlobStore
     const pending = db.prepare("SELECT 1 FROM job WHERE discussion_id = ? AND kind = 'notebook_refresh' AND state IN ('queued','running')").get(req.params.id);
     return { notebook: nb, versions, status: pending ? 'pending' : last?.kind === 'notebook_stale' ? 'stale' : last?.kind === 'notebook_rejected' ? 'error' : 'current', last_status: last ? { kind: last.kind, ...JSON.parse(last.payload_json) } : null };
   });
+
+  // F-021/F-022/F-024/F-029: items with profile categories, disagreement flag and pins; search and filters within a version.
+  app.get('/api/discussions/:id/notebook/items', { schema: { params: idParam, querystring: { type: 'object', additionalProperties: false, properties: {
+    version: { type: 'string', pattern: '^\\d{1,6}$' }, q: { type: 'string', maxLength: 200 }, type: { type: 'string', maxLength: 40 }, lifecycle: { type: 'string', maxLength: 40 }, pinned: { enum: ['true', 'false'] } } } } },
+  async (req: FastifyRequest<{ Params: { id: string }; Querystring: { version?: string; q?: string; type?: string; lifecycle?: string; pinned?: string } }>) => {
+    const d = getDiscussion(db, req.params.id);
+    const profile = (getConfig(db, d.id)?.session.profile ?? d.profile) as Profile;
+    const nb = latestNotebook(db, d.id, req.query.version ? Number(req.query.version) : undefined);
+    const items = searchItems(itemViews(db, d.id, profile, nb), req.query.q ?? '', { type: req.query.type, lifecycle: req.query.lifecycle, pinned: req.query.pinned === 'true' });
+    return { version: nb.version, through_seq: nb.through_seq, profile, categories: (CATEGORY_LABELS[profile] ?? CATEGORY_LABELS.auto).order, items };
+  });
+
+  const itemParams = { type: 'object', required: ['id', 'item'], properties: { id: { type: 'string', pattern: UUID }, item: { type: 'string', pattern: '^K[0-9]{1,6}$' } } } as const;
+  app.get('/api/discussions/:id/notebook/items/:item/history', { schema: { params: itemParams } }, async (req: FastifyRequest<{ Params: { id: string; item: string } }>) =>
+    ({ item: itemHistory(db, req.params.id, req.params.item) }));
+  app.put('/api/discussions/:id/notebook/items/:item/pin', { schema: { params: itemParams } }, async (req: FastifyRequest<{ Params: { id: string; item: string } }>) => {
+    setPin(db, req.params.id, req.params.item, true, 'owner'); return { pinned: true };
+  });
+  app.delete('/api/discussions/:id/notebook/items/:item/pin', { schema: { params: itemParams } }, async (req: FastifyRequest<{ Params: { id: string; item: string } }>) => {
+    setPin(db, req.params.id, req.params.item, false, 'owner'); return { pinned: false };
+  });
+
+  // F-023 sources, F-077/F-078 artifacts (session-scoped, safe preview/download, link to the originating turn).
+  app.get('/api/discussions/:id/sources', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>) => {
+    getDiscussion(db, req.params.id); return { sources: listSources(db, req.params.id) };
+  });
+  app.get('/api/discussions/:id/artifacts', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>) => {
+    getDiscussion(db, req.params.id); return { artifacts: listArtifacts(db, req.params.id) };
+  });
+  const artParams = { type: 'object', required: ['id', 'aid'], properties: { id: { type: 'string', pattern: UUID }, aid: { type: 'string', pattern: '^A[0-9]{1,7}$' } } } as const;
+  app.get('/api/discussions/:id/artifacts/:aid/preview', { schema: { params: artParams } }, async (req: FastifyRequest<{ Params: { id: string; aid: string } }>) => {
+    const a = getArtifact(db, req.params.id, req.params.aid);
+    if (!TEXT_PREVIEW.has(a.mime)) return { artifact: a, preview: INLINE_IMAGE.has(a.mime) ? { kind: 'image' } : { kind: 'none' } };
+    const b = store.get(a.blob_hash);
+    const limit = 256 * 1024;
+    return { artifact: a, preview: { kind: 'text', text: b.subarray(0, limit).toString('utf8'), truncated: b.length > limit } };
+  });
+  app.get('/api/discussions/:id/artifacts/:aid/download', { schema: { params: artParams, querystring: { type: 'object', additionalProperties: false, properties: { inline: { enum: ['1'] } } } } },
+    async (req: FastifyRequest<{ Params: { id: string; aid: string }; Querystring: { inline?: '1' } }>, reply) => {
+      const a = getArtifact(db, req.params.id, req.params.aid);
+      const inline = req.query.inline === '1' && INLINE_IMAGE.has(a.mime); // only raster images inline; everything else downloads
+      const safe = (a.name.split('/').pop() ?? 'file').replace(/[^\w.-]+/g, '_').slice(0, 120) || 'file';
+      reply.header('content-type', inline ? a.mime : 'application/octet-stream');
+      reply.header('content-disposition', `${inline ? 'inline' : 'attachment'}; filename="${safe}"`);
+      return reply.send(store.get(a.blob_hash));
+    });
 
   app.post('/api/discussions/:id/notebook/refresh', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>, reply) => {
     const r = c.requestNotebookRefresh(req.params.id); c.kick(req.params.id); return reply.code(202).send(r);

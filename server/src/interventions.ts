@@ -5,16 +5,21 @@ import { randomUUID } from 'node:crypto';
 import { type Db, tx, now, AppError } from './db.ts';
 import { appendEvent } from './events.ts';
 import { getDiscussion } from './state.ts';
+import { itemRevision } from './knowledge.ts';
 
 export type Target = 'both' | 'analyst' | 'explorer' | 'observer';
 export type Role = 'analyst' | 'explorer' | 'observer';
-export interface Intervention { id: string; discussion_id: string; target: Target; text: string; timing: 'next' | 'pause_first'; status: string; idempotency_key: string; created_at: string }
+export interface Intervention { id: string; discussion_id: string; target: Target; text: string; timing: 'next' | 'pause_first'; status: string; idempotency_key: string; created_at: string;
+  kind?: string; ref_json?: string | null; revision?: number; revises_id?: string | null }
+export const NOTEBOOK_ACTIONS = ['deepen', 'challenge', 'verify', 'revisit', 'experiment'] as const;
+export interface NotebookRef { item_id: string; revision: number; action: typeof NOTEBOOK_ACTIONS[number] }
 
 const MAX_TEXT = 32_000;
 const recipients = (t: Target): Role[] => (t === 'both' ? ['analyst', 'explorer'] : [t]);
 const ACCEPTING = ['DRAFT', 'PREFLIGHT', 'INITIAL', 'REVEAL', 'DEBATE', 'PAUSING', 'PAUSED', 'INTERRUPTING', 'BLOCKED'];
 
-export function enqueue(db: Db, o: { discussionId: string; target: Target; text: string; idempotencyKey: string; timing?: 'next' | 'pause_first'; actor: string }): { intervention: Intervention; created: boolean } {
+export function enqueue(db: Db, o: { discussionId: string; target: Target; text: string; idempotencyKey: string; timing?: 'next' | 'pause_first'; actor: string;
+  notebookRef?: NotebookRef; revisesId?: string }): { intervention: Intervention; created: boolean } {
   if (!o.text.trim()) throw new AppError(400, 'empty', 'intervention text is empty');
   if (o.text.length > MAX_TEXT) throw new AppError(413, 'too_large', 'intervention text too long');
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(o.idempotencyKey)) throw new AppError(400, 'bad_key', 'invalid idempotency key');
@@ -23,15 +28,41 @@ export function enqueue(db: Db, o: { discussionId: string; target: Target; text:
     const d = getDiscussion(db, o.discussionId);
     const existing = db.prepare('SELECT * FROM intervention WHERE discussion_id = ? AND idempotency_key = ?').get(o.discussionId, o.idempotencyKey) as Intervention | undefined;
     if (existing) {
-      if (existing.text !== o.text || existing.target !== o.target) throw new AppError(409, 'idempotency_mismatch', 'key reused with different content');
+      if (existing.text !== o.text || existing.target !== o.target || (existing.revises_id ?? undefined) !== o.revisesId) throw new AppError(409, 'idempotency_mismatch', 'key reused with different content');
       return { intervention: existing, created: false };
     }
     if (!ACCEPTING.includes(d.state)) throw new AppError(409, 'not_accepting', `discussion is ${d.state}`);
+    // F-035: a notebook intervention carries an immutable snapshot of the chosen item revision.
+    let kind = 'message'; let ref: Record<string, unknown> | null = null;
+    if (o.notebookRef) {
+      if (!NOTEBOOK_ACTIONS.includes(o.notebookRef.action)) throw new AppError(400, 'bad_action', 'invalid notebook action');
+      const it = itemRevision(db, o.discussionId, o.notebookRef.item_id, o.notebookRef.revision);
+      kind = 'notebook';
+      ref = { item_id: it.id, revision: it.revision, action: o.notebookRef.action, type: it.type, title: it.title, body: it.body, lifecycle: it.lifecycle, evidence_status: it.evidence_status, notebook_version: it.notebook_version };
+    }
+    // F-039 / F-040: a revision supersedes a still-queued instruction (edit, nothing was sent) or follows up a delivered one.
+    let revision = 1; let supersedes = false;
+    if (o.revisesId) {
+      const prev = db.prepare('SELECT * FROM intervention WHERE id = ? AND discussion_id = ?').get(o.revisesId, o.discussionId) as Intervention | undefined;
+      if (!prev) throw new AppError(404, 'not_found', 'revised intervention not found');
+      if (prev.status === 'withdrawn' || prev.status === 'superseded') throw new AppError(409, 'not_revisable', `intervention is ${prev.status}`);
+      const states = (db.prepare('SELECT state FROM delivery WHERE intervention_id = ?').all(prev.id) as Array<{ state: string }>).map((x) => x.state);
+      if (states.some((x) => x === 'claimed' || x === 'unknown')) throw new AppError(409, 'already_claimed', 'the instruction is being delivered right now (or its delivery is uncertain); revise it after the turn');
+      if (db.prepare("SELECT 1 FROM intervention WHERE revises_id = ? AND status NOT IN ('withdrawn','superseded')").get(prev.id)) throw new AppError(409, 'already_revised', 'revise the latest revision');
+      revision = (prev.revision ?? 1) + 1;
+      supersedes = states.every((x) => x === 'queued');
+      if (supersedes) {
+        db.prepare("UPDATE delivery SET state = 'withdrawn' WHERE intervention_id = ?").run(prev.id);
+        db.prepare("UPDATE intervention SET status = 'superseded' WHERE id = ?").run(prev.id);
+        appendEvent(db, o.discussionId, 'intervention_superseded', o.actor, { intervention_id: prev.id, by_revision: revision });
+      }
+    }
     const id = randomUUID(); const t = now();
-    db.prepare('INSERT INTO intervention (id, discussion_id, target, text, timing, status, idempotency_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, o.discussionId, o.target, o.text, o.timing ?? 'next', 'queued', o.idempotencyKey, t);
+    db.prepare('INSERT INTO intervention (id, discussion_id, revision, target, kind, text, ref_json, timing, status, idempotency_key, revises_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, o.discussionId, revision, o.target, kind, o.text, ref ? JSON.stringify(ref) : null, o.timing ?? 'next', 'queued', o.idempotencyKey, o.revisesId ?? null, t);
     for (const r of recipients(o.target)) db.prepare("INSERT INTO delivery (intervention_id, role, state) VALUES (?, ?, 'queued')").run(id, r);
-    appendEvent(db, o.discussionId, 'intervention_queued', o.actor, { intervention_id: id, target: o.target, timing: o.timing ?? 'next' });
+    appendEvent(db, o.discussionId, 'intervention_queued', o.actor, { intervention_id: id, target: o.target, timing: o.timing ?? 'next', kind, revision, revises_id: o.revisesId ?? null, edit: supersedes,
+      item: ref ? { id: ref.item_id, revision: ref.revision, action: ref.action } : undefined });
     return { intervention: db.prepare('SELECT * FROM intervention WHERE id = ?').get(id) as unknown as Intervention, created: true };
   });
 }

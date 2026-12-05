@@ -97,6 +97,7 @@ export function snapshot(db: Db, c: SessionConfig, preset: string | null): Store
 
 /** Fields that may change after start (at a safe boundary, versioned + audited — F-032). */
 export const RUNTIME_MUTABLE = new Set(['max_rounds', 'max_active_ms', 'final_reserve_ms', 'observer_interval', 'mode']);
+export const ROLE_RUNTIME_MUTABLE = new Set(['model', 'effort', 'final_effort']);
 
 export function saveConfig(db: Db, discussionId: string, c: SessionConfig, o: { actor: string; preset?: string | null; expectedVersion?: number }): { version: number; errors: string[] } {
   return tx(db, () => {
@@ -109,8 +110,16 @@ export function saveConfig(db: Db, discussionId: string, c: SessionConfig, o: { 
       const prev = getConfig(db, discussionId);
       if (!prev) throw new AppError(409, 'no_config', 'no config to change');
       for (const k of Object.keys(c) as Array<keyof SessionConfig>) {
+        if (k === 'roles') continue;
         if (JSON.stringify(c[k]) !== JSON.stringify(prev.session[k]) && !RUNTIME_MUTABLE.has(k)) throw new AppError(409, 'immutable_field', `${k} cannot change after start`);
       }
+      // F-044: model/effort may change at a safe boundary (next turn); provider and prompt stay fixed; the pair must be verified.
+      for (const r of ['analyst', 'explorer', 'observer'] as const) {
+        const a = c.roles[r] as unknown as Record<string, unknown>, b = prev.session.roles[r] as unknown as Record<string, unknown>;
+        for (const f of Object.keys({ ...a, ...b })) if (!ROLE_RUNTIME_MUTABLE.has(f) && JSON.stringify(a[f]) !== JSON.stringify(b[f])) throw new AppError(409, 'immutable_field', `roles.${r}.${f} cannot change after start`);
+      }
+      const ce = configErrors(db, c);
+      if (ce.length && JSON.stringify(c.roles) !== JSON.stringify(prev.session.roles)) throw new AppError(409, 'config_invalid', ce.join('; '));
       const be = validateBudget({ maxActiveMs: c.max_active_ms, finalReserveMs: c.final_reserve_ms, maxRounds: c.max_rounds });
       if (be.length) throw new AppError(400, 'validation', be.join('; '));
       if (c.max_rounds < d.completed_rounds) throw new AppError(409, 'below_progress', 'round cap cannot be below completed rounds');

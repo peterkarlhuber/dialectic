@@ -37,6 +37,12 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     const msgs = await page.$$eval('article.msg', (a: Element[]) => a.map((x) => x.getAttribute('aria-label')));
     assert.equal(new Set(msgs).size, msgs.length, 'no duplicated messages after reconnect');
     const discussionUrl = page.url();
+    // V0.2: notebook categories, pin, history; files tab with versioned artifacts and preview
+    await page.goto(`${discussionUrl}/notebook`); await page.waitForSelector('h2:has-text("Conjectures")');
+    await page.click('article#K1 button:has-text("Pin")'); await page.waitForSelector('article#K1 button:has-text("Unpin")');
+    await page.click('article#K1 button:has-text("History")'); await page.waitForSelector('text=History of K1');
+    await page.goto(discussionUrl); await page.click('button[role="tab"]:has-text("Files")');
+    await page.waitForSelector('text=check.py'); await page.click('li:has-text("check.py") >> nth=0 >> button:has-text("Preview")'); await page.waitForSelector('pre.preview');
     for (const theme of ['light', 'dark']) {
       await page.evaluate((t: string) => { document.documentElement.dataset.theme = t; }, theme);
       for (const width of [320, 375, 768, 1440]) {
@@ -50,7 +56,7 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     }
     // automated accessibility check (WCAG 2.x A/AA rules) on the main views
     await page.setViewportSize({ width: 1440, height: 900 });
-    for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/1`, `${srv.url}/setup`]) {
+    for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/1`, `${discussionUrl}/notebook`, `${srv.url}/setup`]) {
       await page.goto(path); await page.waitForTimeout(250);
       await page.evaluate(axeSource); // evaluate bypasses CSP by design of the devtools protocol; the app itself allows no inline script
       const res = await page.evaluate(async () => (window as unknown as { axe: { run: (c: unknown, o: unknown) => Promise<{ violations: Array<{ id: string; impact: string; nodes: unknown[] }> }> } }).axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } }));

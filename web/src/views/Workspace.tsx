@@ -1,9 +1,10 @@
 // Research workspace (UJ-07/UJ-09, F-014, F-032, F-041, F-042, F-081/082): isolated initial view before reveal,
 // chronological stream after, actual tool events, composer with queue + withdraw, controls, observer sidebar.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { get, post, put, del, idempotencyKey, type Snapshot, type Turn, type Intervention } from '../api.ts';
+import { get, post, idempotencyKey, type Snapshot, type Turn, type Intervention } from '../api.ts';
 import { linkProps, navigate } from '../router.ts';
 import { ErrorNotice, Loading, Markdown, RoleTag, Confirm, fmtMs, STATE_LABEL } from '../ui.tsx';
+import { FilesPanel, DirectionPanel, RunSettings, InterventionCard } from './WorkspacePanels.tsx';
 
 interface NotebookResp { notebook: { version: number; through_seq: number; overview: string; items: Array<{ id: string; type: string; title: string; lifecycle: string; evidence_status: string }> }; status: string }
 interface AgentEvent { seq: number; ts: string; actor: string; kind: string; provider_type: string; text?: string; data?: Record<string, unknown> }
@@ -55,7 +56,7 @@ function ToolActivity({ id, turn, live }: { id: string; turn: Turn; live: AgentE
 function TurnCard({ id, t, live }: { id: string; t: Turn; live: AgentEvent[] }) {
   const meta = t.metadata as { recommendation?: string; metadata_invalid?: boolean; new_insights?: string[]; unresolved_issues?: string[] } | null;
   const label = t.kind === 'initial' ? 'Initial position' : t.kind === 'notebook' ? 'Notebook update' : t.kind === 'final' ? 'Final synthesis' : `Round ${t.round}`;
-  return <article className={`msg role-bar-${t.role}`} aria-label={`${t.role} ${label}`}>
+  return <article className={`msg role-bar-${t.role}`} aria-label={`${t.role} ${label}`} id={`turn-${t.id}`} tabIndex={-1}>
     <header><RoleTag role={t.role} provider={PROVIDER_LABEL[t.role]} /><small className="muted">{label} · {t.ended_at ? new Date(t.ended_at).toLocaleTimeString() : 'running'} · {fmtMs(t.active_ms)}</small>
       {t.status !== 'complete' && <span className={`chip ${t.status === 'running' ? '' : 'warn'}`}>{t.status === 'running' ? 'working…' : t.status}</span>}
       {meta?.recommendation && <span className="chip">recommends: {meta.recommendation}</span>}{meta?.metadata_invalid && <span className="chip warn" title="Structured metadata missing or invalid; defaulted to continue">metadata invalid</span>}</header>
@@ -69,7 +70,7 @@ function TurnCard({ id, t, live }: { id: string; t: Turn; live: AgentEvent[] }) 
 export function Workspace({ id }: { id: string }) {
   const [snap, setSnap] = useState<Snapshot | null>(null); const [turns, setTurns] = useState<Turn[]>([]); const [nb, setNb] = useState<NotebookResp | null>(null);
   const [live, setLive] = useState<Record<string, AgentEvent[]>>({}); const [err, setErr] = useState<unknown>(); const [cursor, setCursor] = useState<number>();
-  const [tab, setTab] = useState<'discussion' | 'notebook' | 'activity'>('discussion'); const [confirm, setConfirm] = useState<null | 'interrupt' | 'end'>(null);
+  const [tab, setTab] = useState<'discussion' | 'notebook' | 'activity' | 'files'>('discussion'); const [confirm, setConfirm] = useState<null | 'interrupt' | 'end'>(null);
   const [text, setText] = useState(''); const [target, setTarget] = useState('both'); const [timing, setTiming] = useState<'next' | 'pause_first'>('next'); const [busy, setBusy] = useState(false);
   const [reports, setReports] = useState<Array<{ version: number; status_label: string }>>([]);
   const atBottom = useRef(true); const endRef = useRef<HTMLDivElement>(null); const pendingKey = useRef<string>(idempotencyKey());
@@ -108,8 +109,7 @@ export function Workspace({ id }: { id: string }) {
   const initial = turns.filter((t) => t.kind === 'initial');
   const stream: Array<{ at: string; node: ReactNode }> = [
     ...debateTurns.filter((t) => revealed || t.kind !== 'initial').map((t) => ({ at: t.started_at, node: <TurnCard key={t.id} id={id} t={t} live={live[t.id] ?? []} /> })),
-    ...snap.interventions.map((i: Intervention) => ({ at: i.created_at, node: <article key={i.id} className="msg role-bar-owner"><header><RoleTag role="owner" /><small className="muted">to {i.target} · {i.timing === 'pause_first' ? 'pause first' : 'next turn'}</small><span className="chip">{i.status}</span></header><div className="body" style={{ whiteSpace: 'pre-wrap' }}>{i.text}</div>
-      {i.status === 'queued' && <button className="link" onClick={async () => { await del(`/api/discussions/${id}/interventions/${i.id}`).catch(setErr); void refresh(); }}>Withdraw</button>}</article> })),
+    ...snap.interventions.filter((i: Intervention) => i.status !== 'superseded').map((i: Intervention) => ({ at: i.created_at, node: <InterventionCard key={i.id} id={id} i={i} onChange={() => void refresh()} onError={setErr} /> })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   const can = (a: string) => snap.allowed_actions.includes(a);
   // Mirrors the server rule (controller needsAck): submitted, non-complete attempts need explicit acknowledgement.
@@ -142,9 +142,9 @@ export function Workspace({ id }: { id: string }) {
     {snap.awaiting_next && <div className="banner">Manual mode: the next turn ({d.next_role}) starts only when you click “Next turn”.</div>}
     {reports.length > 0 && <div className="notice ok">Report v{reports[0]!.version} ({reports[0]!.status_label}) — <a {...linkProps(`/d/${id}/reports/${reports[0]!.version}`)}>open report</a></div>}
     <ErrorNotice error={err} />
-    <div className="tabs" role="tablist">{(['discussion', 'notebook', 'activity'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}</button>)}</div>
+    <div className="tabs" role="tablist">{(['discussion', 'notebook', 'activity', 'files'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}</button>)}</div>
     <div className="ws">
-      <section aria-label="Discussion" hidden={tab === 'activity' || (tab === 'notebook' && window.innerWidth < 1100)}>
+      <section aria-label="Discussion" hidden={tab === 'activity' || tab === 'files' || (tab === 'notebook' && window.innerWidth < 1100)}>
         <details className="card"><summary>Brief (v{snap.brief.version})</summary><pre style={{ whiteSpace: 'pre-wrap' }}>{snap.brief.original_prompt || '(file-only brief)'}</pre>
           {snap.brief.objective && <p><strong>Objective:</strong> {snap.brief.objective}</p>}
           {snap.brief.attachments.map((a) => <div key={a.id}><a href={`/api/discussions/${id}/attachments/${a.id}/download`}>{a.name}</a> <small className="muted">{a.extraction === 'native' ? 'read by agent tools' : 'text'}</small></div>)}</details>
@@ -163,9 +163,11 @@ export function Workspace({ id }: { id: string }) {
             <label htmlFor="tm" className="sr-only">Timing</label><select id="tm" value={timing} onChange={(e) => setTiming(e.target.value as 'next' | 'pause_first')} style={{ width: 'auto' }}><option value="next">Next turn</option><option value="pause_first">Pause first</option></select>
             <span style={{ flex: 1 }} /><button className="primary" disabled={busy || !text.trim()}>Send</button></div>
         </form>}
-        {cfg && !['COMPLETED', 'FAILED'].includes(d.state) && <Limits id={id} cfg={cfg} version={d.version} onDone={refresh} />}
+        {!['COMPLETED', 'FAILED', 'DRAFT'].includes(d.state) && <DirectionPanel key={`dir-${snap.brief.version}`} id={id} snap={snap} onDone={refresh} />}
+        {cfg && !['COMPLETED', 'FAILED'].includes(d.state) && <RunSettings key={`cfg-${d.version}`} id={id} cfg={cfg} version={d.version} onDone={refresh} />}
       </section>
       {observer}
+      {tab === 'files' && <FilesPanel id={id} />}
       {tab === 'activity' && <section aria-label="Activity"><h2>Activity</h2>{turns.map((t) => <div key={t.id} className="card"><RoleTag role={t.role} /> <small>{t.kind} r{t.round} · {t.status}</small><ToolActivity id={id} turn={t} live={live[t.id] ?? []} /></div>)}</section>}
     </div>
     <Confirm open={confirm === 'interrupt'} title="Interrupt the running turn?" confirmLabel="Interrupt" danger onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void act('interrupt'); }}>
@@ -173,16 +175,4 @@ export function Workspace({ id }: { id: string }) {
     <Confirm open={confirm === 'end'} title="End the discussion?" confirmLabel="End and write report" danger onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void act('end'); }}>
       <p>No new debate turns start. The current turn finishes, then the Observer writes the final report within the reserved time.</p></Confirm>
   </div>;
-}
-
-function Limits({ id, cfg, version, onDone }: { id: string; cfg: NonNullable<Snapshot['config']>['session']; version: number; onDone: () => void }) {
-  const [rounds, setRounds] = useState(cfg.max_rounds); const [minutes, setMinutes] = useState(Math.round(cfg.max_active_ms / 60_000)); const [err, setErr] = useState<unknown>(); const [ok, setOk] = useState(false);
-  return <details className="card"><summary>Limits</summary>
-    <p className="muted">Changes apply at the next safe boundary and are recorded. Agents can never extend limits.</p>
-    <div className="grid2"><div><label htmlFor="lr">Max rounds</label><input id="lr" type="number" min={1} max={30} value={rounds} onChange={(e) => setRounds(Number(e.target.value))} /></div>
-      <div><label htmlFor="lt">Active time (min)</label><input id="lt" type="number" min={1} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} /></div></div>
-    <ErrorNotice error={err} />
-    <div className="row end">{ok && <span className="chip ok">Saved</span>}<button onClick={async () => { setErr(undefined); setOk(false);
-      try { await put(`/api/discussions/${id}/config`, { config: { ...cfg, max_rounds: rounds, max_active_ms: minutes * 60_000 }, expected_version: version }); setOk(true); onDone(); } catch (e) { setErr(e); } }}>Apply limits</button></div>
-  </details>;
 }

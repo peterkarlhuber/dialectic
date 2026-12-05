@@ -23,3 +23,18 @@ writes the final report.
 
 Limits are hard: agents cannot extend them. Usage of your subscriptions depends on the providers; Dialectic shows
 what the CLIs actually report and never invents numbers.
+
+## Living knowledge (V0.2)
+* **Notebook**: items are grouped by the categories of your profile (e.g. Conjectures, Proofs, Counterexamples in
+  mathematics). Search, filter by type or status, **pin** items, open an item's **History** to see every revision with
+  the attributed positions and reasons, and pick an older version to view a read-only snapshot exactly as recorded.
+* **Ask about this**: queue a request (deepen, challenge, verify, revisit, experiment) on a specific item revision for
+  one or both agents, or for the Observer (documentation only).
+* **Messages**: queued messages can be edited or withdrawn until an agent picks them up; delivered ones can be revised
+  (the earlier version and the work done on it stay).
+* **Direction and files**: change the objective or constraints, or add files while the discussion runs. This creates a
+  new brief version; both agents get it at their next turn. The original prompt never changes.
+* **Files tab**: every file an agent published, as immutable versions with preview, download and a link to the turn
+  that produced it; plus sources with their state (mentioned, retrieved, claim-checked — retrieval is not validation).
+* **Limits, cadence and models**: change at any time; applied from the next turn. A model change starts a fresh agent
+  session that reads the transcript, and the agent is told about the change.
