@@ -1,0 +1,64 @@
+{
+  "gate": "P07",
+  "title": "Machine-readable stream, unknown events, no fabrication",
+  "kind": "offline",
+  "status": "PASS",
+  "runId": "2026-12-05T10-28-04-310Z",
+  "commit": "44e28b636b48d83b8caf869f2529557c16bba1dd",
+  "dirty": false,
+  "host": {
+    "os": "Linux 6.18.44-fc-v1252",
+    "arch": "x64",
+    "node": "v22.23.5",
+    "docker": "29.9.3"
+  },
+  "cliVersions": {
+    "note": "offline: fixtures/mocks only, no provider call"
+  },
+  "startedAt": "2026-12-05T10:28:05.536Z",
+  "endedAt": "2026-12-05T10:28:05.567Z",
+  "checks": [
+    {
+      "name": "real Claude Code 2.1.337 stream (no credential) parses; session_ref first; terminal result",
+      "status": "PASS",
+      "expected": "offline test passes",
+      "actual": "ok"
+    },
+    {
+      "name": "real Codex 0.174.0 stream (no network) parses; reconnect errors are non-terminal; turn.failed terminal",
+      "status": "PASS",
+      "expected": "offline test passes",
+      "actual": "ok"
+    },
+    {
+      "name": "synthetic documented Codex success stream → complete with usage, tool + source events",
+      "status": "PASS",
+      "expected": "offline test passes",
+      "actual": "ok"
+    },
+    {
+      "name": "unknown provider events are preserved as sanitized \"unknown\", never dropped",
+      "status": "PASS",
+      "expected": "offline test passes",
+      "actual": "ok"
+    },
+    {
+      "name": "process ending without a terminal record is UNKNOWN (never complete)",
+      "status": "PASS",
+      "expected": "offline test passes",
+      "actual": "ok"
+    },
+    {
+      "name": "Claude result is not complete on non-zero exit, truncation or missing requested structured output",
+      "status": "PASS",
+      "expected": "offline test passes",
+      "actual": "ok"
+    }
+  ],
+  "turns": [],
+  "artifacts": [],
+  "notes": [],
+  "limitations": [
+    "Offline evidence uses fixtures and mock processes only; it never counts as a real provider pass."
+  ]
+}
