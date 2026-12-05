@@ -84,11 +84,11 @@ export function runSandboxChecks(image: string, srtImage?: string): Check[] {
   // Egress path (needs `npm run poc -- net-up`): internal network has no direct route; proxy refuses private targets.
   if (docker(['network', 'inspect', 'dialectic-egress']).code === 0) {
     const e = docker(['run', '--rm', '--network', 'dialectic-egress', ...HARDEN(seccomp), image, 'sh', '-c',
-      'curl -sS -m 5 -o /dev/null https://example.com; echo direct=$?; for t in https://169.254.169.254/ https://10.0.0.1/ https://100.100.100.100/ https://dialectic-egress-proxy:3128/; do curl -sS -m 5 -x http://dialectic-egress-proxy:3128 -o /dev/null -w "%{http_code}" $t; echo " $t rc=$?"; done; curl -s -m 5 -x http://dialectic-egress-proxy:3128 -o /dev/null -w "plain=%{http_code}\n" http://example.com/']);
+      'curl -sS -m 5 -o /dev/null https://example.com; echo direct=$?; for t in https://169.254.169.254/ https://10.0.0.1/ https://100.100.100.100/ https://dialectic-egress-proxy:3128/; do curl -sS -m 5 -x http://dialectic-egress-proxy:3128 -o /dev/null -w "%{http_code}" $t; echo " $t rc=$?"; done; curl -s -m 5 -x http://dialectic-egress-proxy:3128 -o /dev/null -w "plain=%{http_code}\n" http://example.com/; curl -sS -m 5 -x http://dialectic-egress-proxy:3128 -o /dev/null https://example.com/ 2>&1 | grep -q 403 && echo notallowlisted=denied || echo notallowlisted=open']);
     const eo = e.out + e.err;
-    checks.push({ name: 'runner network: no direct egress; proxy refuses metadata/private/CGNAT/self and plain HTTP', status:
-      /direct=[1-9]/.test(eo) && (eo.match(/response 403/g) ?? []).length >= 4 && /plain=405/.test(eo) ? 'PASS' : 'FAIL',
-      expected: 'direct fails; 4× CONNECT 403; plain HTTP 405', actual: eo.trim().slice(0, 900) });
+    checks.push({ name: 'runner network: no direct egress; proxy refuses metadata/private/CGNAT/self, plain HTTP and hosts outside the approved allowlist', status:
+      /direct=[1-9]/.test(eo) && (eo.match(/response 403/g) ?? []).length >= 4 && /plain=405/.test(eo) && /notallowlisted=denied/.test(eo) ? 'PASS' : 'FAIL',
+      expected: 'direct fails; 4× CONNECT 403; plain HTTP 405; example.com (not allowlisted) 403', actual: eo.trim().slice(0, 900) });
   } else {
     checks.push({ name: 'runner network egress policy', status: 'NOT_RUN', expected: 'dialectic-egress network', actual: 'run `npm run poc -- net-up` first' });
   }

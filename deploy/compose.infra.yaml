@@ -20,6 +20,11 @@ services:
     pids_limit: 64
     mem_limit: 256m
     labels: { dialectic.infra: "egress-proxy" }
+    environment:
+      # SECURITY.md "network default deny except provider/auth and approved read-only research" (F-010: approved
+      # public endpoints). Suffix allowlist: provider/sign-in hosts + common research sources. Change it in
+      # deploy/.env (DIALECTIC_EGRESS_ALLOW_HOSTS); denied hosts appear in `docker logs dialectic-egress-proxy`.
+      EGRESS_ALLOW_HOSTS: ${DIALECTIC_EGRESS_ALLOW_HOSTS:-openai.com,chatgpt.com,oaistatic.com,anthropic.com,claude.ai,claude.com,wikipedia.org,wikimedia.org,wikidata.org,arxiv.org,doi.org,crossref.org,semanticscholar.org,nih.gov,oeis.org,wolfram.com,mathoverflow.net,stackexchange.com,github.com,githubusercontent.com,python.org,nature.com,springer.com,sciencedirect.com,acm.org,ieee.org,jstor.org}
 
 networks:
   egress: { name: dialectic-egress, internal: true, labels: { dialectic.infra: "runner-network" } }   # runners: no route except the proxy

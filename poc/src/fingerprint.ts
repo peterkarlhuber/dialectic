@@ -55,9 +55,10 @@ export async function computeFingerprint(i: FingerprintInput, exec = dockerOut):
       'claude.settings.json': fileSha(join(cfgDir, 'claude.settings.json')),
       'seccomp-bwrap.json': fileSha(i.seccompProfile),
       'apparmor-dialectic-runner': fileSha(join(REPO, 'poc', 'docker', 'apparmor-dialectic-runner')),
+      'compose.infra.yaml': fileSha(join(REPO, 'deploy', 'compose.infra.yaml')), // egress allowlist default
     },
     runner_code_sha256: runnerCodeHash(),
-    runner_settings_sha256: sha(JSON.stringify({ network: i.network, network_internal: net.code === 0 ? net.out.trim() : 'missing', apparmor: process.env.DIALECTIC_RUNNER_APPARMOR ?? null, proxyUrl: i.proxyUrl ?? null, authVolume: i.authVolume, memory: i.memory, cpus: i.cpus, pids: i.pids })),
+    runner_settings_sha256: sha(JSON.stringify({ network: i.network, network_internal: net.code === 0 ? net.out.trim() : 'missing', apparmor: process.env.DIALECTIC_RUNNER_APPARMOR ?? null, egress_allow: process.env.DIALECTIC_EGRESS_ALLOW_HOSTS || 'default', proxyUrl: i.proxyUrl ?? null, authVolume: i.authVolume, memory: i.memory, cpus: i.cpus, pids: i.pids })),
   };
 }
 
