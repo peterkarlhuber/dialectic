@@ -58,7 +58,9 @@ export function Configure({ id }: { id: string }) {
     <div className="profiles" role="group" aria-label="Preset">{['quick', 'balanced', 'deep'].map((p) => <button key={p} aria-pressed={preset === p} onClick={() => loadPreset(p).catch(setErr)}>{p[0]!.toUpperCase() + p.slice(1)}</button>)}
       {preset === 'custom' && <span className="chip">custom</span>}</div>
     <p className="muted">{cfg.max_rounds} rounds max · {min(cfg.max_active_ms)} min active time (incl. {min(cfg.final_reserve_ms)} min reserved for the final report) · {cfg.mode} · observer {cfg.observer_interval === 'final' ? 'at the end' : `every ${cfg.observer_interval} round(s)`}</p>
-    {!reviewAvailable && <div className="banner">In this version the final report is a <strong>direct synthesis by the Observer, not reviewed</strong> by the two agents. Independent reviews arrive with V0.3.</div>}
+    {!reviewAvailable && <div className="banner">In this version the final report is a <strong>direct synthesis by the Observer, not reviewed</strong> by the two agents.</div>}
+    {reviewAvailable && <label className="row"><input type="checkbox" style={{ width: 'auto' }} checked={cfg.final_review} onChange={(e) => set((c) => { c.final_review = e.target.checked; })} />
+      <span>Independent final review by Analyst and Explorer, then one Observer revision (reserves 4 final turns). Off: direct synthesis, labelled “not reviewed”.</span></label>}
     <details><summary>Advanced settings</summary>
       <div className="grid3">
         <div><label htmlFor="mode">Mode</label><select id="mode" value={cfg.mode} onChange={(e) => set((c) => { c.mode = e.target.value as SessionConfig['mode']; })}><option value="adaptive">Adaptive (stop when both recommend)</option><option value="fixed">Fixed rounds</option><option value="manual">Manual (authorize each turn)</option></select></div>

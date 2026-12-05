@@ -9,6 +9,7 @@ import { getDiscussion, type DiscussionRow } from './state.ts';
 import { getBrief } from './brief.ts';
 import { getPreferences } from './preferences.ts';
 import { languageLine, fence, transcript, briefBlock, interventionsBlock } from './context.ts';
+import { finalize, runReportRevision } from './synthesis.ts';
 import { deriveClaimChecks, sourcesForPrompt, artifactsForPrompt } from './knowledge.ts';
 import { debateTurnDeadlineMs } from '../../poc/src/budget.ts';
 import { specErrors } from './validate.ts';
@@ -162,48 +163,6 @@ export function getReport(db: Db, discussionId: string, version?: number): Repor
   return r;
 }
 
-/** Final direct synthesis (V0.1: labelled "direct — not reviewed"; reviews arrive in V0.3). */
-export async function finalReport(c: Controller, d: DiscussionRow, cfg: StoredConfig): Promise<boolean> {
-  const db = c.db;
-  const watermark = seqBounds(db, d.id).max;
-  const nb = latestNotebook(db, d.id);
-  const brief = getBrief(db, d.id, d.brief_version);
-  const first = getBrief(db, d.id, 1);
-  const turns = committedTurns(c, d);
-  const partial = db.prepare("SELECT id, role, round, status FROM turn WHERE discussion_id = ? AND epoch = ? AND status IN ('partial','unknown','failed','cancelled')").all(d.id, d.epoch) as Array<{ id: string; role: string; round: number; status: string }>;
-  const interventions = db.prepare("SELECT id, target, text, status FROM intervention WHERE discussion_id = ? AND status NOT IN ('withdrawn','superseded') ORDER BY created_at").all(d.id) as Array<{ id: string; target: string; text: string; status: string }>;
-  appendEvent(db, d.id, 'final_frozen', 'controller', { through_seq: watermark, brief_version: d.brief_version, config_version: d.config_version, notebook_version: nb.version, turns: turns.length });
-  const remaining = cfg.session.max_active_ms - c.usage(d.id).activeMs;
-  const marker = `DLX-${randomBytes(6).toString('hex')}`;
-  const t = await c.timed(d.id, () => c.runAgentTurn({ d, cfg, role: 'observer', round: d.completed_rounds, kind: 'final', schema: 'report', deadlineMs: Math.min(remaining, c.perTurnCapMs), published: true,
-    claimInterventions: false, resume: true, effortOverride: cfg.session.roles.observer.final_effort,
-    prompt: () => {
-      const tp = c.ws.writeContext(d.id, d.epoch, 'observer', 'final-transcript.md', transcript(brief, turns, marker));
-      return [`# Levuvo Dialectic — Observer FINAL SYNTHESIS (direct, not reviewed)`, languageLine(brief, getPreferences(db).discussion_language),
-        `Frozen watermark: through_seq = ${watermark}; profile = ${cfg.session.profile}. Base the report on the original records in ${tp} (not on the notebook alone).`,
-        briefBlock(first, [], marker), brief.version > 1 ? `Current objective (brief v${brief.version}): ${brief.objective ?? '(unchanged)'}` : '',
-        `Committed turn IDs (cite as {"kind":"message","id":...}): ${turns.map((x) => `${x.id} (${x.role} r${x.round}${x.status === 'partial' ? ', partial' : ''})`).join(', ')}`,
-        partial.length ? `Incomplete work to label explicitly: ${partial.map((p) => `${p.role} r${p.round} ${p.status} (${p.id})`).join(', ')}` : '',
-        interventions.length ? `Owner interventions (user contributions, keep separate from agent ideas):\n${interventions.map((i) => fence(`INTERVENTION ${i.id} → ${i.target} [${i.status}]`, i.text, marker)).join('\n')}` : '',
-        'Latest notebook (JSON):', fence('NOTEBOOK', JSON.stringify({ version: nb.version, overview: nb.overview, items: nb.items }), marker),
-        'Return the report structure: title, profile (as given), through_seq (as given), summary_markdown (executive summary), report_markdown (objective, methodology/work performed, findings and arguments, hypotheses and counterarguments, evidence status, dissent, limitations, unresolved questions, next steps, references/artifacts; profile-specific structure), limitations, unresolved_questions, refs, review_dispositions = [] (direct report). Make no automatic originality or validity claims.'].filter(Boolean).join('\n\n');
-    } }));
-  if (t.status !== 'complete') { c.block(d.id, `final report turn ${t.status}: ${t.error ?? ''}`.trim()); return false; }
-  const meta = JSON.parse(t.metadata_json ?? '{}') as Record<string, unknown>;
-  const { reason: _r, detail: _d, usage: _u, error: _e, submitted: _s, ...rep } = meta;
-  const errs = specErrors('report', rep);
-  const r = rep as { title: string; profile: string; through_seq: number; summary_markdown: string; report_markdown: string; limitations: string[]; unresolved_questions: string[]; refs: Ref[]; review_dispositions: unknown[] };
-  if (!errs.length) {
-    if (r.through_seq !== watermark) errs.push(`through_seq ${r.through_seq} differs from frozen watermark ${watermark}`);
-    if (r.profile !== cfg.session.profile) errs.push(`profile ${r.profile} differs from ${cfg.session.profile}`);
-    if (r.review_dispositions.length) errs.push('a direct report must not contain review dispositions');
-    errs.push(...refErrors(db, d.id, r.refs, watermark, nb));
-  }
-  if (errs.length) { appendEvent(db, d.id, 'report_rejected', 'controller', { turn_id: t.id, errors: errs.slice(0, 20) }, t.id); c.block(d.id, `final report invalid: ${errs.slice(0, 3).join('; ')}`); return false; }
-  storeReport(db, d, { status: 'direct_not_reviewed', watermark, markdown: r.report_markdown, summary: r.summary_markdown, meta: { title: r.title, profile: r.profile, limitations: r.limitations, unresolved_questions: r.unresolved_questions, refs: r.refs, review_dispositions: [], notebook_version: nb.version, incomplete_turns: partial }, turnId: t.id, reason: 'final synthesis' });
-  return true;
-}
-
 export function storeReport(db: Db, d: DiscussionRow, r: { status: string; watermark: number; markdown: string; summary: string; meta: Record<string, unknown>; turnId: string | null; reason: string }): ReportRow {
   return tx(db, () => {
     const v = ((db.prepare('SELECT COALESCE(MAX(version), 0) AS v FROM report WHERE discussion_id = ?').get(d.id) as { v: number }).v) + 1;
@@ -225,10 +184,11 @@ export const observerHooks: ControllerHooks = {
     await notebookUpdate(c, fresh, cfg, `cadence: every ${iv} round(s), round ${round}`);
   },
   async manualRefresh(c, d, cfg) { return notebookUpdate(c, d, cfg, 'manual refresh by owner'); },
+  async reportRevision(c, d, cfg, job) { return runReportRevision(c, d, cfg, job); },
   async finalize(c, d, cfg) {
     const nb = latestNotebook(c.db, d.id);
     if (nb.through_seq < seqBounds(c.db, d.id).max) await notebookUpdate(c, d, cfg, 'final reconciliation');
     if (getDiscussion(c.db, d.id).state !== 'FINALIZING') return false;
-    return finalReport(c, getDiscussion(c.db, d.id), cfg);
+    return finalize(c, getDiscussion(c.db, d.id), cfg);
   },
 };

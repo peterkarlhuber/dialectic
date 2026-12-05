@@ -20,6 +20,9 @@
   historical notebook, sources (mentioned/retrieved/claim-checked), immutable artifact versions with safe preview,
   Observer and notebook-item interventions, edit/revise instructions, mid-run files and objective revisions, live
   cadence and model/effort changes at the next safe boundary; Files tab, Direction panel, run settings.
+- W7 (V0.3 Reviewed Synthesis): draft → two independent reviews of the same hash → one Observer revision with
+  dispositions for every finding; review findings table; owner report revisions; provenance appendix; PDF, DOCX and
+  ZIP research package (SHA-256 manifest), deterministic; Report view with findings, versions, package options.
 ### Security
 - V0.1 independent review: 13 findings fixed (critical: encoded-path auth bypass). See SECURITY_REPORT.md.
 

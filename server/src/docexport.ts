@@ -1,0 +1,164 @@
+// V0.3 document exports (F-056, F-057, F-053): PDF and DOCX from the same block model as Markdown, a ZIP research
+// package with a SHA-256 manifest, and an app-generated provenance appendix. Local deterministic generators only
+// (pdfkit + DejaVu fonts, docx, jszip); timestamps are fixed to the report's creation time. Formulas are kept as
+// LaTeX source and the documents say so — nothing is silently dropped.
+import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import type { Db } from './db.ts';
+import { getDiscussion } from './state.ts';
+import { getBrief } from './brief.ts';
+import { latestNotebook, type ReportRow } from './observer.ts';
+import { listSources, listArtifacts } from './knowledge.ts';
+import { listFindings } from './synthesis.ts';
+import { transcript } from './context.ts';
+import type { BlobStore } from './files.ts';
+import { redact } from '../../poc/src/redact.ts';
+
+const require = createRequire(import.meta.url);
+const FONT_DIR = join(dirname(require.resolve('dejavu-fonts-ttf/package.json')), 'ttf');
+
+// ---------------------------------------------------------------- provenance (F-053)
+export interface Provenance { statement: string; user_input: Array<{ kind: string; id: string; text: string; at: string }>; sources: Array<{ id: string; url: string; access_state: string; claim_check_state: string; origin: string | null }>;
+  discussion_ideas: Array<{ id: string; type: string; title: string; lifecycle: string; evidence_status: string; actors: string[] }> }
+
+export function provenance(db: Db, discussionId: string): Provenance {
+  const b1 = getBrief(db, discussionId, 1);
+  const briefs = db.prepare('SELECT version, objective, constraints, author, created_at FROM brief WHERE discussion_id = ? AND version > 1 ORDER BY version').all(discussionId) as Array<{ version: number; objective: string | null; constraints: string | null; author: string; created_at: string }>;
+  const iv = db.prepare("SELECT id, target, text, created_at FROM intervention WHERE discussion_id = ? AND status NOT IN ('withdrawn','superseded') ORDER BY created_at").all(discussionId) as Array<{ id: string; target: string; text: string; created_at: string }>;
+  const nb = latestNotebook(db, discussionId);
+  return {
+    statement: 'App-generated from recorded data. "Owner input" is what you entered; "sources" are web resources the agents named or fetched (retrieved ≠ validated); "discussion ideas" are notebook items developed in this discussion. No automatic originality, novelty or validity claim is made.',
+    user_input: [{ kind: 'brief', id: 'brief-v1', text: b1.original_prompt || '(file-only brief)', at: b1.created_at },
+      ...briefs.map((b) => ({ kind: 'direction', id: `brief-v${b.version}`, text: [b.objective && `Objective: ${b.objective}`, b.constraints && `Constraints: ${b.constraints}`].filter(Boolean).join('\n') || '(files added)', at: b.created_at })),
+      ...iv.map((i) => ({ kind: `intervention → ${i.target}`, id: i.id, text: i.text, at: i.created_at }))],
+    sources: listSources(db, discussionId).map((s) => ({ id: s.id, url: s.url, access_state: s.access_state, claim_check_state: s.claim_check_state, origin: s.role ? `${s.role}${s.round ? ` r${s.round}` : ''}` : null })),
+    discussion_ideas: nb.items.map((i) => ({ id: i.id, type: i.type, title: i.title, lifecycle: i.lifecycle, evidence_status: i.evidence_status, actors: [...new Set(i.positions.map((p) => p.actor))] })),
+  };
+}
+
+export function provenanceMarkdown(p: Provenance): string {
+  const out = ['## Provenance appendix (app-generated)', '', p.statement, '', '### Owner input', ''];
+  for (const u of p.user_input) out.push(`- **${u.kind}** (${u.id}, ${u.at}): ${u.text.replace(/\s+/g, ' ').slice(0, 600)}`);
+  out.push('', '### Sources', '');
+  if (!p.sources.length) out.push('- none recorded');
+  for (const s of p.sources) out.push(`- ${s.id} ${s.url} — ${s.access_state}${s.claim_check_state === 'claim_checked' ? ', claim-checked' : ''}${s.origin ? ` (${s.origin})` : ''}`);
+  out.push('', '### Ideas developed in the discussion (notebook)', '');
+  if (!p.discussion_ideas.length) out.push('- none recorded');
+  for (const i of p.discussion_ideas) out.push(`- ${i.id} [${i.type}, ${i.lifecycle}, evidence: ${i.evidence_status}${i.actors.length ? `, positions: ${i.actors.join('/')}` : ''}] ${i.title}`);
+  return out.join('\n');
+}
+
+export function reviewMarkdown(db: Db, discussionId: string, r: ReportRow): string {
+  const f = listFindings(db, discussionId, r.id);
+  if (!f.length) return '';
+  const out = ['## Independent review findings and dispositions', '', `Reviewed draft SHA-256: \`${f[0]!.draft_hash}\``, ''];
+  for (const x of f) out.push(`- **${x.id}** (${x.reviewer}, ${x.severity}, ${x.code}): ${x.description} — *Recommendation:* ${x.recommendation} — **Disposition:** ${x.disposition ?? 'pending'}${x.disposition_reason ? ` (${x.disposition_reason})` : ''}`);
+  return out.join('\n');
+}
+
+// ---------------------------------------------------------------- block model shared by PDF and DOCX
+type Block = { t: 'h'; level: number; text: string } | { t: 'p'; text: string } | { t: 'li'; text: string } | { t: 'code'; text: string } | { t: 'math'; text: string } | { t: 'quote'; text: string };
+
+/** Minimal, deterministic Markdown → blocks (headings, paragraphs, bullets, code, display math, quotes). */
+export function blocks(md: string): Block[] {
+  const out: Block[] = []; const lines = md.replace(/\r\n/g, '\n').split('\n');
+  let para: string[] = [];
+  const flush = () => { if (para.length) { out.push({ t: 'p', text: para.join(' ') }); para = []; } };
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]!;
+    if (/^```/.test(l)) { flush(); const buf: string[] = []; for (i++; i < lines.length && !/^```/.test(lines[i]!); i++) buf.push(lines[i]!); out.push({ t: 'code', text: buf.join('\n') }); continue; }
+    if (/^\$\$/.test(l.trim())) { flush(); const buf: string[] = [l.trim().replace(/^\$\$/, '')]; if (!/\$\$$/.test(l.trim().slice(2))) { for (i++; i < lines.length && !/\$\$\s*$/.test(lines[i]!); i++) buf.push(lines[i]!); if (i < lines.length) buf.push(lines[i]!.replace(/\$\$\s*$/, '')); } else buf[0] = buf[0]!.replace(/\$\$$/, ''); out.push({ t: 'math', text: buf.join('\n').trim() }); continue; }
+    const h = /^(#{1,6})\s+(.*)$/.exec(l); if (h) { flush(); out.push({ t: 'h', level: h[1]!.length, text: h[2]! }); continue; }
+    const li = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(l); if (li) { flush(); out.push({ t: 'li', text: li[1]! }); continue; }
+    if (/^>\s?/.test(l)) { flush(); out.push({ t: 'quote', text: l.replace(/^>\s?/, '') }); continue; }
+    if (!l.trim()) { flush(); continue; }
+    para.push(l.trim());
+  }
+  flush();
+  return out;
+}
+/** Inline Markdown to plain text; inline math stays as LaTeX source between $…$. */
+export const inline = (s: string) => s.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1$2').replace(/`([^`]+)`/g, '$1').replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)');
+
+export const FORMULA_NOTE = 'Note: formulas are reproduced as LaTeX source (between $ signs) — this document format has no typeset math rendering. The HTML reader renders them.';
+
+// ---------------------------------------------------------------- PDF
+export async function toPdf(title: string, md: string, createdAt: string): Promise<Buffer> {
+  const PDFDocument = require('pdfkit') as typeof import('pdfkit');
+  const doc = new PDFDocument({ size: 'A4', margin: 56, info: { Title: title, Producer: 'Levuvo Dialectic', Creator: 'Levuvo Dialectic', CreationDate: new Date(createdAt), ModDate: new Date(createdAt) }, compress: true });
+  doc.registerFont('body', join(FONT_DIR, 'DejaVuSans.ttf')); doc.registerFont('bold', join(FONT_DIR, 'DejaVuSans-Bold.ttf')); doc.registerFont('mono', join(FONT_DIR, 'DejaVuSansMono.ttf'));
+  const chunks: Buffer[] = []; doc.on('data', (c: Buffer) => chunks.push(c));
+  const done = new Promise<Buffer>((r) => doc.on('end', () => r(Buffer.concat(chunks))));
+  doc.font('bold').fontSize(18).text(title); doc.moveDown(0.5);
+  doc.font('body').fontSize(8).fillColor('#555').text(FORMULA_NOTE).fillColor('black'); doc.moveDown();
+  for (const b of blocks(md)) {
+    if (b.t === 'h') doc.moveDown(0.4).font('bold').fontSize(b.level === 1 ? 16 : b.level === 2 ? 13 : 11).text(inline(b.text)).moveDown(0.2);
+    else if (b.t === 'p') doc.font('body').fontSize(10).text(inline(b.text), { align: 'left' }).moveDown(0.4);
+    else if (b.t === 'li') doc.font('body').fontSize(10).text(`• ${inline(b.text)}`, { indent: 10 }).moveDown(0.1);
+    else if (b.t === 'quote') doc.font('body').fontSize(9).fillColor('#333').text(inline(b.text), { indent: 12 }).fillColor('black').moveDown(0.2);
+    else doc.font('mono').fontSize(9).text(b.t === 'math' ? `$$ ${b.text} $$` : b.text, { indent: 12 }).moveDown(0.4);
+  }
+  doc.end();
+  return done;
+}
+
+// ---------------------------------------------------------------- DOCX
+export async function toDocx(title: string, md: string, createdAt: string): Promise<Buffer> {
+  const d = require('docx') as typeof import('docx');
+  const H = [d.HeadingLevel.HEADING_1, d.HeadingLevel.HEADING_2, d.HeadingLevel.HEADING_3, d.HeadingLevel.HEADING_4, d.HeadingLevel.HEADING_5, d.HeadingLevel.HEADING_6];
+  const mono = (t: string) => t.split('\n').map((line, i) => new d.TextRun({ text: line, font: 'Consolas', break: i ? 1 : 0 }));
+  const children = [new d.Paragraph({ heading: d.HeadingLevel.TITLE, children: [new d.TextRun(title)] }), new d.Paragraph({ children: [new d.TextRun({ text: FORMULA_NOTE, italics: true, size: 16 })] }),
+    ...blocks(md).map((b) => b.t === 'h' ? new d.Paragraph({ heading: H[b.level - 1], children: [new d.TextRun(inline(b.text))] })
+      : b.t === 'li' ? new d.Paragraph({ bullet: { level: 0 }, children: [new d.TextRun(inline(b.text))] })
+      : b.t === 'code' ? new d.Paragraph({ children: mono(b.text) })
+      : b.t === 'math' ? new d.Paragraph({ children: mono(`$$ ${b.text} $$`) })
+      : b.t === 'quote' ? new d.Paragraph({ indent: { left: 360 }, children: [new d.TextRun({ text: inline(b.text), italics: true })] })
+      : new d.Paragraph({ children: [new d.TextRun(inline(b.text))] }))];
+  const doc = new d.Document({ creator: 'Levuvo Dialectic', title, description: 'Levuvo Dialectic report', styles: { default: { document: { run: { font: 'DejaVu Sans' } } } }, sections: [{ children }] });
+  const buf = await d.Packer.toBuffer(doc);
+  return normalizeZipDates(buf, createdAt, /docProps\/core\.xml/);
+}
+
+/** Deterministic Office/ZIP output: fixed entry dates and core-properties timestamps. */
+async function normalizeZipDates(buf: Buffer, createdAt: string, coreRe?: RegExp): Promise<Buffer> {
+  const JSZip = require('jszip') as typeof import('jszip');
+  const z = await JSZip.loadAsync(buf); const date = new Date(createdAt); const out = new JSZip();
+  for (const name of Object.keys(z.files).sort()) {
+    const f = z.files[name]!; if (f.dir) continue;
+    let data: Buffer | string = await f.async('nodebuffer');
+    if (coreRe?.test(name)) data = data.toString('utf8').replace(/<dcterms:(created|modified)([^>]*)>[^<]*</g, `<dcterms:$1$2>${date.toISOString().replace(/\.\d{3}Z$/, 'Z')}<`);
+    out.file(name, data, { date, createFolders: false });
+  }
+  return out.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', platform: 'UNIX' });
+}
+
+// ---------------------------------------------------------------- ZIP research package (F-057)
+export interface PackageOptions { transcript?: boolean; notebook?: boolean; sources?: boolean; reviews?: boolean; artifacts?: boolean; inputs?: boolean }
+const seg = (s: string) => { const x = s.normalize('NFC').replace(/[\x00-\x1f<>:"\\|?*]/g, '_').replace(/^\.+$/, '_').slice(0, 120); return x || '_'; };
+/** Safe relative path inside the package: every segment sanitized, never absolute, never "..". */
+export function safePath(...parts: string[]): string { return parts.flatMap((p) => p.split('/')).filter((p) => p && p !== '.' && p !== '..').map(seg).join('/'); }
+
+export async function researchPackage(db: Db, store: BlobStore, discussionId: string, r: ReportRow, files: { md: string; json: string; pdf: Buffer; docx: Buffer }, o: PackageOptions): Promise<Buffer> {
+  const JSZip = require('jszip') as typeof import('jszip');
+  const d = getDiscussion(db, discussionId); const date = new Date(r.created_at);
+  const entries = new Map<string, Buffer>();
+  const add = (p: string, data: Buffer | string) => { const path = safePath(p); if (entries.has(path)) return; entries.set(path, Buffer.isBuffer(data) ? data : Buffer.from(redact(data), 'utf8')); };
+  add('report/report.md', files.md); add('report/report.json', files.json); add('report/report.pdf', files.pdf); add('report/report.docx', files.docx);
+  if (o.transcript !== false) {
+    const turns = db.prepare("SELECT id, role, round, kind, status, output, metadata_json, ended_at FROM turn WHERE discussion_id = ? AND epoch = ? AND role IN ('analyst','explorer') AND status IN ('complete','partial') AND kind IN ('initial','debate') ORDER BY started_at, rowid").all(d.id, d.epoch) as never[];
+    add('transcript.md', transcript(getBrief(db, d.id), turns, 'DLX-EXPORT'));
+  }
+  if (o.notebook !== false) add('notebook.json', JSON.stringify(latestNotebook(db, d.id), null, 2));
+  if (o.sources !== false) add('sources.json', JSON.stringify(listSources(db, d.id), null, 2));
+  if (o.reviews !== false) add('reviews.json', JSON.stringify(listFindings(db, d.id), null, 2));
+  if (o.artifacts) for (const a of listArtifacts(db, d.id)) add(`artifacts/${a.role}/v${a.version}/${a.name}`, store.get(a.blob_hash));
+  if (o.inputs) for (const a of getBrief(db, d.id).attachments) add(`inputs/${a.name}`, store.get(a.blob_hash));
+  const manifest = { format: 'levuvo-dialectic-package', format_version: 1, discussion_id: d.id, report_version: r.version, report_status: r.status, report_sha256: r.draft_hash, created_at: r.created_at,
+    options: o, files: [...entries].sort(([a], [b]) => a.localeCompare(b)).map(([path, b]) => ({ path, bytes: b.length, sha256: createHash('sha256').update(b).digest('hex') })),
+    note: 'No credentials or authentication material are included. Verify files with the SHA-256 values above.' };
+  const z = new JSZip();
+  for (const [p, b] of [...entries].sort(([a], [b]) => a.localeCompare(b))) z.file(p, b, { date, createFolders: false });
+  z.file('manifest.json', JSON.stringify(manifest, null, 2), { date, createFolders: false });
+  return z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', platform: 'UNIX' });
+}

@@ -2,7 +2,7 @@
 
 Two minds. New perspectives.
 
-Private, self-hosted personal discovery workspace. Approved product baseline: UJ-01–UJ-11 and F-001–F-084. Status: **V0.2 code complete, unreleased** — server, web UI and deployment exist and pass offline tests with a fake provider; live provider gates (`poc/`) await owner execution, so nothing is verified against real providers yet. See `DEVELOPMENT_STATUS.md`.
+Private, self-hosted personal discovery workspace. Approved product baseline: UJ-01–UJ-11 and F-001–F-084. Status: **V0.3 code complete, unreleased** — server, web UI and deployment exist and pass offline tests with a fake provider; live provider gates (`poc/`) await owner execution, so nothing is verified against real providers yet. See `DEVELOPMENT_STATUS.md`.
 
 Start with `CLAUDE.md` and `spec/README.md`. The real CLI proof of concept is a mandatory release gate. All approved functionality remains in the V1.0 scope; no silent feature removal or provider/billing fallback.
 

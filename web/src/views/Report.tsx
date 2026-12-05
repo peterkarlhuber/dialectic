@@ -1,39 +1,75 @@
-// Report reader (F-045/046/051/055, F-030 exports): safe rendered Markdown with math, review status label.
+// Report reader (F-045/046/047..051/053..057): safe rendered Markdown with math, explicit review status, structured
+// review findings with dispositions, immutable versions, owner-requested revisions, document and package exports.
 import { useState } from 'react';
-import { get, post } from '../api.ts';
+import { get, post, idempotencyKey } from '../api.ts';
 import { linkProps } from '../router.ts';
 import { ErrorNotice, Loading, Markdown, useLoad } from '../ui.tsx';
 
-interface Report { id: string; version: number; status: string; status_label: string; watermark: number; draft_hash: string; markdown: string; summary: string; created_at: string;
-  meta: { title?: string; limitations?: string[]; unresolved_questions?: string[]; refs?: Array<{ kind: string; id: string }>; incomplete_turns?: Array<{ role: string; round: number; status: string }> } }
+interface Report { id: string; version: number; status: string; status_label: string; watermark: number; draft_hash: string; markdown: string; summary: string; created_at: string; reason: string | null;
+  meta: { title?: string; limitations?: string[]; unresolved_questions?: string[]; refs?: Array<{ kind: string; id: string }>; incomplete_turns?: Array<{ role: string; round: number; status: string }>;
+    reviewed_draft_hash?: string; reviewers?: string[]; final_stage?: string; parent_version?: number } }
+interface Finding { id: string; reviewer: string; severity: string; code: string; description: string; recommendation: string; disposition: string | null; disposition_reason: string | null; report_id: string; disposition_report_id: string | null }
+
+const NOTE: Record<string, string> = {
+  direct_not_reviewed: 'Written by the Observer from the original records without independent review by the debating agents. Statements are not validated by this label.',
+  draft: 'Draft written for independent review. It has not been reviewed (or the reviews could not be completed).',
+  partially_reviewed: 'Only one of the two independent reviews was available; the Observer revised the draft once against it.',
+  reviewed: 'Analyst and Explorer reviewed the same draft independently; the Observer revised it once and disposed every finding below. Review is not proof of correctness.',
+  revised_after_review: 'This version was revised by your request after the review; the revision itself was not reviewed again.',
+};
+const PKG = ['transcript', 'notebook', 'sources', 'reviews', 'artifacts', 'inputs'] as const;
 
 export function ReportView({ id, version }: { id: string; version: number }) {
   const r = useLoad(() => get<{ report: Report }>(`/api/discussions/${id}/reports/${version}`), [id, version]);
-  const list = useLoad(() => get<{ reports: Array<{ version: number; status_label: string }> }>(`/api/discussions/${id}/reports`), [id]);
+  const list = useLoad(() => get<{ reports: Array<{ version: number; status_label: string; reason: string | null }> }>(`/api/discussions/${id}/reports`), [id]);
+  const fin = useLoad(() => get<{ findings: Finding[] }>(`/api/discussions/${id}/reviews`), [id]);
+  const snap = useLoad(() => get<{ discussion: { state: string } }>(`/api/discussions/${id}`), [id]);
   const formats = useLoad(() => get<{ formats: string[] }>(`/api/export-formats`).catch(() => ({ formats: ['md', 'json'] })), []);
   const [view, setView] = useState<'summary' | 'full'>('summary'); const [err, setErr] = useState<unknown>(); const [busy, setBusy] = useState(false);
+  const [pkg, setPkg] = useState<Record<string, boolean>>({ transcript: true, notebook: true, sources: true, reviews: true, artifacts: false, inputs: false });
+  const [reason, setReason] = useState(''); const [instr, setInstr] = useState(''); const [queued, setQueued] = useState(false);
   if (r.error) return <ErrorNotice error={r.error} />;
   if (!r.data) return <Loading />;
   const rep = r.data.report;
+  const findings = (fin.data?.findings ?? []).filter((f) => f.report_id === rep.id || f.disposition_report_id === rep.id);
   const exp = async (format: string) => {
     setBusy(true); setErr(undefined);
-    try { const e = await post<{ export: { id: string } }>(`/api/discussions/${id}/exports`, { format, report_version: rep.version }); window.location.href = `/api/discussions/${id}/exports/${e.export.id}/download`; }
+    try { const e = await post<{ export: { id: string } }>(`/api/discussions/${id}/exports`, { format, report_version: rep.version, ...(format === 'zip' ? { include: pkg } : {}) }); window.location.href = `/api/discussions/${id}/exports/${e.export.id}/download`; }
     catch (x) { setErr(x); } finally { setBusy(false); }
+  };
+  const revise = async () => {
+    setErr(undefined);
+    try { await post(`/api/discussions/${id}/reports/${rep.version}/revise`, { reason, instructions: instr, idempotency_key: idempotencyKey() }); setQueued(true); setReason(''); setInstr(''); }
+    catch (x) { setErr(x); }
   };
   return <div className="report">
     <a {...linkProps(`/d/${id}`)}>← Workspace</a>
     <h1>{rep.meta.title ?? 'Report'}</h1>
     <div className="banner" role="note"><strong>{rep.status_label}</strong> · version {rep.version} · {new Date(rep.created_at).toLocaleString()} · covers events through #{rep.watermark}
-      {rep.status === 'direct_not_reviewed' && <div><small>Written by the Observer from the original records without independent review by the debating agents. Statements are not validated by this label.</small></div>}</div>
-    {list.data && list.data.reports.length > 1 && <div className="row"><small>Other versions:</small>{list.data.reports.filter((x) => x.version !== rep.version).map((x) => <a key={x.version} {...linkProps(`/d/${id}/reports/${x.version}`)}>v{x.version}</a>)}</div>}
+      {NOTE[rep.status] && <div><small>{NOTE[rep.status]}</small></div>}
+      {rep.reason && <div><small>Reason for this version: {rep.reason}</small></div>}</div>
+    {list.data && list.data.reports.length > 1 && <div className="row"><small>Versions:</small>{list.data.reports.map((x) => x.version === rep.version ? <strong key={x.version}>v{x.version}</strong> : <a key={x.version} title={x.status_label} {...linkProps(`/d/${id}/reports/${x.version}`)}>v{x.version}</a>)}</div>}
     {rep.meta.incomplete_turns && rep.meta.incomplete_turns.length > 0 && <div className="notice warn">Incomplete work included: {rep.meta.incomplete_turns.map((t) => `${t.role} round ${t.round} (${t.status})`).join(', ')}</div>}
-    <div className="tabs" style={{ display: 'flex' }} role="tablist"><button role="tab" aria-selected={view === 'summary'} onClick={() => setView('summary')}>Summary</button><button role="tab" aria-selected={view === 'full'} onClick={() => setView('full')}>Full report</button></div>
+    <div className="tabs" role="tablist"><button role="tab" aria-selected={view === 'summary'} onClick={() => setView('summary')}>Summary</button><button role="tab" aria-selected={view === 'full'} onClick={() => setView('full')}>Full report</button></div>
     {view === 'summary' ? <Markdown text={rep.summary} /> : <Markdown text={rep.markdown} />}
     {(rep.meta.limitations?.length ?? 0) > 0 && <><h2>Limitations</h2><ul>{rep.meta.limitations!.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
     {(rep.meta.unresolved_questions?.length ?? 0) > 0 && <><h2>Unresolved questions</h2><ul>{rep.meta.unresolved_questions!.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+    {findings.length > 0 && <><h2>Independent review findings</h2>
+      <table className="table"><thead><tr><th>ID</th><th>Reviewer</th><th>Severity</th><th>Finding</th><th>Disposition</th></tr></thead><tbody>
+        {findings.map((f) => <tr key={f.id}><td>{f.id}</td><td>{f.reviewer}</td><td><span className={`chip ${['critical', 'high'].includes(f.severity) ? 'fail' : ''}`}>{f.severity}</span></td>
+          <td><strong>{f.code}</strong>: {f.description}<br /><small className="muted">Recommendation: {f.recommendation}</small></td>
+          <td>{f.disposition ? <><span className="chip">{f.disposition.replace(/_/g, ' ')}</span><br /><small>{f.disposition_reason}</small></> : <span className="chip warn">pending</span>}</td></tr>)}</tbody></table></>}
     <h2>Export</h2>
-    <div className="row">{(formats.data?.formats ?? ['md', 'json']).map((f) => <button key={f} disabled={busy} onClick={() => exp(f)}>{f.toUpperCase()}</button>)}</div>
-    <small className="muted">SHA-256 of report text: <code>{rep.draft_hash}</code></small>
+    <div className="row">{(formats.data?.formats ?? ['md', 'json']).filter((f) => f !== 'zip').map((f) => <button key={f} disabled={busy} onClick={() => exp(f)}>{f.toUpperCase()}</button>)}</div>
+    {formats.data?.formats.includes('zip') && <fieldset className="card"><legend>Research package (ZIP with SHA-256 manifest)</legend>
+      <div className="row">{PKG.map((k) => <label key={k} className="row"><input type="checkbox" style={{ width: 'auto' }} checked={!!pkg[k]} onChange={(e) => setPkg({ ...pkg, [k]: e.target.checked })} />{k}</label>)}</div>
+      <button disabled={busy} onClick={() => exp('zip')}>Download package</button></fieldset>}
+    <small className="muted">PDF and DOCX show formulas as LaTeX source (stated in the document). SHA-256 of report text: <code>{rep.draft_hash}</code></small>
+    {snap.data?.discussion.state === 'COMPLETED' && <details className="card"><summary>Request a targeted revision</summary>
+      <p className="muted"><small>The Observer revises this version once; a new immutable version is stored with your reason. No new debate is started; earlier versions stay.</small></p>
+      <label htmlFor="rr">Reason</label><input id="rr" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+      <label htmlFor="ri">What should change?</label><textarea id="ri" rows={3} value={instr} onChange={(e) => setInstr(e.target.value)} />
+      <div className="row end">{queued && <span className="chip ok" role="status">Queued — the new version appears in the version list</span>}<button disabled={!reason.trim() || !instr.trim()} onClick={revise}>Request revision</button></div></details>}
     <ErrorNotice error={err} />
   </div>;
 }

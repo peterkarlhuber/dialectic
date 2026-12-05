@@ -18,9 +18,17 @@ export function scripted(over: (req: TurnRequest, n: number) => ReturnType<FakeS
         lifecycle: 'active', evidence_status: 'unverified', positions: msg ? [{ actor: 'analyst', statement: 'claims', refs: [{ kind: 'message', id: msg }] }] : [], refs: [], reason: 'new in this window' }] };
       return { result: { status: 'complete', reason: 'none', structured: v, sessionRef: '00000000-0000-4000-8000-0000000000aa' } };
     }
+    if (req.schema === 'review') {
+      const hash = /draft_sha256 = ([a-f0-9]{64})/.exec(req.prompt)?.[1] ?? '0'.repeat(64);
+      const v = { draft_sha256: hash, reviewer: req.role, findings: [{ code: `${req.role}-clarity`, severity: 'low', description: `${req.role}: state the counterexample explicitly`, recommendation: 'add n=40', refs: [] }], limitations: [] };
+      return { result: { status: 'complete', reason: 'none', structured: v } };
+    }
     if (req.schema === 'report') {
       const profile = /profile = ([a-z_]+)/.exec(req.prompt)?.[1] ?? 'auto';
-      const v = { title: 'Final report', profile, through_seq: ts, summary_markdown: 'Summary', report_markdown: '## Findings\n$e^{i\\pi}+1=0$ ✓', limitations: ['fake provider'], unresolved_questions: [], refs: [], review_dispositions: [] };
+      const ids = [...new Set([...req.prompt.matchAll(/FINDING (R[AE]\d+)/g)].map((m) => m[1]!))];
+      const revised = /REVISION of the final report/.test(req.prompt);
+      const v = { title: 'Final report', profile, through_seq: ts, summary_markdown: revised ? 'Summary (revised)' : 'Summary', report_markdown: `## Findings\n$e^{i\\pi}+1=0$ ✓${revised ? '\n\nCounterexample: n=40.' : ''}\n\n## Idea provenance\nOwner input; discussion ideas.`,
+        limitations: ['fake provider'], unresolved_questions: [], refs: [], review_dispositions: ids.map((id) => ({ finding_id: id, status: 'applied', reason: 'added', refs: [] })) };
       return { result: { status: 'complete', reason: 'none', structured: v } };
     }
     return defaultScript(req, n);

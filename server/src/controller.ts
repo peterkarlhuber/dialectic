@@ -32,6 +32,8 @@ export interface ControllerHooks {
   finalize?(c: Controller, d: DiscussionRow, cfg: StoredConfig): Promise<boolean>;
   /** Owner-requested notebook refresh, run at a safe boundary. */
   manualRefresh?(c: Controller, d: DiscussionRow, cfg: StoredConfig): Promise<boolean>;
+  /** Owner-requested report revision (COMPLETED discussions). */
+  reportRevision?(c: Controller, d: DiscussionRow, cfg: StoredConfig, job: { id: string; payload_json: string }): Promise<boolean>;
 }
 
 export interface ControllerDeps { db: Db; runner: ProviderRunner; store: BlobStore; workspaces: Workspaces; clock?: Clock; perTurnCapMs?: number; hooks?: ControllerHooks; checkpointMs?: number }
@@ -164,6 +166,15 @@ export class Controller {
         this.db.prepare("UPDATE job SET state = 'running', updated_at = ? WHERE id = ?").run(now(), job.id);
         let ok = false;
         try { ok = await this.hooks.manualRefresh(this, d, cfg); } finally { this.db.prepare('UPDATE job SET state = ?, updated_at = ? WHERE id = ?').run(ok ? 'done' : 'failed', now(), job.id); }
+        return true;
+      }
+    }
+    if (d.state === 'COMPLETED' && cfg && this.hooks.reportRevision) {
+      const job = this.db.prepare("SELECT id, payload_json FROM job WHERE discussion_id = ? AND kind = 'report_revision' AND state = 'queued' ORDER BY created_at LIMIT 1").get(id) as { id: string; payload_json: string } | undefined;
+      if (job) {
+        this.db.prepare("UPDATE job SET state = 'running', updated_at = ? WHERE id = ?").run(now(), job.id);
+        let ok = false;
+        try { ok = await this.hooks.reportRevision(this, d, cfg, job); } finally { this.db.prepare('UPDATE job SET state = ?, updated_at = ? WHERE id = ?').run(ok ? 'done' : 'failed', now(), job.id); }
         return true;
       }
     }

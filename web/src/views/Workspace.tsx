@@ -55,7 +55,8 @@ function ToolActivity({ id, turn, live }: { id: string; turn: Turn; live: AgentE
 
 function TurnCard({ id, t, live }: { id: string; t: Turn; live: AgentEvent[] }) {
   const meta = t.metadata as { recommendation?: string; metadata_invalid?: boolean; new_insights?: string[]; unresolved_issues?: string[] } | null;
-  const label = t.kind === 'initial' ? 'Initial position' : t.kind === 'notebook' ? 'Notebook update' : t.kind === 'final' ? 'Final synthesis' : `Round ${t.round}`;
+  const label = t.kind === 'initial' ? 'Initial position' : t.kind === 'notebook' ? 'Notebook update' : t.kind === 'final' ? 'Final synthesis (draft)' : t.kind === 'review' ? 'Independent review of the draft report'
+    : t.kind === 'revision' ? 'Revised final report' : t.kind === 'report_revision' ? `Report revision (your request, ${t.id.slice(0, 8)})` : `Round ${t.round}`;
   return <article className={`msg role-bar-${t.role}`} aria-label={`${t.role} ${label}`} id={`turn-${t.id}`} tabIndex={-1}>
     <header><RoleTag role={t.role} provider={PROVIDER_LABEL[t.role]} /><small className="muted">{label} · {t.ended_at ? new Date(t.ended_at).toLocaleTimeString() : 'running'} · {fmtMs(t.active_ms)}</small>
       {t.status !== 'complete' && <span className={`chip ${t.status === 'running' ? '' : 'warn'}`}>{t.status === 'running' ? 'working…' : t.status}</span>}
@@ -105,7 +106,7 @@ export function Workspace({ id }: { id: string }) {
     try { await post(`/api/discussions/${id}/interventions`, { text, target, timing, idempotency_key: pendingKey.current }); setText(''); pendingKey.current = idempotencyKey(); await refresh(); }
     catch (e) { setErr(e); } finally { setBusy(false); }
   };
-  const debateTurns = turns.filter((t) => t.role !== 'observer' || t.kind === 'final');
+  const debateTurns = turns.filter((t) => t.role !== 'observer' || ['final', 'revision', 'report_revision'].includes(t.kind));
   const initial = turns.filter((t) => t.kind === 'initial');
   const stream: Array<{ at: string; node: ReactNode }> = [
     ...debateTurns.filter((t) => revealed || t.kind !== 'initial').map((t) => ({ at: t.started_at, node: <TurnCard key={t.id} id={id} t={t} live={live[t.id] ?? []} /> })),

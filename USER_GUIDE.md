@@ -38,3 +38,12 @@ what the CLIs actually report and never invents numbers.
   that produced it; plus sources with their state (mentioned, retrieved, claim-checked — retrieval is not validation).
 * **Limits, cadence and models**: change at any time; applied from the next turn. A model change starts a fresh agent
   session that reads the transcript, and the agent is told about the change.
+
+## Reviewed reports and exports (V0.3)
+* With **independent final review** on (default in all presets), the Observer writes a draft; Analyst and Explorer
+  review the same draft separately; the Observer revises it once and answers every finding. The report page shows
+  the findings and what happened with each. If time runs out, the report stays labelled *Draft* or *Partially reviewed*.
+* **Request a targeted revision** on a completed discussion's report: a new version is stored with your reason;
+  nothing else restarts.
+* **Exports**: Markdown, JSON, PDF, DOCX, and a ZIP research package (choose transcript, notebook, sources, reviews,
+  artifacts, your input files) with a SHA-256 manifest. PDF/DOCX show formulas as LaTeX source.
