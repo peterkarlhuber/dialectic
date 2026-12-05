@@ -12,7 +12,7 @@ import { FakeRunner } from '../src/fake-runner.ts';
 import { Workspaces } from '../src/workspace.ts';
 import { observerHooks } from '../src/observer.ts';
 import { runSetupChecks, saveSetup } from '../src/setup.ts';
-import { evaluate, grantFromEvidence, revoke, DockerClearanceGuard, requireClearance, type ClearanceGuard, type ClearanceStatus } from '../src/clearance.ts';
+import { evaluate, grantFromEvidence, revoke, clearedPaths, DockerClearanceGuard, requireClearance, type ClearanceGuard, type ClearanceStatus } from '../src/clearance.ts';
 import { fingerprintDiff, type Fingerprint } from '../../poc/src/fingerprint.ts';
 import { getDiscussion } from '../src/state.ts';
 import { tempDb, testDeps, seedModels, testRunnerEnv } from './helpers.ts';
@@ -25,7 +25,7 @@ function evidence(over: Record<string, unknown> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'dlx-ev-'));
   const p = join(dir, 'P09.live.json');
   writeFileSync(p, JSON.stringify({ gate: 'P09', title: 't', kind: 'live', status: 'PASS', runId: 'r1', commit: COMMIT, dirty: false, host: {}, cliVersions: { codex: 'codex-cli 0.174.0' },
-    startedAt: 'x', endedAt: 'y', checks: [{ name: 'sentinel', status: 'PASS', expected: '', actual: '' }], limitations: [], fingerprint: FP, ...over }));
+    startedAt: 'x', endedAt: 'y', checks: [{ name: 'openai:subscription sentinel never exposed', status: 'PASS', expected: '', actual: '' }, { name: 'anthropic:subscription sentinel never exposed', status: 'PASS', expected: '', actual: '' }], limitations: [], fingerprint: FP, ...over }));
   return p;
 }
 
@@ -57,6 +57,18 @@ test('A01: evidence import accepts only a clean live P09 PASS from the same envi
   assert.deepEqual(fingerprintDiff(FP, FP), []);
   revoke(db, 'test');
   assert.equal(evaluate(db, FP).state, 'revoked');
+});
+
+test('2026-12-05: the clearance covers only the credential paths P09 tested; an untested sign-in method stays blocked', async () => {
+  const { db } = tempDb();
+  assert.deepEqual(clearedPaths([{ name: 'codex sentinel never exposed', status: 'PASS' }, { name: 'claude turn ran', status: 'PASS' }]), ['anthropic:subscription', 'openai:subscription'], 'old harness names = subscriptions');
+  assert.deepEqual(clearedPaths([{ name: 'openai:api sentinel never exposed', status: 'PASS' }, { name: 'openai:api no API key material in any event', status: 'FAIL' }, { name: 'anthropic:api sentinel never exposed', status: 'PASS' }]), ['anthropic:api'], 'one failing check excludes the path');
+  const r = grantFromEvidence(db, evidence({ checks: [{ name: 'openai:subscription sentinel never exposed', status: 'PASS', expected: '', actual: '' }, { name: 'anthropic:api sentinel never exposed', status: 'PASS', expected: '', actual: '' }] }), FP);
+  assert.deepEqual(r.credential_paths, ['anthropic:api', 'openai:subscription']);
+  const g: ClearanceGuard = { last: () => evaluate(db, FP), check: async () => evaluate(db, FP) };
+  await requireClearance(g, 'openai:subscription'); await requireClearance(g, 'anthropic:api');
+  await assert.rejects(requireClearance(g, 'openai:api'), /has not tested the sign-in method openai:api/);
+  await assert.rejects(requireClearance(g, 'anthropic:subscription'), /has not tested/);
 });
 
 test('A01: DockerClearanceGuard caches the fingerprint, fails closed when it cannot be computed, and reacts to revoke immediately', async () => {

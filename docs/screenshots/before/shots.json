@@ -1,0 +1,194 @@
+[
+ {
+  "file": "uj-01-sign-in-mobile-dark.jpg",
+  "station": "UJ-01",
+  "caption": "Sign-in (private, single owner)",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-01-sign-in-desktop-light.jpg",
+  "station": "UJ-01",
+  "caption": "Sign-in (private, single owner)",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-01-shell-desktop-light.jpg",
+  "station": "UJ-01",
+  "caption": "Application shell with navigation and recent discussions",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-01-shell-mobile-dark.jpg",
+  "station": "UJ-01",
+  "caption": "Application shell with navigation and recent discussions",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-02-setup-mobile-dark.jpg",
+  "station": "UJ-02",
+  "caption": "Smart Setup",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-02-setup-desktop-light.jpg",
+  "station": "UJ-02",
+  "caption": "Smart Setup",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-03-studio-mobile-dark.jpg",
+  "station": "UJ-03",
+  "caption": "Discovery Studio with a typed question",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-03-studio-desktop-light.jpg",
+  "station": "UJ-03",
+  "caption": "Discovery Studio with a typed question",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-04-brief-mobile-dark.jpg",
+  "station": "UJ-04",
+  "caption": "Discussion brief: original prompt, objective and direction",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-04-brief-desktop-light.jpg",
+  "station": "UJ-04",
+  "caption": "Discussion brief: original prompt, objective and direction",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-05-configuration-mobile-dark.jpg",
+  "station": "UJ-05",
+  "caption": "Agent and session configuration (draft)",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-05-configuration-desktop-light.jpg",
+  "station": "UJ-05",
+  "caption": "Agent and session configuration (draft)",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-07-workspace-mobile-dark.jpg",
+  "station": "UJ-07",
+  "caption": "Research workspace: debate stream after the reveal",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-07-workspace-desktop-light.jpg",
+  "station": "UJ-07",
+  "caption": "Research workspace: debate stream after the reveal",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-07-files-desktop-light.jpg",
+  "station": "UJ-07",
+  "caption": "Files published by the agents (versioned)",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-07-files-mobile-dark.jpg",
+  "station": "UJ-07",
+  "caption": "Files published by the agents (versioned)",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-08-notebook-mobile-dark.jpg",
+  "station": "UJ-08",
+  "caption": "Living Knowledge Notebook",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-08-notebook-desktop-light.jpg",
+  "station": "UJ-08",
+  "caption": "Living Knowledge Notebook",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-10-report-mobile-dark.jpg",
+  "station": "UJ-10",
+  "caption": "Reviewed final report",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-10-report-desktop-light.jpg",
+  "station": "UJ-10",
+  "caption": "Reviewed final report",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-11-library-mobile-dark.jpg",
+  "station": "UJ-11",
+  "caption": "Connected Discovery Library",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-11-library-desktop-light.jpg",
+  "station": "UJ-11",
+  "caption": "Connected Discovery Library",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-11-map-desktop-light.jpg",
+  "station": "UJ-11",
+  "caption": "Discovery map: branches and their parents",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-11-map-mobile-dark.jpg",
+  "station": "UJ-11",
+  "caption": "Discovery map: branches and their parents",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-11-branch-mobile-dark.jpg",
+  "station": "UJ-11",
+  "caption": "Branch with a previewed, frozen context",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-11-branch-desktop-light.jpg",
+  "station": "UJ-11",
+  "caption": "Branch with a previewed, frozen context",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-06-initial-mobile-dark.jpg",
+  "station": "UJ-06",
+  "caption": "Independent initial analysis (positions hidden until both are committed)",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-06-initial-desktop-light.jpg",
+  "station": "UJ-06",
+  "caption": "Independent initial analysis (positions hidden until both are committed)",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-08-observer-parallel-desktop-light.jpg",
+  "station": "UJ-08",
+  "caption": "Observer updates the notebook in the background while the debate continues (F-031)",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-08-observer-parallel-mobile-dark.jpg",
+  "station": "UJ-08",
+  "caption": "Observer updates the notebook in the background while the debate continues (F-031)",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-09-intervention-mobile-dark.jpg",
+  "station": "UJ-09",
+  "caption": "Paused discussion with a queued instruction to the Analyst",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-09-intervention-desktop-light.jpg",
+  "station": "UJ-09",
+  "caption": "Paused discussion with a queued instruction to the Analyst",
+  "variant": "desktop-light"
+ }
+]

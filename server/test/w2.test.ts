@@ -146,7 +146,7 @@ test('AT-017 + AT-005: saved defaults feed drafts; snapshot unaffected by later 
   const draft0 = (await c('GET', '/api/config/draft?preset=balanced')).json();
   assert.ok(draft0.errors.some((e: string) => /no model selected/.test(e)), 'no model chosen → cannot start');
   const models = (await c('GET', '/api/models')).json();
-  assert.deepEqual(models.efforts.openai, ['minimal', 'low', 'medium', 'high', 'xhigh']); assert.ok(models.efforts.anthropic.includes('max'));
+  assert.deepEqual(models.efforts.openai, ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']); assert.ok(models.efforts.anthropic.includes('max'));
   seedModels(db);
   await c('PATCH', '/api/preferences', { theme: 'dark', default_preset: 'quick' });
   const d = (await c('POST', '/api/discussions', { prompt: 'p' })).json().discussion;
@@ -160,9 +160,9 @@ test('AT-017 + AT-005: saved defaults feed drafts; snapshot unaffected by later 
   assert.equal(snap.config.session.roles.analyst.model, 'test-gpt', 'snapshot unchanged by later defaults');
   assert.equal(snap.config.prompts.analyst.version, 0);
   assert.match(snap.config.prompts.analyst.sha256, /^[0-9a-f]{64}$/);
-  const bad = structuredClone(draft.config); bad.roles.analyst.effort = 'max'; bad.roles.explorer.model = 'x;rm -rf /';
+  const bad = structuredClone(draft.config); bad.roles.analyst.effort = 'ultra'; bad.roles.explorer.model = 'x;rm -rf /';
   const put2 = (await c('PUT', `/api/discussions/${d.id}/config`, { config: bad, expected_version: put.discussion.version })).json();
-  assert.ok(put2.errors.some((e: string) => /effort "max" is not accepted by the Codex CLI/.test(e)));
+  assert.ok(put2.errors.some((e: string) => /effort "ultra" is not accepted by the Codex CLI/.test(e)));
   assert.ok(put2.errors.some((e: string) => /unsupported characters/.test(e)));
   const start = await c('POST', `/api/discussions/${d.id}/start`, { expected_version: put2.discussion.version });
   assert.equal(start.json().error, 'config_invalid', 'rejected before start');
@@ -210,7 +210,8 @@ test('AT-070/071/072: setup checks classify verified/fail/unknown from real comm
   const checks = await runSetupChecks(env, exec);
   const by = Object.fromEntries(checks.map((x) => [x.id, x]));
   assert.equal(by.docker!.status, 'verified'); assert.equal(by.codex_cli!.status, 'verified'); assert.equal(by.python!.status, 'verified');
-  assert.equal(by.codex_auth!.status, 'fail'); assert.match(by.codex_auth!.detail, /API billing/);
+  assert.equal(by.codex_auth!.status, 'fail'); assert.match(by.codex_auth!.detail, /holds an API key, not a ChatGPT login/);
+  assert.equal(by.codex_api!.status, 'verified', 'API-key path checked in its own volume'); assert.equal(by.claude_api!.status, 'verified');
   assert.equal(by.claude_auth!.status, 'fail'); assert.ok(by.claude_auth!.action);
   assert.equal(by.isolation!.status, 'unknown', 'never claims isolation without live P09');
   assert.equal(by.seccomp!.status, 'fail');

@@ -108,7 +108,7 @@ export function parseClaudeLine(line: string): NormalizedEvent[] {
 export function classifyClaude(apiError: string | undefined, text: string): FailureReason {
   const s = `${apiError ?? ''} ${text}`.toLowerCase();
   if (/no_credential|authentication_failed|not logged in|login expired|oauth|401|invalid api key/.test(s)) return 'auth';
-  if (/rate_limit|usage limit|quota|429|overloaded|limit reached|out of (extra )?usage/.test(s)) return 'quota';
+  if (/rate_limit|usage limit|quota|429|overloaded|limit reached|out of (extra )?usage|credit balance|billing/.test(s)) return 'quota';
   if (/model.*(not found|not available|not supported|invalid)|unknown model/.test(s)) return 'unsupported_model';
   if (/econnrefused|enotfound|network|connection|timed? ?out|socket/.test(s)) return 'network';
   return 'unknown';

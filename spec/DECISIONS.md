@@ -25,3 +25,13 @@ All options B explicitly approved by owner; overall approval granted Dec 5 2026.
 9 Synthesize: final snapshot, draft, optional independent reviews, revision, export.
 10 Rediscover: search, resume or reopen, branch from snapshot/item, backup.
 Stages 6–8 interleave. User may leave browser; server maintains bounded work. Approval does not prove technical capabilities. Names/model IDs, default time budgets, schema and phase allocation are implementation proposals subject to PoC, not authority to change scope.
+
+## Addendum 2026-12-05 (owner decision, additions only — F-001–F-084 unchanged)
+* **Roles decoupled from providers.** Analyst, Explorer and Observer each choose OpenAI or Anthropic, a sign-in method
+  (subscription or API key), model and effort; all combinations allowed. Existing installs default to subscription.
+  No automatic switch between subscription and API, no substitution, no paid automatic retry; API billing visible
+  before start. Keys server-side only, never returned, only the selected credential reachable per call; P09 covers
+  every path in use. Requirements F-085–F-090.
+* **Premium UI/UX** for all 11 stations; role colours belong to roles; mobile is a dedicated design; real-browser
+  screenshot gallery with labelled sample data. Requirements F-091–F-092.
+* No final V1.0 release without the owner's acceptance.

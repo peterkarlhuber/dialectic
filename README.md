@@ -2,11 +2,14 @@
 
 Two minds. New perspectives.
 
-Private, self-hosted personal discovery workspace: two AI agents (OpenAI Codex and Anthropic Claude Code, through
-their official CLIs and your own subscriptions) discuss your question while an Observer keeps a living notebook and
-writes a reviewed report. Approved baseline: UJ-01–UJ-11 and F-001–F-084.
+Private, self-hosted personal discovery workspace: two AI agents discuss your question while an Observer keeps a living
+notebook and writes a reviewed report. Each role (Analyst, Explorer, Observer) chooses its own provider (OpenAI via the
+Codex CLI or Anthropic via Claude Code), sign-in method (your subscription or an API key), model and effort.
+Approved baseline: UJ-01–UJ-11, F-001–F-084, addendum F-085–F-092 (2026-12-05).
 
-**Status: 1.0.0-rc.1 — release candidate, not released.** All requirements are implemented and pass offline tests and
+Screenshots (sample data, FakeRunner): [`docs/screenshots/README.md`](docs/screenshots/README.md)
+
+**Status: 1.0.0-rc.2 — release candidate, not released.** All requirements are implemented and pass offline tests and
 CI; nothing is verified against real providers yet. The release waits for the owner steps in
 `OWNER_ACCEPTANCE_GUIDE.md` (live PoC on the target server, deployment, real use, acceptance). See
 `RELEASE_READINESS.md`.
@@ -15,7 +18,7 @@ CI; nothing is verified against real providers yet. The release waits for the ow
 ```sh
 scripts/dialectic.sh install && scripts/dialectic.sh login && scripts/dialectic.sh poc && scripts/dialectic.sh up
 ```
-Details: `INSTALLATION_GUIDE.md`. No public ports, no Tailscale Funnel, no API billing.
+Details: `INSTALLATION_GUIDE.md`. No public ports, no Tailscale Funnel. API billing only for roles you explicitly set to an API key (never automatic).
 
 ## Develop
 ```sh

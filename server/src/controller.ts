@@ -6,7 +6,7 @@ import { type Db, tx, now, AppError } from './db.ts';
 import { getDiscussion, transition, busyGate, dropQueuedRefresh, type DiscussionRow, type State } from './state.ts';
 import { appendEvent } from './events.ts';
 import { getBrief } from './brief.ts';
-import { getConfig, type StoredConfig, type SessionConfig } from './config.ts';
+import { getConfig, authOf, type StoredConfig, type SessionConfig } from './config.ts';
 import { getPrompt, composePrompt, type Profile } from './prompts.ts';
 import { getPreferences } from './preferences.ts';
 import { claimForTurn, markDelivered, markUnknown, releaseClaims, recoverClaims, targetedDelivered, type Intervention } from './interventions.ts';
@@ -43,10 +43,16 @@ export interface ControllerDeps { db: Db; runner: ProviderRunner; store: BlobSto
   clearance?: ClearanceGuard;
   /** F-031: Observer jobs run beside the debate (default). false = sequential fallback, for providers/hosts where P12
    * shows that parallel sessions are not possible (env DIALECTIC_OBSERVER_PARALLEL=0). */
-  observerParallel?: boolean }
+  observerParallel?: boolean;
+  /** Credential paths ("openai:subscription", …) whose turns must not run at the same time — only for accounts where
+   * P05/P12 show that parallel sessions fail (env DIALECTIC_SERIAL_CREDENTIALS, comma-separated). Turns of such a path
+   * wait in a simple queue; initial positions stay isolated and the reveal still waits for both. */
+  serialCredentials?: string[] }
 
 const RUNNING_STATES: State[] = ['PREFLIGHT', 'INITIAL', 'REVEAL', 'DEBATE', 'PAUSING', 'INTERRUPTING', 'FINALIZING'];
 export interface TurnRow extends CommittedTurn { epoch: number; session_id: string | null; error: string | null; started_at: string; active_ms: number }
+
+class Cancelled extends Error {}
 
 export class Controller {
   db: Db; runner: ProviderRunner; store: BlobStore; ws: Workspaces; clock: Clock; perTurnCapMs: number; hooks: ControllerHooks; checkpointMs: number; clearance: ClearanceGuard | undefined;
@@ -57,6 +63,8 @@ export class Controller {
   private observing = new Map<string, Promise<void>>(); // at most one Observer job per discussion (= per notebook)
   private timing = new Map<string, { n: number; last: number; iv: ReturnType<typeof setInterval> }>();
   observerParallel: boolean;
+  private serial: Set<string>;
+  private credLocks = new Map<string, Promise<void>>();
   private idle: Array<() => void> = [];
 
   constructor(d: ControllerDeps) {
@@ -64,6 +72,7 @@ export class Controller {
     this.clock = d.clock ?? monotonic; this.perTurnCapMs = d.perTurnCapMs ?? 20 * 60_000; this.hooks = d.hooks ?? {}; this.checkpointMs = d.checkpointMs ?? 10_000;
     this.clearance = d.clearance;
     this.observerParallel = d.observerParallel ?? process.env.DIALECTIC_OBSERVER_PARALLEL !== '0';
+    this.serial = new Set(d.serialCredentials ?? (process.env.DIALECTIC_SERIAL_CREDENTIALS ?? '').split(',').map((s) => s.trim()).filter(Boolean));
   }
 
   // ---------------------------------------------------------------- scheduling
@@ -318,7 +327,7 @@ export class Controller {
     schema: OutputSchema | null; deadlineMs: number; published: boolean; claimInterventions: boolean; resume?: boolean; effortOverride?: string }): Promise<TurnRow> {
     const { d, cfg, role } = o;
     // A01: checked BEFORE the turn row exists, so a refusal is never mistaken for an UNKNOWN provider outcome.
-    await requireClearance(this.clearance);
+    await requireClearance(this.clearance, `${cfg.session.roles[role].provider}:${authOf(cfg.session.roles[role])}`);
     const rc = cfg.session.roles[role];
     const turnId = randomUUID();
     const session = this.ensureSession(d, role, rc.provider);
@@ -328,7 +337,7 @@ export class Controller {
       this.db.prepare("INSERT INTO turn (id, discussion_id, epoch, round, role, kind, status, session_id, started_at) VALUES (?, ?, ?, ?, ?, ?, 'running', ?, ?)")
         .run(turnId, d.id, d.epoch, o.round, role, o.kind, session.id, now());
       if (o.claimInterventions) claimed = claimForTurn(this.db, d.id, role, turnId);
-      appendEvent(this.db, d.id, 'turn_started', role, { turn_id: turnId, round: o.round, kind: o.kind, provider: rc.provider, model: rc.model,
+      appendEvent(this.db, d.id, 'turn_started', role, { turn_id: turnId, round: o.round, kind: o.kind, provider: rc.provider, auth: authOf(rc), model: rc.model,
         effort: o.effortOverride ?? rc.effort, continuity: resumeRef ? 'native_resume' : this.db.prepare("SELECT 1 FROM turn WHERE session_id = ? AND id <> ? AND status IN ('complete','partial')").get(session.id, turnId) ? 'reconstructed' : 'new', interventions: claimed.map((i) => i.id) }, turnId);
     });
     const promptVersion = getPrompt(this.db, role, Number(rc.prompt_version));
@@ -343,9 +352,11 @@ export class Controller {
     reg.get(d.id)!.add(ac);
     const t0 = this.clock.now();
     let outcome: { result: TurnResult; submitted: boolean };
+    const release = await this.credentialSlot(`${rc.provider}:${authOf(rc)}`);
     try {
+      if (ac.signal.aborted) throw new Cancelled();
       outcome = await this.runner.run({
-        runId: turnId, discussionId: d.id, role, provider: rc.provider, model: rc.model, effort: o.effortOverride ?? rc.effort, systemPrompt, prompt,
+        runId: turnId, discussionId: d.id, role, provider: rc.provider, auth: authOf(rc), model: rc.model, effort: o.effortOverride ?? rc.effort, systemPrompt, prompt,
         workspace: this.ws.role(d.id, d.epoch, role), inputs: cfg.session.tools.read_inputs ? this.ws.inputs(d.id) : undefined,
         published: o.published ? this.ws.published(d.id, d.epoch) : undefined, resumeRef,
         newSessionId: !resumeRef && rc.provider === 'anthropic' ? randomUUID() : undefined,
@@ -354,9 +365,11 @@ export class Controller {
       });
     } catch (e) {
       // A refusal before submission (clearance revoked/stale between the two checks) is a clean failure, not UNKNOWN.
-      outcome = e instanceof ClearanceRequired ? { result: { status: 'failed', reason: 'policy', detail: e.message }, submitted: false }
+      outcome = e instanceof Cancelled ? { result: { status: 'failed', reason: 'cancelled', detail: 'cancelled while waiting for the provider queue (never sent)' }, submitted: false }
+        : e instanceof ClearanceRequired ? { result: { status: 'failed', reason: 'policy', detail: e.message }, submitted: false }
         : { result: { status: 'unknown', reason: 'unknown', detail: `runner error: ${(e as Error).message}` }, submitted: true };
     } finally {
+      release();
       reg.get(d.id)?.delete(ac);
     }
     const elapsed = Math.round(this.clock.now() - t0);
@@ -373,9 +386,20 @@ export class Controller {
     return row;
   }
 
+  /** Simple FIFO queue per serialized credential path; other paths run in parallel as before. */
+  private async credentialSlot(path: string): Promise<() => void> {
+    if (!this.serial.has(path)) return () => {};
+    const prev = this.credLocks.get(path) ?? Promise.resolve();
+    let release!: () => void; const mine = new Promise<void>((r) => { release = r; });
+    this.credLocks.set(path, prev.then(() => mine));
+    await prev;
+    return release;
+  }
+
   private ensureSession(d: DiscussionRow, role: AgentRole, provider: string): { id: string; native_ref: string | null } {
-    const s = this.db.prepare('SELECT id, native_ref FROM agent_session WHERE discussion_id = ? AND epoch = ? AND role = ?').get(d.id, d.epoch, role) as { id: string; native_ref: string | null } | undefined;
-    if (s) return s;
+    const s = this.db.prepare('SELECT id, native_ref, provider FROM agent_session WHERE discussion_id = ? AND epoch = ? AND role = ?').get(d.id, d.epoch, role) as { id: string; native_ref: string | null; provider: string } | undefined;
+    // A native session belongs to one provider: never resume it with another (defence in depth; provider is fixed after start).
+    if (s) return { id: s.id, native_ref: s.provider === provider ? s.native_ref : null };
     const id = randomUUID();
     this.db.prepare('INSERT INTO agent_session (id, discussion_id, epoch, role, provider, workspace_id, capability_snapshot, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(id, d.id, d.epoch, role, provider, `e${d.epoch}/${role}`, JSON.stringify({ model: getConfig(this.db, d.id)?.session.roles[role].model ?? null }), now());
@@ -436,10 +460,14 @@ export class Controller {
     const meta = JSON.parse(t.metadata_json ?? '{}') as { reason?: string };
     const d = getDiscussion(this.db, id);
     if (d.state === 'INTERRUPTING' || d.state === 'PAUSING' || d.state === 'FINALIZING') return; // user action wins; step handles it
+    const rc = getConfig(this.db, id)?.session.roles[t.role as 'analyst' | 'explorer' | 'observer'];
+    const api = rc ? authOf(rc) === 'api' : false;
     const why = meta.reason === 'policy' ? `refused before submission: ${t.error ?? 'security policy'}`
       : meta.reason === 'unsupported_model' ? `the CLI rejected the configured model or effort (${t.error ?? ''}) — choose another one in the run settings, then resume`
-      : meta.reason === 'auth' ? 'provider login missing or expired — sign in again on the server (official CLI login), then resume'
-      : meta.reason === 'quota' ? 'provider usage limit reached — resume when your subscription quota is available'
+      : meta.reason === 'auth' ? (api ? 'the provider rejected the stored API key — replace it in Settings → Provider connections, then resume'
+        : 'subscription sign-in missing or expired — sign in again on the server (scripts/dialectic.sh login), then resume')
+      : meta.reason === 'quota' ? (api ? 'API usage limit or credit exhausted at the provider — raise the limit or add credit in the provider console, then resume (Dialectic never switches to the subscription)'
+        : 'subscription usage limit reached — resume when your quota is available again (Dialectic never switches to API billing)')
       : meta.reason === 'timeout' ? 'turn reached its time limit'
       : t.status === 'unknown' ? 'provider outcome unknown — review, then resume with acknowledgement to allow a new attempt'
       : `turn failed (${meta.reason ?? 'unknown reason'})`;

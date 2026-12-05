@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { get, post, idempotencyKey, type Snapshot, type Turn, type Intervention } from '../api.ts';
 import { linkProps, navigate } from '../router.ts';
-import { ErrorNotice, Loading, Markdown, RoleTag, Confirm, fmtMs, STATE_LABEL } from '../ui.tsx';
+import { ErrorNotice, Loading, Markdown, RoleTag, Confirm, fmtMs, STATE_LABEL, ROLE_LABEL, agentLine } from '../ui.tsx';
+import { Icon, RoleMark } from '../icons.tsx';
 import { FilesPanel, DirectionPanel, RunSettings, InterventionCard } from './WorkspacePanels.tsx';
 import { DiscoveryActions, BranchDialog, type BranchOrigin } from './Discovery.tsx';
 
@@ -11,7 +12,6 @@ interface NotebookResp { notebook: { version: number; through_seq: number; overv
 interface AgentEvent { seq: number; ts: string; actor: string; kind: string; provider_type: string; text?: string; data?: Record<string, unknown> }
 type Conn = 'connecting' | 'live' | 'reconnecting' | 'offline';
 
-const PROVIDER_LABEL: Record<string, string> = { analyst: 'Codex', explorer: 'Claude', observer: 'Observer' };
 
 function useDiscussionStream(id: string, cursor: number | undefined, onChange: (kind: string, data: Record<string, unknown>) => void): Conn {
   const [conn, setConn] = useState<Conn>('connecting');
@@ -59,25 +59,34 @@ function ToolActivity({ id, turn, live }: { id: string; turn: Turn; live: AgentE
 function LiveProgress({ live }: { live: AgentEvent[] }) {
   const last = [...live].reverse().find((e) => (e.kind === 'message_final' || e.kind === 'reasoning_summary') && e.text);
   const tool = [...live].reverse().find((e) => e.kind === 'tool_start');
-  return <div aria-live="polite"><p className="muted">Working…{live.length ? ` ${live.length} event(s)` : ''}{tool ? ` · last step: ${tool.provider_type}` : ''}</p>
+  return <div aria-live="polite"><p className="working"><span className="pulse" aria-hidden="true">●</span>Working…{live.length ? ` ${live.length} step(s)` : ''}{tool ? ` · ${tool.provider_type}` : ''}</p>
     {last && <div className="body provisional"><small className="chip">provisional</small><Markdown text={last.text!.slice(-4000)} /></div>}</div>;
 }
 
-function TurnCard({ id, t, live, onBranch }: { id: string; t: Turn; live: AgentEvent[]; onBranch?: (o: BranchOrigin) => void }) {
+const KIND_LABEL = (t: Turn) => t.kind === 'initial' ? 'Initial position' : t.kind === 'notebook' ? 'Notebook update' : t.kind === 'final' ? 'Final synthesis (draft)' : t.kind === 'review' ? 'Independent review of the draft report'
+  : t.kind === 'revision' ? 'Revised final report' : t.kind === 'report_revision' ? `Report revision (your request, ${t.id.slice(0, 8)})` : `Round ${t.round}`;
+
+function TurnCard({ id, t, live, agent, onBranch }: { id: string; t: Turn; live: AgentEvent[]; agent: string; onBranch?: (o: BranchOrigin) => void }) {
   const meta = t.metadata as { recommendation?: string; metadata_invalid?: boolean; new_insights?: string[]; unresolved_issues?: string[] } | null;
-  const label = t.kind === 'initial' ? 'Initial position' : t.kind === 'notebook' ? 'Notebook update' : t.kind === 'final' ? 'Final synthesis (draft)' : t.kind === 'review' ? 'Independent review of the draft report'
-    : t.kind === 'revision' ? 'Revised final report' : t.kind === 'report_revision' ? `Report revision (your request, ${t.id.slice(0, 8)})` : `Round ${t.round}`;
-  return <article className={`msg role-bar-${t.role}`} aria-label={`${t.role} ${label}`} id={`turn-${t.id}`} tabIndex={-1}>
-    <header><RoleTag role={t.role} provider={PROVIDER_LABEL[t.role]} /><small className="muted">{label} · {t.ended_at ? new Date(t.ended_at).toLocaleTimeString() : 'running'} · {fmtMs(t.active_ms)}</small>
-      {t.status !== 'complete' && <span className={`chip ${t.status === 'running' ? '' : 'warn'}`}>{t.status === 'running' ? 'working…' : t.status}</span>}
-      {t.continuity === 'reconstructed' && <span className="chip warn" title="The native agent session could not be resumed (or the model changed). This turn ran in a new session whose context was rebuilt from the recorded transcript; provider-side memory of earlier turns was not available.">context rebuilt</span>}
-      {meta?.recommendation && <span className="chip">recommends: {meta.recommendation}</span>}{meta?.metadata_invalid && <span className="chip warn" title="Structured metadata missing or invalid; defaulted to continue">metadata invalid</span>}</header>
-    {t.kind === 'notebook' || t.kind === 'final' || t.kind === 'revision' || t.kind === 'report_revision' ? <p className="muted">{t.status === 'complete' ? (t.kind === 'notebook' ? 'Notebook updated (see sidebar).' : 'Report version created — open it from the report link above.') : t.error}</p>
-      : t.kind === 'review' && t.output ? <ReviewSummary text={t.output} />
-      : t.output ? <div className="body"><Markdown text={t.output} /></div> : t.status === 'running' ? <LiveProgress live={live} /> : <p className="muted">{t.error ?? 'No output.'}</p>}
-    {t.status !== 'complete' && t.output && <p className="muted"><small>This output is {t.status} and labelled as such everywhere.</small></p>}
-    <div className="row"><ToolActivity id={id} turn={t} live={live} />
-      {onBranch && t.status === 'complete' && ['initial', 'debate'].includes(t.kind) && t.role !== 'observer' && <button className="link" onClick={() => onBranch({ type: 'message', id: t.id, label: `${t.role} ${label}` })}>Branch from here</button>}</div>
+  const label = KIND_LABEL(t);
+  const system = ['notebook', 'final', 'revision', 'report_revision'].includes(t.kind);
+  return <article className={`msg ${system ? 'system-msg' : ''}`} aria-label={`${t.role} ${label}`} id={`turn-${t.id}`} tabIndex={-1}>
+    <RoleMark role={t.role} size={32} />
+    <div className="msg-main">
+      <header><strong className={`role-name role-${t.role}`}>{ROLE_LABEL[t.role] ?? t.role}</strong><span className="meta">{label} · {agent}</span>
+        {t.status !== 'complete' && <span className={`chip ${t.status === 'running' ? '' : 'warn'}`}>{t.status === 'running' ? 'working…' : t.status}</span>}
+        {t.continuity === 'reconstructed' && <span className="chip warn" title="The native agent session could not be resumed (or the model changed). This turn ran in a new session whose context was rebuilt from the recorded transcript; provider-side memory of earlier turns was not available.">context rebuilt</span>}
+        {meta?.metadata_invalid && <span className="chip warn" title="Structured metadata missing or invalid; defaulted to continue">metadata invalid</span>}</header>
+      {system ? <p className="muted" style={{ margin: 0 }}>{t.status === 'complete' ? (t.kind === 'notebook' ? 'Notebook updated.' : 'Report version created — open it from the report link above.') : t.error}</p>
+        : t.kind === 'review' && t.output ? <ReviewSummary text={t.output} />
+        : t.output ? <div className="body"><Markdown text={t.output} /></div> : t.status === 'running' ? <LiveProgress live={live} /> : <p className="muted">{t.error ?? 'No output.'}</p>}
+      {t.status !== 'complete' && t.output && <p className="muted"><small>This output is {t.status} and labelled as such everywhere.</small></p>}
+      <div className="msg-foot">
+        {meta?.recommendation && <span className="chip" title="The agent's recommendation for the discussion">recommends {meta.recommendation}</span>}
+        <small className="muted" style={{ padding: '0 8px' }}>{t.ended_at ? new Date(t.ended_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'running'} · {fmtMs(t.active_ms)}</small>
+        <ToolActivity id={id} turn={t} live={live} />
+        {onBranch && t.status === 'complete' && ['initial', 'debate'].includes(t.kind) && t.role !== 'observer' && <button className="quiet" onClick={() => onBranch({ type: 'message', id: t.id, label: `${t.role} ${label}` })}><Icon name="branch" size={14} />Branch from here</button>}</div>
+    </div>
   </article>;
 }
 
@@ -123,8 +132,9 @@ export function Workspace({ id }: { id: string }) {
   };
   const debateTurns = turns.filter((t) => t.role !== 'observer' || ['final', 'revision', 'report_revision'].includes(t.kind));
   const initial = turns.filter((t) => t.kind === 'initial');
+  const agentOf = (role: string) => { const r = cfg?.roles[role as 'analyst']; return r ? agentLine(r) : ''; };
   const stream: Array<{ at: string; node: ReactNode }> = [
-    ...debateTurns.filter((t) => revealed || t.kind !== 'initial').map((t) => ({ at: t.started_at, node: <TurnCard key={t.id} id={id} t={t} live={live[t.id] ?? []} onBranch={setBranch} /> })),
+    ...debateTurns.filter((t) => revealed || t.kind !== 'initial').map((t) => ({ at: t.started_at, node: <TurnCard key={t.id} id={id} t={t} live={live[t.id] ?? []} agent={agentOf(t.role)} onBranch={setBranch} /> })),
     ...snap.interventions.filter((i: Intervention) => i.status !== 'superseded').map((i: Intervention) => ({ at: i.created_at, node: <InterventionCard key={i.id} id={id} i={i} onChange={() => void refresh()} onError={setErr} /> })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   const can = (a: string) => snap.allowed_actions.includes(a);
@@ -132,65 +142,84 @@ export function Workspace({ id }: { id: string }) {
   const needsAck = turns.some((t) => { if (t.kind === 'notebook') return false; const m = (t.metadata ?? {}) as { acknowledged?: number; submitted?: number };
     return !m.acknowledged && (t.status === 'unknown' || (['failed', 'cancelled', 'partial'].includes(t.status) && m.submitted === 1)); });
   const wide = window.innerWidth > 1100; // F-074: the sidebar can be collapsed on wide screens; below 1100 px it is a tab
+  const obsRunning = nb?.observer_job?.state === 'running';
   const observer = <aside className={`observer ${tab === 'notebook' ? 'show' : ''}`} aria-label="Observer notebook">
-    <div className="card role-bar-observer"><RoleTag role="observer" />
-      <p><small className="muted">{nb?.notebook.version ? `Version ${nb.notebook.version} · covers events through #${nb.notebook.through_seq}` : 'No notebook version yet'} · <span className={nb?.status === 'current' ? '' : nb?.status === 'updating' || nb?.status === 'queued' ? 'chip' : 'chip warn'}>{nb?.status}</span></small></p>
-      {nb?.observer_job && <p className="observer-activity" role="status"><span className={nb.observer_job.state === 'running' ? 'pulse' : ''} aria-hidden="true">●</span> {nb.observer_job.state === 'running'
-        ? 'Observer is updating the notebook in the background — the discussion continues.' : 'Notebook update queued; it starts as soon as the Observer is free.'} <small className="muted">({nb.observer_job.trigger})</small></p>}
-      {nb?.notebook.overview && <Markdown text={nb.notebook.overview} />}
-      <ul className="plain">{nb?.notebook.items.slice(-8).map((i) => <li key={i.id}><small className="muted">{i.id} · {i.type} · {i.lifecycle} · {i.evidence_status}</small><div>{i.title}</div></li>)}</ul>
-      <div className="row"><a {...linkProps(`/d/${id}/notebook`)}>Open notebook</a>
-        {['DEBATE', 'PAUSED'].includes(d.state) && <button onClick={() => post(`/api/discussions/${id}/notebook/refresh`).then(refresh, setErr)}>Refresh</button>}</div>
+    <div className="obs">
+      <div className="row between"><RoleTag role="observer" /><a {...linkProps(`/d/${id}/notebook`)} style={{ fontSize: 13.5 }}>Open notebook</a></div>
+      <p style={{ margin: '8px 0 0' }}><small className="muted">{nb?.notebook.version ? `Version ${nb.notebook.version} · through event #${nb.notebook.through_seq}` : 'No notebook version yet'}</small>
+        {nb && nb.status !== 'current' && <> <span className={nb.status === 'updating' || nb.status === 'queued' ? 'chip' : 'chip warn'}>{nb.status}</span></>}</p>
+      {nb?.observer_job && <p className="observer-activity" role="status"><span className={obsRunning ? 'pulse' : ''} aria-hidden="true">●</span><span>{obsRunning
+        ? 'Updating the notebook in the background — the debate continues.' : 'Notebook update queued; it starts as soon as the Observer is free.'}</span></p>}
+      {nb?.notebook.overview && <div className="md" style={{ marginTop: 12 }}><Markdown text={nb.notebook.overview} /></div>}
+      {(nb?.notebook.items.length ?? 0) > 0 && <ul className="obs-items">{nb!.notebook.items.slice(-6).map((i) => <li key={i.id}><small className="muted">{i.type.replace('_', ' ')} · {i.evidence_status}</small>{i.title}</li>)}</ul>}
+      {['DEBATE', 'PAUSED'].includes(d.state) && <button className="quiet" onClick={() => post(`/api/discussions/${id}/notebook/refresh`).then(refresh, setErr)}><Icon name="refresh" size={14} />Refresh now</button>}
     </div></aside>;
+  const roundsPct = cfg ? Math.min(100, (d.completed_rounds / cfg.max_rounds) * 100) : 0;
+  const timePct = cfg ? Math.min(100, (d.active_ms / cfg.max_active_ms) * 100) : 0;
+  const stateDot = ['DEBATE', 'INITIAL', 'REVEAL', 'PREFLIGHT', 'FINALIZING'].includes(d.state) ? 'live' : ['BLOCKED', 'FAILED'].includes(d.state) ? 'fail' : d.state === 'COMPLETED' ? 'ok' : 'warn';
 
   return <div>
-    <h1>{d.title || 'Untitled discussion'}</h1>
-    <div className="statusbar" role="status" aria-live="polite">
-      <span className="chip">{STATE_LABEL[d.state] ?? d.state}</span>
-      <small className="muted">Round {Math.max(d.completed_rounds, 1)}{cfg ? ` of max ${cfg.max_rounds}` : ''} · active {fmtMs(d.active_ms)}{cfg ? ` of ${fmtMs(cfg.max_active_ms)}` : ''}</small>
-      <span className={`chip ${conn === 'live' ? 'ok' : 'warn'}`}>{conn === 'live' ? 'live' : conn}</span>
-      <span style={{ flex: 1 }} />
-      {can('pause') && <button disabled={busy} onClick={() => act('pause')}>Pause</button>}
-      {can('resume') && <button className="primary" disabled={busy} onClick={() => act('resume', needsAck ? { acknowledge_unknown: true } : {})}>{needsAck ? 'Acknowledge and resume' : 'Resume'}</button>}
-      {snap.awaiting_next && <button className="primary" disabled={busy} onClick={() => act('next')}>Next turn</button>}
-      {can('interrupt') && <button disabled={busy} onClick={() => setConfirm('interrupt')}>Interrupt</button>}
-      {can('end') && <button className="danger" disabled={busy} onClick={() => setConfirm('end')}>End</button>}
+    <div className="ws-head">
+      <div style={{ minWidth: 0, flex: '1 1 420px' }}>
+        <h1>{d.title || 'Untitled discussion'}</h1>
+        <div className="statusbar" role="status" aria-live="polite">
+          <span className="state"><span className={`dot ${stateDot}`} aria-hidden="true" />{STATE_LABEL[d.state] ?? d.state}</span>
+          <span>Round {Math.max(d.completed_rounds, 1)}{cfg ? ` of ${cfg.max_rounds}` : ''} <span className="meter" aria-hidden="true"><i style={{ width: `${roundsPct}%` }} /></span></span>
+          <span>{fmtMs(d.active_ms)}{cfg ? ` of ${fmtMs(cfg.max_active_ms)}` : ''} <span className="meter" aria-hidden="true"><i style={{ width: `${timePct}%` }} /></span></span>
+          {conn === 'reconnecting' || conn === 'offline' ? <span className="chip warn">{conn}</span> : null}
+        </div>
+      </div>
+      <div className="controls">
+        {can('pause') && <button disabled={busy} onClick={() => act('pause')}><Icon name="pause" size={16} />Pause</button>}
+        {can('resume') && <button className="primary" disabled={busy} onClick={() => act('resume', needsAck ? { acknowledge_unknown: true } : {})}><Icon name="play" size={16} />{needsAck ? 'Acknowledge and resume' : 'Resume'}</button>}
+        {snap.awaiting_next && <button className="primary" disabled={busy} onClick={() => act('next')}><Icon name="next" size={16} />Next turn</button>}
+        {can('interrupt') && <button disabled={busy} onClick={() => setConfirm('interrupt')}>Interrupt</button>}
+        {can('end') && <button className="danger" disabled={busy} onClick={() => setConfirm('end')}><Icon name="stop" size={14} />End</button>}
+      </div>
     </div>
+    {cfg && <div className="agent-strip" aria-label="Agents">{(['analyst', 'explorer', 'observer'] as const).map((r) => <span key={r}><RoleMark role={r} size={20} /><b className={`role-${r}`}>{ROLE_LABEL[r]}</b>{agentOf(r)}</span>)}</div>}
     {d.state === 'BLOCKED' && <div className="notice warn" role="alert"><strong>Blocked:</strong> {d.block_reason ?? 'see events'}
-      {needsAck && <p><small>A provider call was already sent and did not complete (outcome unknown, timed out, cancelled or partial); the provider may have processed it. “Acknowledge and resume” allows one new attempt; it is never repeated automatically.</small></p>}</div>}
+      {needsAck && <p style={{ margin: '6px 0 0' }}><small>A provider call was already sent and did not complete (outcome unknown, timed out, cancelled or partial); the provider may have processed it. “Acknowledge and resume” allows one new attempt; it is never repeated automatically.</small></p>}</div>}
     {snap.awaiting_next && <div className="banner">Manual mode: the next turn ({d.next_role}) starts only when you click “Next turn”.</div>}
-    {reports.length > 0 && <div className="notice ok">Report v{reports[0]!.version} ({reports[0]!.status_label}) — <a {...linkProps(`/d/${id}/reports/${reports[0]!.version}`)}>open report</a></div>}
+    {reports.length > 0 && <div className="notice ok row between"><span><Icon name="report" size={16} /> Report v{reports[0]!.version} ({reports[0]!.status_label})</span><a {...linkProps(`/d/${id}/reports/${reports[0]!.version}`)}>Open report</a></div>}
     <ErrorNotice error={err} />
     <DiscoveryActions key={d.version} d={d} onChanged={() => void refresh()} onBranch={() => setBranch({ type: 'discussion' })} />
     <BranchDialog id={id} origin={branch} turns={turns} onClose={() => { setBranch(null); if (location.search) history.replaceState(null, '', location.pathname); }} />
-    <div className="tabs" role="tablist">{(['discussion', 'notebook', 'activity', 'files'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}</button>)}</div>
-    {wide && <div className="row" style={{ justifyContent: 'flex-end' }}><button className="link" aria-pressed={barHidden} onClick={() => { localStorage.setItem('dlx-nb-hidden', barHidden ? '' : '1'); setBarHidden(!barHidden); }}>{barHidden ? 'Show notebook sidebar' : 'Hide notebook sidebar'}</button></div>}
+    <div className="tabs"><div role="tablist" aria-label="Workspace view" style={{ display: 'flex', gap: 2 }}>{(['discussion', 'notebook', 'activity', 'files'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+      hidden={t === 'notebook' && wide && !barHidden}>{t[0]!.toUpperCase() + t.slice(1)}{t === 'notebook' && obsRunning ? ' •' : ''}</button>)}</div>
+      {wide && <><span className="spacer" /><button className="quiet" aria-pressed={barHidden} onClick={() => { localStorage.setItem('dlx-nb-hidden', barHidden ? '' : '1'); setBarHidden(!barHidden); }}><Icon name="sidebar" size={14} />{barHidden ? 'Show notebook' : 'Hide notebook'}</button></>}</div>
     <div className={`ws ${barHidden && wide ? 'nobar' : ''}`}>
       <section aria-label="Discussion" hidden={tab === 'activity' || tab === 'files' || (tab === 'notebook' && window.innerWidth < 1100)}>
-        <details className="card"><summary>Brief (v{snap.brief.version})</summary><pre style={{ whiteSpace: 'pre-wrap' }}>{snap.brief.original_prompt || '(file-only brief)'}</pre>
+        <details className="card"><summary>Brief · version {snap.brief.version}</summary><div style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>{snap.brief.original_prompt || '(file-only brief)'}</div>
           {snap.brief.objective && <p><strong>Objective:</strong> {snap.brief.objective}</p>}
           {snap.brief.attachments.map((a) => <div key={a.id}><a href={`/api/discussions/${id}/attachments/${a.id}/download`}>{a.name}</a> <small className="muted">{a.extraction === 'native' ? 'read by agent tools' : 'text'}</small></div>)}</details>
-        {!revealed && <><h2>Independent initial analysis</h2><p className="muted">Both agents work separately on the same brief. Neither sees the other until both have finished; outputs are revealed together.</p>
-          <div className="pair">{(['analyst', 'explorer'] as const).map((r) => { const t = initial.filter((x) => x.role === r).at(-1); return <div key={r} className={`card role-bar-${r}`}><RoleTag role={r} provider={PROVIDER_LABEL[r]} />
-            {t?.status === 'running' ? <LiveProgress live={live[t.id] ?? []} /> : <p className="muted" aria-live="polite">{!t ? 'waiting' : t.status === 'complete' ? 'finished — waiting for reveal' : `${t.status}: ${t.error ?? ''}`}</p>}
+        {!revealed && <><h2>Independent initial analysis</h2><p className="muted">Both agents work separately on the same brief. Neither sees the other until both have finished; the positions are revealed together.</p>
+          <div className="pair">{(['analyst', 'explorer'] as const).map((r) => { const t = initial.filter((x) => x.role === r).at(-1); return <div key={r} className={`lane ${r}`}>
+            <div className="row" style={{ gap: 10 }}><RoleMark role={r} size={30} /><div><strong className={`role-name role-${r}`}>{ROLE_LABEL[r]}</strong><br /><small className="muted">{agentOf(r)}</small></div></div>
+            {t?.status === 'running' ? <div style={{ marginTop: 12 }}><LiveProgress live={live[t.id] ?? []} /></div> : <p className="seal" aria-live="polite"><Icon name={t?.status === 'complete' ? 'check' : 'clock'} size={16} />{!t ? 'Waiting to start' : t.status === 'complete' ? 'Position committed — sealed until both are done' : `${t.status}: ${t.error ?? ''}`}</p>}
             {t && <ToolActivity id={id} turn={t} live={live[t.id] ?? []} />}</div>; })}</div></>}
-        {revealed && turns.some((t) => t.kind === 'initial') && <p className="muted" style={{ textAlign: 'center' }}>— revealed: both initial positions were committed before either was shared —</p>}
+        {revealed && turns.some((t) => t.kind === 'initial') && <div className="reveal-line">Revealed together · both initial positions were committed before either was shared</div>}
         {stream.map((s) => s.node)}
         <div ref={endRef} />
         {!['COMPLETED', 'FAILED'].includes(d.state) && <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }} aria-label="Message the agents">
-          <label htmlFor="iv" className="sr-only">Your message</label>
-          <textarea id="iv" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment, question or instruction — delivered at the next safe point" />
-          <div className="row"><label htmlFor="tg" className="sr-only">Recipient</label><select id="tg" value={target} onChange={(e) => setTarget(e.target.value)} style={{ width: 'auto' }}>
-            <option value="both">Both agents</option><option value="analyst">Analyst</option><option value="explorer">Explorer</option><option value="observer">Observer (documentation only)</option></select>
-            <label htmlFor="tm" className="sr-only">Timing</label><select id="tm" value={timing} onChange={(e) => setTiming(e.target.value as 'next' | 'pause_first')} style={{ width: 'auto' }}><option value="next">Next turn</option><option value="pause_first">Pause first</option></select>
-            <span style={{ flex: 1 }} /><button className="primary" disabled={busy || !text.trim()}>Send</button></div>
+          <div className="composer-box">
+            <label htmlFor="iv" className="sr-only">Your message</label>
+            <textarea id="iv" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment, question or instruction…"
+              onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(); } }} />
+            <div className="composer-tools">
+              <label htmlFor="tg" className="sr-only">Send to</label><select id="tg" value={target} onChange={(e) => setTarget(e.target.value)}>
+                <option value="both">Both agents</option><option value="analyst">Analyst</option><option value="explorer">Explorer</option><option value="observer">Observer (notes only)</option></select>
+              <label htmlFor="tm" className="sr-only">Timing</label><select id="tm" value={timing} onChange={(e) => setTiming(e.target.value as 'next' | 'pause_first')}><option value="next">Next turn</option><option value="pause_first">Pause first</option></select>
+              <span className="spacer" /><button className="primary" disabled={busy || !text.trim()} aria-label="Send"><Icon name="send" size={16} /><span className="hide-narrow">Send</span></button></div>
+          </div>
+          <div className="composer-hint">Delivered at the next safe point — a running turn is never changed. Queued messages can be edited or withdrawn until delivered.</div>
         </form>}
         {!['COMPLETED', 'FAILED', 'DRAFT'].includes(d.state) && <DirectionPanel key={`dir-${snap.brief.version}`} id={id} snap={snap} onDone={refresh} />}
         {cfg && !['COMPLETED', 'FAILED'].includes(d.state) && <RunSettings key={`cfg-${d.version}`} id={id} cfg={cfg} version={d.version} onDone={refresh} />}
       </section>
       {!(barHidden && wide) && observer}
       {tab === 'files' && <FilesPanel id={id} onJump={(tid) => { if (!tid) return; setTab('discussion'); setTimeout(() => { const el = document.getElementById(`turn-${tid}`); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 0); }} />}
-      {tab === 'activity' && <section aria-label="Activity"><h2>Activity</h2>{turns.map((t) => <div key={t.id} className="card"><RoleTag role={t.role} /> <small>{t.kind} r{t.round} · {t.status}</small><ToolActivity id={id} turn={t} live={live[t.id] ?? []} /></div>)}</section>}
+      {tab === 'activity' && <section aria-label="Activity"><h2>Activity</h2><ul className="plain">{turns.map((t) => <li key={t.id}><div className="row"><RoleTag role={t.role} /><small className="muted">{KIND_LABEL(t)} · {t.status}</small></div><ToolActivity id={id} turn={t} live={live[t.id] ?? []} /></li>)}</ul></section>}
     </div>
     <Confirm open={confirm === 'interrupt'} title="Interrupt the running turn?" confirmLabel="Interrupt" danger onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void act('interrupt'); }}>
       <p>The active agent process is stopped immediately. Partial output is kept and labelled. The provider may already have processed (and counted) the request.</p></Confirm>

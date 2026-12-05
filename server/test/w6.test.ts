@@ -232,7 +232,7 @@ test('AT-044: model change → new native session + continuity notice; effort ch
   const cont = ev(x.db, x.id, 'turn_started').filter((e) => e.kind === 'debate' || e.kind === 'initial').filter((e) => (x.db.prepare('SELECT role FROM turn WHERE id = ?').get(e.turn_id) as { role: string }).role === 'analyst').map((e) => e.continuity);
   assert.deepEqual(cont, ['new', 'reconstructed', 'native_resume']);
   // Provider cannot change at runtime; an effort the CLI does not accept is rejected.
-  cfg = getConfig(x.db, x.id)!.session; cfg.roles.analyst.effort = 'max';
+  cfg = getConfig(x.db, x.id)!.session; cfg.roles.analyst.effort = 'ultra';
   assert.throws(() => saveConfig(x.db, x.id, cfg, { actor: 'owner' }), (e: unknown) => e instanceof AppError && e.code === 'config_invalid');
   cfg = getConfig(x.db, x.id)!.session; (cfg.roles.analyst as { provider: string }).provider = 'anthropic';
   assert.throws(() => saveConfig(x.db, x.id, cfg, { actor: 'owner' }), (e: unknown) => e instanceof AppError && ['immutable_field', 'validation'].includes(e.code));

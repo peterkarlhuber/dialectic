@@ -89,3 +89,19 @@ the target, a real-provider end-to-end run and a restore rehearsal there (see DE
 | Live P01–P10, P12, P14; P13 | owner-run | NOT_RUN | — |
 
 A FakeRunner pass is never a real-provider pass; requirement-level status: REQUIREMENTS_VERIFICATION_REPORT.md.
+
+## 1.0.0-rc.2 — 2026-12-05 (flexible agents, premium UI)
+
+| Suite | Command | Result | Provider calls |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | PASS | none |
+| Unit + integration (TEST-ONLY FakeRunner) | `npm test` | 166/166 PASS | none |
+| Browser T-UX (Chromium, 320/390/430/768/1024/1440, light+dark, axe WCAG 2.x A/AA, keyboard, reconnect, XSS) | `npm run test:ui` | 1/1 PASS | none |
+| Secret scan | `npm run scan:secrets` | no findings | none |
+| Screenshot gallery (76 images, 19 motifs × 4 variants) | `npm run screenshots` | written to `docs/screenshots/` | none |
+
+New tests: `server/test/agents-flex.test.ts` (11: all role/provider/sign-in combinations, independent Observer, different
+models of one provider, mixed sign-in, no billing substitution, credential queue, defaults/migration, frozen start,
+key handling), `poc/test/runner.test.ts` (per-turn credential volume, CLI login policy, no key in env, `apiKeySource`
+guard), `server/test/clearance.test.ts` (clearance per sign-in path), `server/test/observer-async.test.ts` (F-031).
+Not covered offline: real CLI behaviour with API keys (live P09, owner).

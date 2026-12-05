@@ -1,4 +1,4 @@
-# Functional requirements (84)
+# Functional requirements (84 + 8 addendum)
 All mandatory by V1.0. Earliest complete target phase listed; partial V0.1 scope explicitly identified. Each acceptance test is required, not yet executed.
 
 ### F-001 — Free prompt
@@ -420,3 +420,46 @@ Show capability, auth, quota, errors, pause, recovery and actionable details wit
 Decision: UJ-01 | target V0.1 | AT-084
 
 Docker Compose on private Tailscale endpoint only; restart persistence, no public binding; verify ARM64/AMD64 support.
+
+
+# Addendum 2026-12-05 — flexible agents and premium UI (owner decision; additions, F-001–F-084 unchanged)
+
+### F-085 — Per-role agent choice
+Decision: UJ-05 | target V1.0 | AT-085
+
+Each of Analyst, Explorer and Observer independently chooses provider (OpenAI or Anthropic), sign-in method (subscription or API key), model and effort; all combinations allowed, including both debaters on one provider; debaters always keep separate native sessions, workspaces and initial positions; model and effort pass unchanged to the official CLI.
+
+### F-086 — Provider connections
+Decision: UJ-02 | target V1.0 | AT-086
+
+Settings shows four sign-in paths (ChatGPT subscription, OpenAI API key, Claude subscription, Anthropic API key) with status; API keys are stored once server-side in a separate credential volume via stdin, never returned (4-character hint only), replaceable and removable; keys never in prompts, transcripts, exports, logs, tests, browser storage or agent-readable files; only the selected credential is mounted per turn; a subscription-only install needs no key.
+
+### F-087 — No billing substitution
+Decision: UJ-05 | target V1.0 | AT-087
+
+No automatic switch between subscription and API in either direction, no provider or model substitution, no paid automatic retry; the CLI login method is forced per turn; quota, credit and invalid-key errors block with a clear message; API billing per role is visible before start.
+
+### F-088 — Clearance per sign-in path
+Decision: UJ-02 | target V1.0 | AT-088
+
+Live gate P09 covers every sign-in path in use; the security clearance lists the tested paths and a turn over an untested path is refused.
+
+### F-089 — Credential concurrency
+Decision: UJ-07 | target V1.0 | AT-089
+
+Sign-in paths that cannot run two sessions at once (P05/P12) are serialized in a simple FIFO queue; otherwise turns run in parallel; the reveal barrier is unchanged.
+
+### F-090 — Personal defaults and swap
+Decision: UJ-05 | target V1.0 | AT-090
+
+Personal defaults per role (provider, sign-in, model, effort) feed new drafts; one action swaps the Analyst and Explorer configuration; existing installations and stored configs default to subscription; provider and sign-in are frozen at start and history keeps the agents used.
+
+### F-091 — Premium design system
+Decision: UJ-01 | target V1.0 | AT-091
+
+Calm research design: local Inter, light/dark, role colours bound to roles (Analyst #16856C, Explorer #BD8464, Observer #6584BD), professional Markdown, formulas and tables, dedicated mobile layout at 320–1440 px, accessibility in both themes.
+
+### F-092 — Screenshot gallery
+Decision: UJ-01 | target V1.0 | AT-092
+
+Real browser screenshots of all stations (desktop/mobile, light/dark) with clearly labelled FakeRunner sample data and a before/after comparison in docs/screenshots.

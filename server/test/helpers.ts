@@ -9,7 +9,7 @@ import { BlobStore } from '../src/files.ts';
 import type { Exec, RunnerEnv } from '../src/setup.ts';
 export function testRunnerEnv(base: string): RunnerEnv {
   return { image: 'dialectic-runner:test', seccompProfile: join(base, 'seccomp.json'), network: 'dialectic-egress', proxyUrl: 'http://proxy:3128',
-    authVolume: { openai: 'vol-codex', anthropic: 'vol-claude' }, workRoot: join(base, 'work') };
+    authVolume: { openai: 'vol-codex', anthropic: 'vol-claude' }, apiAuthVolume: { openai: 'vol-codex-api', anthropic: 'vol-claude-api' }, workRoot: join(base, 'work') };
 }
 export function testDeps(dbPath: string, exec?: Exec) {
   const base = dirname(dbPath);

@@ -2,6 +2,9 @@
 // an immutable snapshot, so later preference changes never alter existing sessions.
 import { type Db } from './db.ts';
 import { validateJson } from './validate.ts';
+import type { AuthMethod, ProviderId } from './models.ts';
+
+export interface RolePref { provider: ProviderId; auth: AuthMethod; model: string; effort: string }
 
 export interface Preferences {
   theme: 'light' | 'dark' | 'system';
@@ -10,10 +13,12 @@ export interface Preferences {
   default_profile: string;
   mode: 'fixed' | 'adaptive' | 'manual';
   initial_mode: 'independent' | 'sequential';
+  /** Personal defaults per role (2026-12-05): provider, sign-in method, model and effort are all free per role.
+   *  Stored preferences from before keep working: missing fields take the defaults below (subscription). */
   roles: {
-    analyst: { model: string; effort: string };
-    explorer: { model: string; effort: string };
-    observer: { provider: 'openai' | 'anthropic'; model: string; effort: string; final_effort: string };
+    analyst: RolePref;
+    explorer: RolePref;
+    observer: RolePref & { final_effort: string };
   };
   tools: { web: boolean; read_inputs: boolean; python: boolean; write_artifacts: boolean };
   setup_completed: boolean;
@@ -21,12 +26,14 @@ export interface Preferences {
 
 export const DEFAULT_PREFERENCES: Preferences = {
   theme: 'system', discussion_language: 'auto', default_preset: 'balanced', default_profile: 'auto', mode: 'adaptive', initial_mode: 'independent',
-  roles: { analyst: { model: '', effort: '' }, explorer: { model: '', effort: '' }, observer: { provider: 'anthropic', model: '', effort: '', final_effort: '' } },
+  roles: { analyst: { provider: 'openai', auth: 'subscription', model: '', effort: '' }, explorer: { provider: 'anthropic', auth: 'subscription', model: '', effort: '' },
+    observer: { provider: 'anthropic', auth: 'subscription', model: '', effort: '', final_effort: '' } },
   tools: { web: false, read_inputs: true, python: true, write_artifacts: true },
   setup_completed: false,
 };
 
-const roleModel = { type: 'object', additionalProperties: false, properties: { model: { type: 'string', maxLength: 100 }, effort: { type: 'string', maxLength: 20 } } };
+const roleProps = { provider: { enum: ['openai', 'anthropic'] }, auth: { enum: ['subscription', 'api'] }, model: { type: 'string', maxLength: 100 }, effort: { type: 'string', maxLength: 20 } };
+const roleModel = { type: 'object', additionalProperties: false, properties: roleProps };
 export const PREFERENCES_PATCH_SCHEMA = {
   type: 'object', additionalProperties: false, properties: {
     theme: { enum: ['light', 'dark', 'system'] },
@@ -37,7 +44,7 @@ export const PREFERENCES_PATCH_SCHEMA = {
     initial_mode: { enum: ['independent', 'sequential'] },
     roles: { type: 'object', additionalProperties: false, properties: {
       analyst: roleModel, explorer: roleModel,
-      observer: { type: 'object', additionalProperties: false, properties: { provider: { enum: ['openai', 'anthropic'] }, model: { type: 'string', maxLength: 100 }, effort: { type: 'string', maxLength: 20 }, final_effort: { type: 'string', maxLength: 20 } } } } },
+      observer: { type: 'object', additionalProperties: false, properties: { ...roleProps, final_effort: { type: 'string', maxLength: 20 } } } } },
     tools: { type: 'object', additionalProperties: false, properties: { web: { type: 'boolean' }, read_inputs: { type: 'boolean' }, python: { type: 'boolean' }, write_artifacts: { type: 'boolean' } } },
     setup_completed: { type: 'boolean' },
   },

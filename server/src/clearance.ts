@@ -17,6 +17,9 @@ export interface ClearanceRecord {
   granted_at: string; granted_by: string;
   evidence: { gate: string; kind: string; status: string; run_id: string; commit: string; ended_at: string; sha256: string; checks: number; cli_versions: Record<string, string> };
   fingerprint: Fingerprint;
+  /** Credential paths ("openai:subscription", …) whose isolation checks passed in this P09 run. Records made before
+   *  sign-in methods existed covered exactly the two subscriptions. */
+  credential_paths?: string[];
 }
 export interface ClearanceStatus {
   valid: boolean;
@@ -75,15 +78,29 @@ export function grantFromEvidence(db: Db, evidencePath: string, current: Fingerp
   if (rec.dirty !== false || !/^[0-9a-f]{40}$/.test(rec.commit ?? '')) problems.push('evidence must come from a clean, committed checkout');
   if (!rec.fingerprint) problems.push('evidence has no environment fingerprint (re-run P09 with this version of the harness)');
   else { const d = fingerprintDiff(rec.fingerprint, current); if (d.length) problems.push(`evidence was produced in a different environment: ${d.join('; ')}`); }
+  const paths = clearedPaths(rec.checks);
+  if (!paths.length) problems.push('no credential path was tested');
   if (problems.length) throw new AppError(409, 'evidence_rejected', problems.join('; '));
   const record: ClearanceRecord = {
     granted_at: now(), granted_by: actor,
     evidence: { gate: rec.gate, kind: rec.kind, status: rec.status, run_id: rec.runId, commit: rec.commit, ended_at: rec.endedAt, sha256: createHash('sha256').update(raw).digest('hex'), checks: rec.checks.length, cli_versions: rec.cliVersions },
-    fingerprint: rec.fingerprint!,
+    fingerprint: rec.fingerprint!, credential_paths: paths,
   };
   tx(db, () => db.prepare('INSERT INTO security_clearance (action, json, created_at) VALUES (?, ?, ?)').run(ACTION_GRANT, JSON.stringify(record), record.granted_at));
   return record;
 }
+
+const OLD_NAME: Record<string, string> = { codex: 'openai:subscription', claude: 'anthropic:subscription' };
+/** Paths whose every P09 check passed (names start with the path; older harness versions used "codex"/"claude"). */
+export function clearedPaths(checks: Array<{ name: string; status: string }>): string[] {
+  const by = new Map<string, boolean>();
+  for (const c of checks) {
+    const m = /^(openai:(?:subscription|api)|anthropic:(?:subscription|api)|codex|claude) /.exec(c.name); if (!m) continue;
+    const k = OLD_NAME[m[1]!] ?? m[1]!; by.set(k, (by.get(k) ?? true) && c.status === 'PASS');
+  }
+  return [...by].filter(([, ok]) => ok).map(([k]) => k).sort();
+}
+export const pathsOf = (r: ClearanceRecord | null): string[] => r ? r.credential_paths ?? ['anthropic:subscription', 'openai:subscription'] : [];
 
 export function revoke(db: Db, reason: string): void {
   db.prepare('INSERT INTO security_clearance (action, json, created_at) VALUES (?, ?, ?)').run(ACTION_REVOKE, JSON.stringify({ reason: reason.slice(0, 500) }), now());
@@ -131,9 +148,12 @@ export const DENY_CLEARANCE: ClearanceGuard = {
   last: () => ({ valid: false, state: 'missing', reason: 'no clearance guard configured (fail closed)', checked_at: now(), record: null, differences: [] }),
 };
 
-/** Throw unless production provider calls are currently allowed. */
-export async function requireClearance(g: ClearanceGuard | undefined): Promise<ClearanceStatus> {
+/** Throw unless production provider calls are currently allowed — for one credential path when given: a sign-in
+ *  method that P09 has not tested on this server stays blocked (no productive call over an unchecked path). */
+export async function requireClearance(g: ClearanceGuard | undefined, path?: string): Promise<ClearanceStatus> {
   const s = await (g ?? DENY_CLEARANCE).check();
   if (!s.valid) throw new ClearanceRequired(s);
+  if (path && s.record && !pathsOf(s.record).includes(path))
+    throw new ClearanceRequired({ ...s, valid: false, reason: `the security check P09 has not tested the sign-in method ${path} on this server yet — store the credential, run P09 again and re-import its evidence` });
   return s;
 }

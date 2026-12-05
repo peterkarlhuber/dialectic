@@ -8,25 +8,28 @@ import { type Db, now } from './db.ts';
 import { sanitize } from '../../poc/src/redact.ts';
 import { forbiddenPresent } from '../../poc/src/runner.ts';
 import type { ClearanceGuard } from './clearance.ts';
+import { getPreferences } from './preferences.ts';
 
 export type CheckStatus = 'verified' | 'unknown' | 'fail';
-export interface SetupCheck { id: string; label: string; status: CheckStatus; detail: string; action: string | null }
-export interface RunnerEnv { image: string; seccompProfile: string; network: string; authVolume: { openai: string; anthropic: string }; workRoot: string; proxyUrl: string }
-export type Exec = (cmd: string, args: string[], timeoutMs?: number) => Promise<{ code: number; out: string; err: string }>;
+export interface SetupCheck { id: string; label: string; status: CheckStatus; detail: string; action: string | null; optional?: boolean }
+export interface RunnerEnv { image: string; seccompProfile: string; network: string; authVolume: { openai: string; anthropic: string }; apiAuthVolume: { openai: string; anthropic: string }; workRoot: string; proxyUrl: string }
+/** stdin: data written to the process (secrets go here, never into argv or the environment). */
+export type Exec = (cmd: string, args: string[], timeoutMs?: number, stdin?: string) => Promise<{ code: number; out: string; err: string }>;
 
-export const execFileBounded: Exec = (cmd, args, timeoutMs = 60_000) => new Promise((resolve) => {
-  const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+export const execFileBounded: Exec = (cmd, args, timeoutMs = 60_000, stdin) => new Promise((resolve) => {
+  const p = spawn(cmd, args, { stdio: [stdin === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
+  if (stdin !== undefined) p.stdin!.end(stdin);
   let out = '', err = '';
-  p.stdout.setEncoding('utf8').on('data', (d: string) => { if (out.length < 65_536) out += d; });
-  p.stderr.setEncoding('utf8').on('data', (d: string) => { if (err.length < 65_536) err += d; });
+  p.stdout!.setEncoding('utf8').on('data', (d: string) => { if (out.length < 65_536) out += d; });
+  p.stderr!.setEncoding('utf8').on('data', (d: string) => { if (err.length < 65_536) err += d; });
   const t = setTimeout(() => p.kill('SIGKILL'), timeoutMs);
   p.on('error', (e) => { clearTimeout(t); resolve({ code: -1, out, err: e.message }); });
   p.on('close', (code) => { clearTimeout(t); resolve({ code: code ?? -1, out, err }); });
 });
 
-const authRun = (env: RunnerEnv, provider: 'openai' | 'anthropic', cmd: string[]) => ['run', '--rm', '--network', env.network, '--user', '10001:10001',
+const authRun = (env: RunnerEnv, provider: 'openai' | 'anthropic', cmd: string[], api = false) => ['run', '--rm', '--network', api ? 'none' : env.network, '--user', '10001:10001',
   '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--read-only', '--tmpfs', '/tmp', '--tmpfs', '/home/agent:uid=10001,gid=10001',
-  '--mount', `type=volume,src=${provider === 'openai' ? env.authVolume.openai : env.authVolume.anthropic},dst=/auth`,
+  '--mount', `type=volume,src=${(api ? env.apiAuthVolume : env.authVolume)[provider]},dst=/auth`,
   '-e', provider === 'openai' ? 'CODEX_HOME=/auth/codex' : 'CLAUDE_CONFIG_DIR=/auth/claude', env.image, ...cmd];
 
 export async function runSetupChecks(env: RunnerEnv, exec: Exec = execFileBounded, clearance?: ClearanceGuard): Promise<SetupCheck[]> {
@@ -34,13 +37,13 @@ export async function runSetupChecks(env: RunnerEnv, exec: Exec = execFileBounde
   const add = (id: string, label: string, status: CheckStatus, detail: string, action: string | null = null) => out.push({ id, label, status, detail: sanitize(detail, 1000), action });
 
   const leaked = forbiddenPresent(process.env);
-  add('billing_env', 'No API-key billing variables', leaked.length ? 'fail' : 'verified', leaked.length ? `present: ${leaked.join(', ')}` : 'none present',
-    leaked.length ? 'Remove these variables from the server environment; Dialectic only uses your subscription logins via the official CLIs.' : null);
+  add('billing_env', 'No provider keys in the server environment', leaked.length ? 'fail' : 'verified', leaked.length ? `present: ${leaked.join(', ')}` : 'none present',
+    leaked.length ? 'Remove these variables from the server environment. API keys are entered in Settings → Provider connections and kept in their own credential volume, so no role can use one by accident.' : null);
 
   const dv = await exec('docker', ['version', '--format', '{{.Server.Version}} {{.Server.Arch}}'], 20_000);
   if (dv.code !== 0) {
     add('docker', 'Docker engine', 'fail', dv.err || 'docker not reachable', 'Install Docker and make it reachable by the Dialectic service.');
-    for (const [id, label] of [['image', 'Runner image'], ['codex_cli', 'Codex CLI'], ['claude_cli', 'Claude Code CLI'], ['codex_auth', 'Codex login'], ['claude_auth', 'Claude login'], ['python', 'Python in sandbox'], ['network', 'Egress network']] as const)
+    for (const [id, label] of [['image', 'Runner image'], ['codex_cli', 'Codex CLI'], ['claude_cli', 'Claude Code CLI'], ['codex_auth', 'ChatGPT subscription'], ['claude_auth', 'Claude subscription'], ['codex_api', 'OpenAI API key'], ['claude_api', 'Anthropic API key'], ['python', 'Python in sandbox'], ['network', 'Egress network']] as const)
       add(id, label, 'unknown', 'not checked: Docker unavailable');
   } else {
     add('docker', 'Docker engine', 'verified', dv.out.trim());
@@ -61,15 +64,22 @@ export async function runSetupChecks(env: RunnerEnv, exec: Exec = execFileBounde
         net.code === 0 ? `internal=${net.out.trim()}` : `network ${env.network} missing`, net.code === 0 && net.out.trim() === 'true' ? null : 'Run: npm run poc -- net-up (or docker compose up) to create the internal network and egress proxy.');
       const ca = await exec('docker', authRun(env, 'openai', ['codex', 'login', 'status']), 60_000);
       const caText = `${ca.out}\n${ca.err}`;
-      if (/chatgpt/i.test(caText) && ca.code === 0) add('codex_auth', 'Codex login (ChatGPT subscription)', 'verified', caText.trim().split('\n')[0] ?? '');
-      else if (/api key/i.test(caText)) add('codex_auth', 'Codex login (ChatGPT subscription)', 'fail', 'logged in with an API key — API billing is not allowed', 'Run on the server: scripts/poc-owner-setup.sh and sign in with ChatGPT (not an API key).');
-      else add('codex_auth', 'Codex login (ChatGPT subscription)', 'fail', caText.trim() || 'not logged in', 'Run on the server: scripts/poc-owner-setup.sh and complete the official Codex ChatGPT login.');
+      if (/chatgpt/i.test(caText) && ca.code === 0) add('codex_auth', 'ChatGPT subscription', 'verified', caText.trim().split('\n')[0] ?? '');
+      else if (/api key/i.test(caText)) add('codex_auth', 'ChatGPT subscription', 'fail', 'this credential volume holds an API key, not a ChatGPT login', 'Sign in again with ChatGPT: scripts/dialectic.sh login. API keys belong in Settings → Provider connections.');
+      else add('codex_auth', 'ChatGPT subscription', 'fail', caText.trim() || 'not signed in', 'Sign in with ChatGPT on the server: scripts/dialectic.sh login');
+      // API-key paths: presence only (no network, no paid call); the provider checks the key on the first request.
+      const oa = await exec('docker', authRun(env, 'openai', ['codex', '-c', 'forced_login_method="api"', 'login', 'status'], true), 60_000);
+      if (oa.code === 0 && /api key/i.test(`${oa.out}${oa.err}`)) add('codex_api', 'OpenAI API key', 'verified', 'key stored (checked by OpenAI on the first request)');
+      else add('codex_api', 'OpenAI API key', 'fail', 'no key stored', 'Add an OpenAI API key in Settings → Provider connections (only needed if a role uses it).');
+      const aa = await exec('docker', authRun(env, 'anthropic', ['test', '-s', '/auth/claude/api-key'], true), 30_000);
+      if (aa.code === 0) add('claude_api', 'Anthropic API key', 'verified', 'key stored (checked by Anthropic on the first request)');
+      else add('claude_api', 'Anthropic API key', 'fail', 'no key stored', 'Add an Anthropic API key in Settings → Provider connections (only needed if a role uses it).');
       const cl = await exec('docker', authRun(env, 'anthropic', ['claude', 'auth', 'status']), 60_000);
       let st: { loggedIn?: boolean; authMethod?: string } = {};
       try { st = JSON.parse(cl.out); } catch { /* not JSON */ }
-      if (st.loggedIn && st.authMethod && !/api|key|console/i.test(st.authMethod)) add('claude_auth', 'Claude login (subscription)', 'verified', `authMethod=${st.authMethod}`);
-      else if (st.loggedIn) add('claude_auth', 'Claude login (subscription)', 'fail', `authMethod=${st.authMethod ?? '?'} is not a subscription login`, 'Log out and sign in with your Claude subscription via scripts/poc-owner-setup.sh.');
-      else add('claude_auth', 'Claude login (subscription)', 'fail', cl.out.trim() || cl.err.trim() || 'not logged in', 'Run on the server: scripts/poc-owner-setup.sh and complete the official Claude login.');
+      if (st.loggedIn && st.authMethod && !/api|key|console/i.test(st.authMethod)) add('claude_auth', 'Claude subscription', 'verified', `authMethod=${st.authMethod}`);
+      else if (st.loggedIn) add('claude_auth', 'Claude subscription', 'fail', `authMethod=${st.authMethod ?? '?'} is not a subscription login`, 'Sign out and sign in with your Claude subscription: scripts/dialectic.sh login');
+      else add('claude_auth', 'Claude subscription', 'fail', cl.out.trim() || cl.err.trim() || 'not signed in', 'Sign in with Claude on the server: scripts/dialectic.sh login');
     }
   }
   add('seccomp', 'Sandbox seccomp profile', existsSync(env.seccompProfile) ? 'verified' : 'fail', env.seccompProfile, existsSync(env.seccompProfile) ? null : 'Run: node scripts/make-seccomp-profile.mjs');
@@ -83,9 +93,15 @@ export async function runSetupChecks(env: RunnerEnv, exec: Exec = execFileBounde
   return out;
 }
 
+export const CREDENTIAL_CHECKS: Record<string, string> = { codex_auth: 'openai:subscription', codex_api: 'openai:api', claude_auth: 'anthropic:subscription', claude_api: 'anthropic:api' };
+
 export function saveSetup(db: Db, checks: SetupCheck[]): { checked_at: string; checks: SetupCheck[]; ready: boolean } {
-  // Ready means EVERY check is verified — including the security clearance; nothing is exempt.
-  const r = { checked_at: now(), checks, ready: checks.length > 0 && checks.every((c) => c.status === 'verified') };
+  // Ready means every check is verified — including the security clearance — except credential paths that no role of
+  // the personal defaults uses (a pure OpenAI setup is not blocked by a missing Anthropic sign-in, and vice versa).
+  const prefs = getPreferences(db);
+  const used = new Set((['analyst', 'explorer', 'observer'] as const).map((r) => `${prefs.roles[r].provider}:${prefs.roles[r].auth}`));
+  const needed = (c: SetupCheck) => !CREDENTIAL_CHECKS[c.id] || used.has(CREDENTIAL_CHECKS[c.id]!);
+  const r = { checked_at: now(), checks: checks.map((c) => (CREDENTIAL_CHECKS[c.id] ? { ...c, optional: !needed(c) } : c)), ready: checks.length > 0 && checks.filter(needed).every((c) => c.status === 'verified') };
   db.prepare("INSERT INTO preferences (key, json) VALUES ('setup_status', ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json").run(JSON.stringify(r));
   return r;
 }

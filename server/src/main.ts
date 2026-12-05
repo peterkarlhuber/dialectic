@@ -26,6 +26,7 @@ export function runnerEnv(env: NodeJS.ProcessEnv, dataDir: string): RunnerEnv {
     network: env.DIALECTIC_RUNNER_NETWORK ?? 'dialectic-egress',
     proxyUrl: env.DIALECTIC_EGRESS_PROXY ?? 'http://dialectic-egress-proxy:3128',
     authVolume: { openai: env.DIALECTIC_CODEX_AUTH_VOLUME ?? 'dialectic-auth-codex', anthropic: env.DIALECTIC_CLAUDE_AUTH_VOLUME ?? 'dialectic-auth-claude' },
+    apiAuthVolume: { openai: env.DIALECTIC_CODEX_API_AUTH_VOLUME ?? 'dialectic-auth-codex-api', anthropic: env.DIALECTIC_CLAUDE_API_AUTH_VOLUME ?? 'dialectic-auth-claude-api' },
     workRoot: env.DIALECTIC_WORK_ROOT ?? join(dataDir, 'work'),
   };
 }
@@ -33,6 +34,7 @@ export function runnerEnv(env: NodeJS.ProcessEnv, dataDir: string): RunnerEnv {
 /** Fingerprint input of the production runner (must match the PoC harness defaults, see poc/src/live.ts). */
 export function clearanceInput(r: RunnerEnv, dataDir?: string) {
   return { configDir: dataDir ? syncRuntimeConfig(dataDir) : undefined, image: r.image, network: r.network, proxyUrl: r.proxyUrl, seccompProfile: r.seccompProfile, authVolume: { codex: r.authVolume.openai, claude: r.authVolume.anthropic },
+    apiAuthVolume: { codex: r.apiAuthVolume.openai, claude: r.apiAuthVolume.anthropic },
     memory: process.env.DIALECTIC_RUNNER_MEMORY ?? '2g', cpus: process.env.DIALECTIC_RUNNER_CPUS ?? '2', pids: Number(process.env.DIALECTIC_RUNNER_PIDS ?? 256) };
 }
 

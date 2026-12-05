@@ -16,6 +16,8 @@ export interface LiveConfig {
   image: string;
   seccompProfile: string;
   authVolume: Record<Provider, string>;
+  /** Credential volumes for the API-key sign-in method (2026-12-05); one per provider, separate from the subscription ones. */
+  apiAuthVolume: Record<Provider, string>;
   network: string;          // internal docker network that only reaches the egress proxy
   proxyUrl?: string;        // http://dialectic-egress-proxy:3128
   workRoot: string;         // host directory for workspaces (never committed)
@@ -38,6 +40,7 @@ export function defaultLiveConfig(runId: string): LiveConfig {
     image: e.DIALECTIC_RUNNER_IMAGE ?? 'dialectic-runner:poc',
     seccompProfile: join(REPO, 'poc', 'docker', 'seccomp-bwrap.json'),
     authVolume: { codex: e.DIALECTIC_CODEX_AUTH_VOLUME ?? 'dialectic-auth-codex', claude: e.DIALECTIC_CLAUDE_AUTH_VOLUME ?? 'dialectic-auth-claude' },
+    apiAuthVolume: { codex: e.DIALECTIC_CODEX_API_AUTH_VOLUME ?? 'dialectic-auth-codex-api', claude: e.DIALECTIC_CLAUDE_API_AUTH_VOLUME ?? 'dialectic-auth-claude-api' },
     network: e.DIALECTIC_RUNNER_NETWORK ?? 'dialectic-egress',
     proxyUrl: e.DIALECTIC_EGRESS_PROXY ?? 'http://dialectic-egress-proxy:3128',
     workRoot: join(REPO, 'poc', '.work', runId),
@@ -129,6 +132,9 @@ export interface TurnSpec {
   inputs?: string;                   // host path → /inputs (ro)
   published?: string;                // host path → /published (ro)
   authVolumeOverride?: string;       // e.g. an empty volume for the auth-failure test
+  /** Sign-in method (default subscription). Selects the credential volume AND the CLI's own login restriction, so a
+   *  turn can only ever use the one credential chosen for it (no fallback in either direction). */
+  auth?: 'subscription' | 'api';
   model?: string; effort?: string;
   sessionId?: string; resumeSessionId?: string;
   jsonSchema?: string;               // claude: schema JSON string
@@ -159,7 +165,8 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
   const strip = await dockerOut(['run', '--rm', '--user', '0', '--network', 'none', ...bind(t.workspace, '/w'), '--entrypoint', 'sh', cfg.image, '-c',
     `cd /w && rm -rf ${CONTROL_FILES.map((f) => `'${f}'`).join(' ')}`]);
   if (strip.code !== 0) throw new Error(`workspace preparation failed: ${strip.err}`);
-  const volName = t.authVolumeOverride ?? cfg.authVolume[t.provider];
+  const api = t.auth === 'api';
+  const volName = t.authVolumeOverride ?? (api ? cfg.apiAuthVolume[t.provider] : cfg.authVolume[t.provider]);
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/.test(volName)) throw new Error('invalid volume name');
   // File writing disabled (A05): Claude → kernel-level read-only bind mount; Codex → its read-only permission profile
   // (bubblewrap needs to create mount points inside the workspace root, so a read-only mount would stop every command).
@@ -176,11 +183,15 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
     const req: CodexTurnRequest = { workspace: '/work', prompt: t.prompt, model: t.model ?? cfg.models.codex, effort: t.effort ?? cfg.efforts.codex,
       resumeSessionId: t.resumeSessionId, webSearch: t.webSearch, shell: t.codexShell !== false, readOnlyWorkspace: t.workspaceReadOnly === true, noInterpreters: t.python === false };
     if (t.outputSchemaHostPath) { mounts.push(...bind(t.outputSchemaHostPath, '/etc/dialectic/output.schema.json', true)); req.outputSchemaPath = '/etc/dialectic/output.schema.json'; }
-    cliArgs = codexArgs(req);
+    // Native billing guard per turn: the profile forces a ChatGPT login; an API-key turn overrides it with "api", so a
+    // ChatGPT login can never be used for an API turn and vice versa (Codex logs out and exits on a mismatch).
+    cliArgs = api ? ['-c', 'forced_login_method="api"', ...codexArgs(req)] : codexArgs(req);
   } else {
     cli = 'claude';
     env.CLAUDE_CONFIG_DIR = '/auth/claude';
-    mounts.push(...bind(join(cfg.configDir ?? join(REPO, 'poc', 'config'), 'claude.settings.json'), '/etc/dialectic/claude.settings.json', true));
+    // Subscription: forceLoginMethod "claudeai". API key: apiKeyHelper reads the key file inside the API credential
+    // volume (never an environment variable, so agent shell commands cannot inherit it; /auth is denied to them).
+    mounts.push(...bind(join(cfg.configDir ?? join(REPO, 'poc', 'config'), api ? 'claude.api.settings.json' : 'claude.settings.json'), '/etc/dialectic/claude.settings.json', true));
     const req: ClaudeTurnRequest = { prompt: t.prompt, settingsPath: '/etc/dialectic/claude.settings.json', model: t.model ?? cfg.models.claude,
       effort: t.effort ?? cfg.efforts.claude, sessionId: t.sessionId, resumeSessionId: t.resumeSessionId, jsonSchema: t.jsonSchema,
       appendSystemPrompt: t.systemPrompt, tools: t.tools, addDirs: [t.inputs ? '/inputs' : '', t.published ? '/published' : ''].filter(Boolean) };
@@ -198,7 +209,7 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
   const rawPath = join(cfg.evidenceDir, `${t.label}.events.jsonl`);
   const events: NormalizedEvent[] = [];
   const parse = t.provider === 'codex' ? parseCodexLine : parseClaudeLine;
-  // Billing guard on EVERY turn: a Claude session that is not on subscription OAuth is aborted at init.
+  // Billing guard on EVERY turn: a Claude session whose credential source is not the one chosen for the turn is aborted at init.
   const guard = new AbortController();
   let policyViolation: string | undefined;
   t.signal?.addEventListener('abort', () => guard.abort(), { once: true });
@@ -211,7 +222,9 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
     onStdoutLine: (line) => { for (const e of parse(line)) {
       events.push(e); appendFileSync(rawPath, JSON.stringify({ at: Date.now(), ...e }) + '\n');
       try { t.onEvent?.(e); } catch { /* observer hook must not break the turn */ }
-      if (e.kind === 'init' && (e.data?.apiKeySource !== 'none' || e.data?.permissionMode !== 'dontAsk' || e.data?.sandbox_enabled !== true)) {
+      // Subscription turns must report apiKeySource "none" (claude.ai login); API-key turns exactly "apiKeyHelper" (the
+      // key file of the API credential volume) — any other source would be a different, unchosen billing path.
+      if (e.kind === 'init' && (e.data?.apiKeySource !== (api ? 'apiKeyHelper' : 'none') || e.data?.permissionMode !== 'dontAsk' || e.data?.sandbox_enabled !== true)) {
         policyViolation = `runner policy violated at init: apiKeySource=${String(e.data?.apiKeySource)} permissionMode=${String(e.data?.permissionMode)} sandbox=${String(e.data?.sandbox_enabled)}`;
         guard.abort();
       }

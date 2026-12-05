@@ -2,6 +2,7 @@
 import { get } from '../api.ts';
 import { linkProps } from '../router.ts';
 import { ErrorNotice, Loading, useLoad, STATE_LABEL, fmtBytes } from '../ui.tsx';
+import { Icon } from '../icons.tsx';
 
 interface Fix { id: string; label: string; detail: string; action: string | null }
 interface Provider { provider: string; cli: string; auth: { status: string; detail: string; action: string | null; checked_at: string | null };
@@ -11,7 +12,8 @@ interface Status { version: string; generated_at: string; server: { uptime_s: nu
   attention: Array<{ id: string; title: string; state: string; block_reason: string | null; updated_at: string }>; recent_errors: Array<{ discussion_id: string; title: string; kind: string; at: string; message: string }>;
   recovery: { at: string; unknown_turns: number; reaped_containers: number } | null;
   storage: { database_bytes: number | null; files: number; file_bytes: number; disk: { free_bytes: number; total_bytes: number } | null; low_disk: boolean | null };
-  backups: { configured: boolean; count: number; last: { name: string; created_at: string } | null } }
+  backups: { configured: boolean; count: number; last: { name: string; created_at: string } | null };
+  connections: Array<{ path: string; label: string; state: string; used_by: string[]; key_hint: string | null }> }
 
 const chip = (s: string) => <span className={`chip ${s === 'verified' ? 'ok' : s === 'fail' ? 'fail' : 'warn'}`}>{s}</span>;
 const when = (t: string | null | undefined) => t ? new Date(t).toLocaleString() : 'never';
@@ -21,16 +23,21 @@ export function StatusView() {
   if (r.error) return <ErrorNotice error={r.error} />;
   if (!r.data) return <Loading what="Loading system status" />;
   const s = r.data;
-  return <div><h1>System status</h1>
-    <div className="row"><small className="muted">As of {when(s.generated_at)}</small><button onClick={r.reload}>Refresh</button></div>
+  return <div><div className="page-head"><div><div className="eyebrow">System</div><h1>System status</h1></div>
+    <div className="row"><small className="muted">As of {when(s.generated_at)}</small><button onClick={r.reload}><Icon name="refresh" size={16} />Refresh</button></div></div>
     <section><h2>Setup</h2>
       <p>{s.setup.checked_at ? <>Last checked {when(s.setup.checked_at)} · {s.setup.ready ? chip('verified') : chip('fail')}</> : <>Setup checks have not been run. <a {...linkProps('/setup')}>Run them now</a>.</>}</p>
       {[...s.setup.failing.map((f) => ({ ...f, st: 'fail' })), ...s.setup.unknown.map((f) => ({ ...f, st: 'unknown' }))].map((f) => <div key={f.id} className="card">
         <div className="row">{chip(f.st)}<strong>{f.label}</strong></div><small className="muted">{f.detail}</small>{f.action && <p><small>Next step: {f.action}</small></p>}</div>)}
     </section>
+    <section><h2>Sign-in paths</h2>
+      <ul className="plain">{s.connections.map((c) => <li key={c.path} className="row between"><span><strong style={{ fontWeight: 600 }}>{c.label}</strong>{c.key_hint ? <small className="muted"> · key {c.key_hint}</small> : null}{c.used_by.length ? <small className="muted"> · default for {c.used_by.join(', ')}</small> : null}</span>
+        {c.state === 'connected' ? chip('verified') : c.used_by.length ? chip(c.state === 'unknown' ? 'unknown' : 'fail') : <span className="chip">not used</span>}</li>)}</ul>
+      <p><small><a {...linkProps('/settings#connections')}>Manage provider connections</a></small></p>
+    </section>
     <section><h2>Providers</h2>
-      <div className="grid2">{s.providers.map((p) => <div key={p.provider} className="card"><h3>{p.cli}</h3>
-        <p>Sign-in: {chip(p.auth.status)} <small className="muted">{p.auth.detail}</small></p>{p.auth.action && p.auth.status !== 'verified' && <p><small>Next step: {p.auth.action}</small></p>}
+      <div className="grid2">{s.providers.map((p) => <div key={p.provider} className="card"><h3 style={{ marginTop: 0 }}>{p.provider === 'openai' ? 'OpenAI' : 'Anthropic'} <small className="muted">· {p.cli}</small></h3>
+        <p>Subscription sign-in: {chip(p.auth.status)} <small className="muted">{p.auth.detail}</small></p>{p.auth.action && p.auth.status !== 'verified' && <p><small>Next step: {p.auth.action}</small></p>}
         <p>Remaining quota: <span className="chip warn">{p.quota.remaining}</span> <small className="muted">{p.quota.note}</small></p>
         <p><small>Last usage-limit error: {when(p.quota.last_limit_at)} · last sign-in failure during a turn: {when(p.last_auth_failure_at)}</small></p>
         <p><small>Last turn: {p.last_turn ? `${when(p.last_turn.at)} (${p.last_turn.outcome === 'none' ? 'ok' : p.last_turn.outcome})` : 'none yet'}</small></p>

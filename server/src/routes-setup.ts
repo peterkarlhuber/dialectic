@@ -4,7 +4,8 @@ import multipart from '@fastify/multipart';
 import { type Db, AppError } from './db.ts';
 import { getDiscussion } from './state.ts';
 import { getPreferences, patchPreferences, PREFERENCES_PATCH_SCHEMA } from './preferences.ts';
-import { CLI_EFFORTS, MODEL_SUGGESTIONS } from './models.ts';
+import { CLI_EFFORTS, MODEL_SUGGESTIONS, type ProviderId } from './models.ts';
+import { connections, setApiKey, removeApiKey } from './connections.ts';
 import { getPrompt, listPromptVersions, savePrompt, resetPrompt, composePrompt, ROLES, PROFILES, type Role, type Profile } from './prompts.ts';
 import { createWithBrief, getBrief, reviseBrief, getAttachment, type UploadedFile, type BriefInput } from './brief.ts';
 import { draftConfig, configErrors, saveConfig, getConfig, PRESETS, REVIEW_AVAILABLE, type SessionConfig } from './config.ts';
@@ -41,12 +42,27 @@ export function registerSetupRoutes(app: FastifyInstance, db: Db, deps: SetupDep
   app.get('/api/setup/status', async () => loadSetup(db));
   app.post('/api/setup/check', async () => saveSetup(db, await runSetupChecks(deps.runnerEnv, deps.exec, deps.clearance)));
 
+  // ---- provider connections (2026-12-05): status of the four credential paths; API keys in, never out
+  const provParam = { type: 'object', required: ['provider'], properties: { provider: { enum: ['openai', 'anthropic'] } } } as const;
+  app.get('/api/connections', async () => ({ connections: connections(db) }));
+  app.put('/api/connections/:provider/api', { schema: { params: provParam, body: { type: 'object', additionalProperties: false, required: ['key'], properties: { key: { type: 'string', minLength: 10, maxLength: 400 } } } } },
+    async (req: FastifyRequest<{ Params: { provider: ProviderId }; Body: { key: string } }>) => {
+      const r = await setApiKey(db, deps.runnerEnv, req.params.provider, req.body.key, deps.exec);
+      saveSetup(db, await runSetupChecks(deps.runnerEnv, deps.exec, deps.clearance)); // status reflects the stored key at once
+      return { stored: true, key_hint: r.hint, connections: connections(db) };
+    });
+  app.delete('/api/connections/:provider/api', { schema: { params: provParam } }, async (req: FastifyRequest<{ Params: { provider: ProviderId } }>) => {
+    await removeApiKey(db, deps.runnerEnv, req.params.provider, deps.exec);
+    saveSetup(db, await runSetupChecks(deps.runnerEnv, deps.exec, deps.clearance));
+    return { removed: true, connections: connections(db) };
+  });
+
   // ---- preferences (F-017)
   app.get('/api/preferences', async () => ({ preferences: getPreferences(db) }));
   app.patch('/api/preferences', { schema: { body: PREFERENCES_PATCH_SCHEMA } }, async (req) => ({ preferences: patchPreferences(db, req.body) }));
 
   // ---- models and effort (F-005): passed unchanged to the official CLIs; no own verification
-  app.get('/api/models', async () => ({ efforts: CLI_EFFORTS, suggestions: MODEL_SUGGESTIONS }));
+  app.get('/api/models', async () => ({ efforts: CLI_EFFORTS, suggestions: MODEL_SUGGESTIONS, providers: ['openai', 'anthropic'], auth_methods: ['subscription', 'api'] }));
 
   // ---- prompts (F-006)
   app.get('/api/prompts/:role', { schema: { params: roleParam } }, async (req: FastifyRequest<{ Params: { role: Role } }>) =>

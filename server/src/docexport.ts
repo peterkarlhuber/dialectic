@@ -22,7 +22,9 @@ const FONT_DIR = join(dirname(require.resolve('dejavu-fonts-ttf/package.json')),
 export interface Provenance { statement: string; user_input: Array<{ kind: string; id: string; text: string; at: string }>; sources: Array<{ id: string; url: string; access_state: string; claim_check_state: string; origin: string | null }>;
   discussion_ideas: Array<{ id: string; type: string; title: string; lifecycle: string; evidence_status: string; actors: string[] }>;
   /** F-052: unresolved conflicting positions, each with its references (app-generated, independent of Observer prose). */
-  disagreements: Array<{ id: string; title: string; positions: Array<{ actor: string; statement: string; refs: string[] }> }> }
+  disagreements: Array<{ id: string; title: string; positions: Array<{ actor: string; statement: string; refs: string[] }> }>;
+  /** Provider, sign-in method, model and effort each role was configured with when the report was made (2026-12-05). */
+  agents: Array<{ role: string; provider: string; auth: string; model: string; effort: string }> }
 
 /** Point in time a report covers: its event watermark and creation time. Older report versions are exported with the
  *  brief, owner input, sources and notebook as they were then, not as they are now. */
@@ -56,12 +58,26 @@ export function provenance(db: Db, discussionId: string, at?: AsOf): Provenance 
       ...iv.map((i) => ({ kind: `intervention → ${i.target}`, id: i.id, text: i.text, at: i.created_at }))],
     sources: listSources(db, discussionId).filter((x) => x.created_at <= until).map((s) => ({ id: s.id, url: s.url, access_state: s.access_state, claim_check_state: s.claim_check_state, origin: s.role ? `${s.role}${s.round ? ` r${s.round}` : ''}` : null })),
     discussion_ideas: nb.items.map((i) => ({ id: i.id, type: i.type, title: i.title, lifecycle: i.lifecycle, evidence_status: i.evidence_status, actors: [...new Set(i.positions.map((p) => p.actor))] })),
+    agents: agentsAsOf(db, discussionId, until),
     disagreements: nb.items.filter(isDisagreement).map((i) => ({ id: i.id, title: i.title, positions: i.positions.map((p) => ({ actor: p.actor, statement: p.statement, refs: p.refs.map((r) => `${r.kind}:${r.id}`) })) })),
   };
 }
 
+function agentsAsOf(db: Db, discussionId: string, until: string): Provenance['agents'] {
+  const r = db.prepare('SELECT json FROM config WHERE discussion_id = ? AND created_at <= ? ORDER BY version DESC LIMIT 1').get(discussionId, until) as { json: string } | undefined;
+  if (!r) return [];
+  const c = JSON.parse(r.json) as { session: { roles: Record<string, { provider: string; auth?: string; model: string; effort: string }> } };
+  return (['analyst', 'explorer', 'observer'] as const).map((role) => { const x = c.session.roles[role]!; return { role, provider: x.provider, auth: x.auth ?? 'subscription', model: x.model, effort: x.effort }; });
+}
+
 export function provenanceMarkdown(p: Provenance): string {
-  const out = ['## Provenance appendix (app-generated)', '', p.statement, '', '### Owner input', ''];
+  const out = ['## Provenance appendix (app-generated)', '', p.statement, ''];
+  if (p.agents?.length) {
+    out.push('### Agents', '', '| Role | Provider | Sign-in | Model | Effort |', '|---|---|---|---|---|');
+    for (const a of p.agents) out.push(`| ${a.role} | ${a.provider === 'openai' ? 'OpenAI' : 'Anthropic'} | ${a.auth === 'api' ? 'API key (billed per use)' : 'subscription'} | ${a.model} | ${a.effort} |`);
+    out.push('');
+  }
+  out.push('### Owner input', '');
   for (const u of p.user_input) out.push(`- **${u.kind}** (${u.id}, ${u.at}): ${u.text.replace(/\s+/g, ' ').slice(0, 600)}`);
   out.push('', '### Sources', '');
   if (!p.sources.length) out.push('- none recorded');

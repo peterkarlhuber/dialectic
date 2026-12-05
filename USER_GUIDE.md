@@ -1,10 +1,12 @@
 # User guide
 
-**Levuvo Dialectic** lets two AI agents — the **Analyst** (OpenAI Codex CLI) and the **Explorer** (Claude Code) —
-work on your question independently, then debate, while a neutral **Observer** keeps a structured notebook and
-writes the final report.
+**Levuvo Dialectic** lets two AI agents — the rigorous **Analyst** and the creative **Explorer** — work on your
+question independently, then debate, while a neutral **Observer** keeps a structured notebook and writes the final
+report. Roles are not tied to providers: each role chooses OpenAI (Codex CLI) or Anthropic (Claude Code).
 
-1. **Setup** (once): run checks, choose default models and reasoning effort for each role (passed unchanged to the official CLI; if the CLI rejects a choice the discussion stops with a clear message and you pick another one — nothing is substituted), save defaults.
+1. **Setup** (once): run checks, connect the sign-in methods you want, and choose your default agents (provider,
+   sign-in, model and reasoning effort per role; passed unchanged to the official CLI — if the CLI rejects a choice
+   the discussion stops with a clear message and you pick another one; nothing is substituted). Save defaults.
 2. **Studio**: type a question and/or attach files (PDF, Markdown, text, CSV, XLSX, DOCX, JSON, code, images).
    Pick a profile (Auto, Research, Mathematics, Creativity, Innovation, Critical review, Free exploration).
    Optional: objective, output language, constraints. Your original text is stored exactly.
@@ -22,6 +24,19 @@ writes the final report.
 
 Limits are hard: agents cannot extend them. Usage of your subscriptions depends on the providers; Dialectic shows
 what the CLIs actually report and never invents numbers.
+
+## Agents, providers and sign-in (rc.2)
+* **Agent cards** (Configure, Setup): per role choose *Provider* (OpenAI or Anthropic), *Sign-in* (Subscription or
+  API key), *Model* (official id; suggestions offered) and *Effort*. Any combination works, also both debaters on the
+  same provider with different models — they always keep separate sessions and workspaces.
+  *Swap Analyst ↔ Explorer* exchanges their settings; *Save as my defaults* stores them for new discussions.
+* **Billing** is shown before start: subscription roles use your plan's limits; API-key roles are billed per use by
+  the provider. Dialectic never switches between the two and never retries a paid call by itself. If a quota or
+  credit runs out, the discussion pauses with a clear message.
+* **Provider connections** (Settings): status of ChatGPT subscription, OpenAI API key, Claude subscription and
+  Anthropic API key. Paste a key once (it goes straight to the server's credential store; you will only see its last
+  4 characters again), replace or remove it there. Revoke unused keys in the provider's console too.
+* Provider and sign-in are fixed once a discussion starts; model and effort can change at the next turn.
 
 ## Living knowledge (V0.2)
 * **Notebook**: items are grouped by the categories of your profile (e.g. Conjectures, Proofs, Counterexamples in

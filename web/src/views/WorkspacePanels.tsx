@@ -3,7 +3,8 @@
 import { EFFORTS, ModelInput } from './Setup.tsx';
 import { useState } from 'react';
 import { get, post, put, patch, del, api, idempotencyKey, type Intervention, type Snapshot } from '../api.ts';
-import { ErrorNotice, Loading, RoleTag, useLoad, fmtBytes } from '../ui.tsx';
+import { ErrorNotice, Loading, RoleTag, useLoad, fmtBytes, ROLE_LABEL, AUTH_NAME } from '../ui.tsx';
+import { Icon, RoleMark, type IconName } from '../icons.tsx';
 
 interface Artifact { id: string; turn_id: string | null; role: string; name: string; version: number; parent_version: number | null; blob_hash: string; bytes: number; mime: string; round: number | null; created_at: string }
 interface Source { id: string; url: string; access_state: string; claim_check_state: string; role: string | null; round: number | null; turn_id: string | null; retrieval_event_seq: number | null }
@@ -82,8 +83,8 @@ export function RunSettings({ id, cfg, version, onDone }: { id: string; cfg: Non
         {['1', '2', '3', '5', 'final'].map((v) => <option key={v} value={v}>{v === 'final' ? 'Final only' : `Every ${v} round(s)`}</option>)}</select></div>
     </div>
     {roles.map((r) => { const pv = c.roles[r].provider as 'openai' | 'anthropic';
-      return <div key={r} className="grid2"><div><label htmlFor={`m-${r}`}>{r} model</label><ModelInput id={`m-${r}`} provider={pv} value={c.roles[r].model} onChange={(v) => set(r, 'model', v)} /></div>
-        <div><label htmlFor={`e-${r}`}>{r} effort</label><select id={`e-${r}`} value={c.roles[r].effort} onChange={(e) => set(r, 'effort', e.target.value)}>{EFFORTS[pv].map((m) => <option key={m}>{m}</option>)}</select></div></div>; })}
+      return <div key={r} className="grid2"><div><label htmlFor={`m-${r}`}>{ROLE_LABEL[r]} model <small className="muted" style={{ fontWeight: 400 }}>· {AUTH_NAME[`${pv}:${c.roles[r].auth ?? 'subscription'}`]} (fixed after start)</small></label><ModelInput id={`m-${r}`} provider={pv} value={c.roles[r].model} onChange={(v) => set(r, 'model', v)} /></div>
+        <div><label htmlFor={`e-${r}`}>{ROLE_LABEL[r]} effort</label><select id={`e-${r}`} value={c.roles[r].effort} onChange={(e) => set(r, 'effort', e.target.value)}>{EFFORTS[pv].map((m) => <option key={m}>{m}</option>)}</select></div></div>; })}
     <ErrorNotice error={err} />
     <div className="row end">{ok && <span className="chip ok">Saved</span>}<button onClick={async () => { setErr(undefined); setOk(false);
       try { await put(`/api/discussions/${id}/config`, { config: c, expected_version: version }); setOk(true); onDone(); } catch (e) { setErr(e); } }}>Apply at next turn</button></div>
@@ -96,13 +97,19 @@ export function InterventionCard({ id, i, onChange, onError }: { id: string; i: 
   const submit = async () => {
     try { await post(`/api/discussions/${id}/interventions`, { text, target: i.target, idempotency_key: idempotencyKey(), revises_id: i.id }); setEdit(false); onChange(); } catch (e) { onError(e); }
   };
-  return <article className="msg role-bar-owner"><header><RoleTag role="owner" /><small className="muted">to {i.target} · {i.timing === 'pause_first' ? 'pause first' : 'next turn'}{i.revision && i.revision > 1 ? ` · revision ${i.revision}` : ''}</small><span className={`chip${i.status === 'not_delivered' || i.status === 'unknown' ? ' warn' : ''}`} title={i.status === 'not_delivered' ? 'The discussion ended before an agent took this instruction; it was not sent.' : undefined}>{i.status.replace(/_/g, ' ')}</span></header>
-    {i.kind === 'notebook' && i.ref && <p><small className="muted">{i.ref.action} on {i.ref.item_id} (revision {i.ref.revision}): {i.ref.title}</small></p>}
+  const IV: Record<string, [string, string]> = { queued: ['Queued — delivered at the next safe point', 'clock'], claimed: ['Being delivered', 'send'], delivered: ['Delivered', 'check'],
+    not_delivered: ['Not delivered — the discussion ended first', 'alert'], unknown: ['Delivery unknown', 'alert'], withdrawn: ['Withdrawn', 'x'] };
+  const [label, icon] = IV[i.status] ?? [i.status.replace(/_/g, ' '), 'clock'];
+  const to = i.target === 'both' ? 'both agents' : i.target === 'observer' ? 'Observer (documentation only)' : i.target[0]!.toUpperCase() + i.target.slice(1);
+  return <article className="msg owner-msg" aria-label={`Your message to ${to}`}><RoleMark role="owner" size={32} /><div className="msg-main">
+    <header><strong className="role-name">You</strong><span className="meta">to {to} · {i.timing === 'pause_first' ? 'pause first' : 'next turn'}{i.revision && i.revision > 1 ? ` · revision ${i.revision}` : ''}</span>
+      <span className={`iv-status ${i.status === 'delivered' ? 'role-analyst' : i.status === 'not_delivered' || i.status === 'unknown' ? 'chip warn' : 'muted'}`} title={i.status === 'not_delivered' ? 'The discussion ended before an agent took this instruction; it was not sent.' : undefined}><Icon name={icon as IconName} size={14} />{label}</span></header>
+    {i.kind === 'notebook' && i.ref && <p style={{ margin: '0 0 6px' }}><small className="muted">{i.ref.action} on {i.ref.item_id} (revision {i.ref.revision}): {i.ref.title}</small></p>}
     {!edit ? <div className="body" style={{ whiteSpace: 'pre-wrap' }}>{i.text}</div> : <><label htmlFor={`ed-${i.id}`} className="sr-only">Revised text</label><textarea id={`ed-${i.id}`} value={text} onChange={(e) => setText(e.target.value)} /></>}
-    <div className="row">
-      {queued && !edit && <button className="link" onClick={async () => { await del(`/api/discussions/${id}/interventions/${i.id}`).catch(onError); onChange(); }}>Withdraw</button>}
-      {revisable && !edit && <button className="link" onClick={() => setEdit(true)}>{queued ? 'Edit' : 'Revise'}</button>}
-      {edit && <><button className="primary" disabled={!text.trim()} onClick={submit}>{queued ? 'Save edit' : 'Send revision'}</button><button className="link" onClick={() => setEdit(false)}>Cancel</button></>}
+    <div className="msg-foot">
+      {queued && !edit && <button className="quiet" onClick={async () => { await del(`/api/discussions/${id}/interventions/${i.id}`).catch(onError); onChange(); }}>Withdraw</button>}
+      {revisable && !edit && <button className="quiet" onClick={() => setEdit(true)}>{queued ? 'Edit' : 'Revise'}</button>}
+      {edit && <><button className="primary" disabled={!text.trim()} onClick={submit}>{queued ? 'Save edit' : 'Send revision'}</button><button className="quiet" onClick={() => setEdit(false)}>Cancel</button></>}
       {edit && !queued && <small className="muted">Earlier delivered work stays as it is; the revision applies from the next turn.</small>}
-    </div></article>;
+    </div></div></article>;
 }

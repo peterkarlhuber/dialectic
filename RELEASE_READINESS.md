@@ -1,4 +1,4 @@
-# Release readiness — 1.0.0-rc.1
+# Release readiness — 1.0.0-rc.2
 
 **Verdict: release candidate, NOT releasable as 1.0.0 yet.** The code is complete and checked offline and in CI.
 The final release is blocked only by owner-run steps that cannot be done without your server and subscriptions.
@@ -10,15 +10,16 @@ The final release is blocked only by owner-run steps that cannot be done without
 | 2 | No security clearance | Without a live P09 PASS on the target the app refuses every agent turn (by design, A01) |
 | 3 | P13 target deployment not checked | Tailscale ACL, no Funnel, reboot persistence, ARM64 build on the real host |
 | 4 | Real end-to-end use, restore rehearsal | Acceptance criteria that need real providers stay live NOT_RUN |
-| 5 | Formal acceptance | All 84 requirements PENDING |
+| 5 | Formal acceptance | All 92 requirements PENDING (F-001–F-084 + addendum F-085–F-092) |
+| 6 | API-key sign-in paths untested live | Only paths a live P09 covered may run; API paths are optional |
 
 ## What is ready
 | Area | State |
 |---|---|
-| Requirements | 83 IMPLEMENTED, 1 PARTIAL (F-031), offline test PASS 84/84, live PASS 0/58 (26 need no live test) — REQUIREMENTS_VERIFICATION_REPORT.md |
+| Requirements | 92 IMPLEMENTED, offline test PASS 92/92, live PASS 0/63 (29 need no live test) — REQUIREMENTS_VERIFICATION_REPORT.md |
 | Audit A01–A07 | all fixed (A02 by owner decision) — FINAL_ENGINEERING_AUDIT.md |
 | Open findings | 0 CRITICAL, 0 HIGH, 0 MEDIUM; LOW only (KNOWN_LIMITATIONS.md) |
-| Tests | typecheck clean; 140/140 unit+integration (FakeRunner); browser suite T-UX 1/1 (320–1440 px, both themes, axe WCAG 2.2 AA, XSS probe); sandbox 15/15 |
+| Tests | typecheck clean; 166/166 unit+integration (FakeRunner); browser suite T-UX 1/1 (320/390/430/768/1024/1440 px, both themes, axe WCAG 2.2 AA, XSS probe); sandbox 15/15 |
 | CI | GitHub Actions, every push and PR, green on the release branch (jobs below) |
 | Installation | one command `scripts/dialectic.sh` (install / login / poc / up / status), idempotent, no public port, no Funnel |
 

@@ -1,4 +1,6 @@
-# Requirements verification report — 1.0.0-rc.1
+# Requirements verification report — 1.0.0-rc.2
+
+rc.2 update (2026-12-05): F-031 is now IMPLEMENTED (background Observer job, PR #10); addendum F-085–F-092 (flexible agents, premium UI) added as new requirements — F-001–F-084 are unchanged.
 
 Requirement-by-requirement review of F-001–F-084 (four independent review agents read code, tests and test output; this
 session then fixed the HIGH and MEDIUM findings and merged the results). Source of truth: `REQUIREMENTS_TRACEABILITY.json`
@@ -16,12 +18,12 @@ Four separate statuses, never mixed:
 
 | Dimension | Counts |
 |---|---|
-| implementation | IMPLEMENTED 83, PARTIAL 1 |
-| offline_test | PASS 84 |
-| live_test | NOT_REQUIRED 26, NOT_RUN 58 |
-| acceptance | PENDING 84 |
+| implementation | IMPLEMENTED 92 |
+| offline_test | PASS 92 |
+| live_test | NOT_REQUIRED 29, NOT_RUN 63 |
+| acceptance | PENDING 92 |
 
-Open findings: 19 (all LOW; no CRITICAL, HIGH or MEDIUM remains open). Fixed in this audit: 1 HIGH, 13 MEDIUM (see FINAL_ENGINEERING_AUDIT.md).
+Open findings: 18 (all LOW; no CRITICAL, HIGH or MEDIUM remains open). Fixed in this audit: 1 HIGH, 13 MEDIUM (see FINAL_ENGINEERING_AUDIT.md).
 
 ## Per requirement
 
@@ -57,7 +59,7 @@ Open findings: 19 (all LOW; no CRITICAL, HIGH or MEDIUM remains open). Fixed in 
 | F-028 | Historical notebook | V0.2 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING | When viewing an old version, pin flags come from the current pin table (knowledge.ts:50); pins are not part of |
 | F-029 | Search and pin | V0.2 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING | Search is substring matching within one selected notebook version (title/body/positions); cross-discussion sea |
 | F-030 | Observer cadence | V0.1 | IMPLEMENTED | PASS | NOT_RUN | PENDING | Coalescing of a second refresh request (coalesced:true) has no assertion; tests only check that through_seq va |
-| F-031 | Async Observer | V0.1 | PARTIAL | PASS | NOT_RUN | PENDING | LOW: Observer cadence update runs inline in afterRound (observer.ts:181-188, controller.ts:501), blocking the  |
+| F-031 | Async Observer | V0.1 | IMPLEMENTED | PASS | NOT_RUN | PENDING | Parallel by default; set DIALECTIC_OBSERVER_PARALLEL=0 if P12 shows subscriptions refuse two sessions at once  |
 | F-032 | User participation | V0.1 | IMPLEMENTED | PASS | NOT_RUN | PENDING | LOW: Interventions queued for agents that are never claimed before End remain status "queued" on a completed d |
 | F-033 | Address agent | V0.2 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING | Test asserts the peer does NOT see the instruction (w6.test.ts:129), i.e. it encodes the deviation. |
 | F-034 | Observer instruction | V0.2 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING | LOW: An Observer instruction is marked delivered when the Observer turn completes even if its notebook output  |
@@ -111,6 +113,14 @@ Open findings: 19 (all LOW; no CRITICAL, HIGH or MEDIUM remains open). Fixed in 
 | F-082 | Reconnect | V0.1 | IMPLEMENTED | PASS | NOT_RUN | PENDING | Client reconnect/backoff/reset handling is only exercised by a 400 ms offline toggle in T-UX; no client unit t |
 | F-083 | System status | V0.1 | IMPLEMENTED | PASS | NOT_RUN | PENDING | Capability display dropped by owner decision. |
 | F-084 | Deployment | V0.1 | IMPLEMENTED | PASS | NOT_RUN | PENDING | Offline tests cover only bind refusal, host allowlist and Tailscale identity binding; Compose deployment, rest |
+| F-085 | Per-role agent choice | V1.0 | IMPLEMENTED | PASS | NOT_RUN | PENDING | API-key paths are untested against real providers; they stay blocked until a live P09 run covers them. |
+| F-086 | Provider connections | V1.0 | IMPLEMENTED | PASS | NOT_RUN | PENDING | API-key paths are untested against real providers; they stay blocked until a live P09 run covers them. |
+| F-087 | No billing substitution | V1.0 | IMPLEMENTED | PASS | NOT_RUN | PENDING | API-key paths are untested against real providers; they stay blocked until a live P09 run covers them. |
+| F-088 | Clearance per sign-in path | V1.0 | IMPLEMENTED | PASS | NOT_RUN | PENDING | API-key paths are untested against real providers; they stay blocked until a live P09 run covers them. |
+| F-089 | Credential concurrency | V1.0 | IMPLEMENTED | PASS | NOT_RUN | PENDING |  |
+| F-090 | Personal defaults and swap | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING |  |
+| F-091 | Premium design system | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING |  |
+| F-092 | Screenshot gallery | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING |  |
 
 ## Live evidence still needed (by requirement)
 
@@ -134,7 +144,7 @@ Open findings: 19 (all LOW; no CRITICAL, HIGH or MEDIUM remains open). Fixed in 
 * **F-023** Live web turns producing real WebFetch / Codex web_search events that register as retrieved sources with event seq.
 * **F-024** Live Observer output recording real attributed disagreements.
 * **F-030** Real Observer CLI turns at cadence 1/2/3/5/final and a manual refresh on the target host (T-E2E).
-* **F-031** P12 provider-concurrency evidence to decide whether Observer may run beside debate turns; real Observer turns.
+* **F-031** P12 provider-concurrency evidence; real Observer turns beside debate turns.
 * **F-032** T-E2E pause/intervention with real providers.
 * **F-036** New files visible read-only under /inputs inside the real hardened runner container at the next turn.
 * **F-041** Interrupt of a real running CLI turn: docker kill of the runner container/process group and partial output kept (P10 live).
@@ -163,7 +173,12 @@ Open findings: 19 (all LOW; no CRITICAL, HIGH or MEDIUM remains open). Fixed in 
 * **F-082** Reconnect over the real Tailscale Serve proxy (buffering, idle timeouts) on the target server.
 * **F-083** Status page with real auth state and a real usage-limit error from a provider.
 * **F-084** P13 on the target server: compose up, Tailscale Serve (no Funnel, owner-only ACL), restart/reboot persistence of the real app stack, and image builds on both ARM64 and AMD64.
+* **F-085** Real turns over every combination in use (owner live run).
+* **F-086** Store a real API key on the target server; P09 API-path run.
+* **F-087** Live: forced login method refuses the other credential (P09).
+* **F-088** Live P09 per sign-in path in use.
+* **F-089** P05/P12 decide which paths need DIALECTIC_SERIAL_CREDENTIALS.
 
 ## Remaining PARTIAL
 
-* **F-031 Async Observer** — LOW: Observer cadence update runs inline in afterRound (observer.ts:181-188, controller.ts:501), blocking the debate for the Observer turn; not an independent job as stated in the criterion.
+None (F-031 completed in rc.2).

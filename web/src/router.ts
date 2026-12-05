@@ -4,6 +4,7 @@ export function navigate(to: string, replace = false) {
   if (replace) history.replaceState(null, '', to); else history.pushState(null, '', to);
   window.dispatchEvent(new PopStateEvent('popstate'));
   window.scrollTo(0, 0);
+  const h = to.split('#')[1]; if (h) setTimeout(() => document.getElementById(h)?.scrollIntoView({ block: 'start' }), 300);
 }
 
 export function usePath(): string {

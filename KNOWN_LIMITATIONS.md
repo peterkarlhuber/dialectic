@@ -1,4 +1,4 @@
-# Known limitations (current: 1.0.0-rc.1, unreleased — owner live gates pending)
+# Known limitations (current: 1.0.0-rc.2, unreleased — owner live gates pending)
 
 * **Not verified with real providers.** All controller/UI tests use the TEST-ONLY fake provider. No requirement has a
   live PASS; 1.0.0 must not be released before the live gates pass on the target host (RELEASE_READINESS.md).
@@ -52,8 +52,13 @@
   `scripts/dialectic.sh install`); without it the CLIs' sandbox fails closed and agent tools do not work.
 * **Codex ChatGPT sign-in** is checked by setup and before PoC runs, not before every production turn (Claude is
   checked on every turn).
-* **Observer** runs between debate turns (serialized), not in parallel with them (F-031 PARTIAL until P12 shows
-  whether parallel provider sessions are possible).
+* **Observer** runs in parallel with the debate by default; whether your subscriptions allow two sessions at once is
+  unverified until P12 (`DIALECTIC_OBSERVER_PARALLEL=0` falls back to between-turn updates).
+* **API-key sign-in is untested against real providers.** The four sign-in paths are implemented and tested offline
+  (argv, mounts, policies, key handling); every path stays blocked for real turns until a live P09 run covers it.
+  API usage is billed by the provider; Dialectic shows which roles use it but cannot show prices or remaining credit.
+* **Model ids are not verified** by the app: suggestions are the official ids of 2026-12-05; a wrong id is rejected by
+  the CLI and blocks the discussion with its message.
 * **Python switch**: when off, Python, Perl and (in the Codex sandbox) Node cannot run; the shell itself stays
   available when file reading/writing needs it.
 * Residual LOW findings of the final audit (details per requirement in REQUIREMENTS_VERIFICATION_REPORT.md):
@@ -67,3 +72,4 @@
   brief/notebook in the appendix; research packages do not secret-scan artifact bytes; a branch stores the context at
   creation, not the previewed one; the CLI backup command uses its own lock (it can abort, never corrupts); the setup
   network check does not probe the egress proxy; images and CI actions are pinned by tag, not digest.
+* **Screenshots** in `docs/screenshots/` show FakeRunner sample data, not real provider output.

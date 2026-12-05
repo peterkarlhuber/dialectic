@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { get, put, post } from '../api.ts';
 import { ErrorNotice, Loading, useLoad } from '../ui.tsx';
-import { Checks, Defaults } from './Setup.tsx';
+import { Checks, Defaults, Connections } from './Setup.tsx';
 import { PROFILES } from './Studio.tsx';
 
 interface PromptV { role: string; version: number; text: string; sha256: string; is_default: boolean; created_at: string }
@@ -16,7 +16,7 @@ function Prompts() {
   const cur = text ?? r.data.current.text;
   return <section><h2>Role prompts</h2>
     <p className="muted">The enforced policy section is always placed first and cannot be weakened by edits. Every discussion stores the prompt version and hash it used.</p>
-    <div className="row" role="tablist">{(['analyst', 'explorer', 'observer'] as const).map((x) => <button key={x} role="tab" aria-selected={role === x} className={role === x ? 'primary' : ''} onClick={() => { setRole(x); setText(null); setPreview(null); }}>{x}</button>)}</div>
+    <div className="seg" role="tablist">{(['analyst', 'explorer', 'observer'] as const).map((x) => <button key={x} role="tab" aria-selected={role === x} onClick={() => { setRole(x); setText(null); setPreview(null); }}>{x}</button>)}</div>
     <p><small className="muted">Current: version {r.data.current.version}{r.data.current.is_default ? ' (default)' : ''} · sha256 {r.data.current.sha256.slice(0, 12)}…</small></p>
     <label htmlFor="pt">Editable role instructions</label><textarea id="pt" rows={10} value={cur} onChange={(e) => setText(e.target.value)} />
     <ErrorNotice error={err} />
@@ -44,7 +44,8 @@ function Backups() {
 }
 
 export function Settings() {
-  return <div><h1>Settings</h1><Defaults /><Prompts /><Checks /><Backups />
-    <section><h2>Privacy</h2><p className="muted">No telemetry. Provider credentials stay in the official CLIs' own storage on the server; this app never reads or stores them. Inputs you attach are sent to the providers you configured.</p></section>
+  return <div><div className="page-head"><div><div className="eyebrow">Settings</div><h1>Settings</h1></div></div>
+    <Connections /><Defaults /><Prompts /><Checks /><Backups />
+    <section><h2>Privacy</h2><p className="muted">No telemetry. Subscription sign-ins stay in the official CLIs' own storage on the server; API keys stay in their own server-side credential volumes. This app never shows a stored key again. Inputs you attach are sent only to the providers your agents use.</p></section>
   </div>;
 }
