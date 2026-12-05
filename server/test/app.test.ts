@@ -88,7 +88,7 @@ test('password change revokes existing sessions', async () => {
 
 test('Host allowlist blocks DNS-rebinding hosts', async () => {
   const { app } = setup();
-  const r = await app.inject({ url: '/api/health', headers: { host: 'evil.example' } });
+  const r = await app.inject({ url: '/api/session', headers: { host: 'evil.example' } });
   assert.equal(r.statusCode, 403);
   assert.equal(r.json().error, 'host_not_allowed');
 });
@@ -112,10 +112,10 @@ test('mutations require allowed Origin and matching CSRF token', async () => {
 
 test('Tailscale identity binding: required header, must match, loopback ingress only', async () => {
   const { app } = setup({ tailscaleLogin: 'peter@example.com' });
-  assert.equal((await app.inject({ url: '/api/health', headers: { host: HOST } })).json().error, 'identity_not_allowed');
-  assert.equal((await app.inject({ url: '/api/health', headers: { host: HOST, 'tailscale-user-login': 'mallory@example.com' } })).statusCode, 403);
-  assert.equal((await app.inject({ url: '/api/health', headers: { host: HOST, 'tailscale-user-login': 'peter@example.com' } })).statusCode, 200);
-  const remote = await app.inject({ url: '/api/health', remoteAddress: '100.64.0.9', headers: { host: HOST, 'tailscale-user-login': 'peter@example.com' } });
+  assert.equal((await app.inject({ url: '/api/session', headers: { host: HOST } })).json().error, 'identity_not_allowed');
+  assert.equal((await app.inject({ url: '/api/session', headers: { host: HOST, 'tailscale-user-login': 'mallory@example.com' } })).statusCode, 403);
+  assert.equal((await app.inject({ url: '/api/session', headers: { host: HOST, 'tailscale-user-login': 'peter@example.com' } })).statusCode, 200);
+  const remote = await app.inject({ url: '/api/session', remoteAddress: '100.64.0.9', headers: { host: HOST, 'tailscale-user-login': 'peter@example.com' } });
   assert.equal(remote.statusCode, 403);
 });
 
@@ -240,4 +240,34 @@ test('server env: loopback default, public bind refused, defaults for hosts/orig
   assert.throws(() => loadEnv({ DLX_PORT: '99999' }), /TCP port/);
   assert.equal(loadEnv({ DLX_BIND: '100.101.102.103' }).bind, '100.101.102.103');
   assert.equal(loadEnv({ DLX_TAILSCALE_LOGIN: 'a@b.c' }).tailscaleLogin, 'a@b.c');
+});
+
+test('review #1: encoded, case-variant or dot-segment paths cannot reach /api without a session', async () => {
+  const { app } = setup();
+  for (const url of ['/%61pi/preferences', '/%61pi/discussions', '/%2561pi/discussions', '/API/discussions', '/Api/preferences', '//api/discussions', '/api%2Fdiscussions', '/x/../api/discussions', '/%2e%2e/api/discussions']) {
+    for (const method of ['GET', 'HEAD'] as const) {
+      const r = await app.inject({ method, url, headers: { host: HOST } });
+      assert.ok(r.statusCode === 401 || r.statusCode === 404, `${method} ${url} → ${r.statusCode}`);
+      if (method === 'GET') assert.ok(!r.body.includes('"discussions"') && !r.body.includes('"theme"'), `${url} leaked data`);
+    }
+  }
+  const post = await app.inject({ method: 'POST', url: '/%61pi/discussions', headers: { host: HOST, origin: ORIGIN }, payload: { prompt: 'x' } });
+  assert.ok([401, 403, 404, 405].includes(post.statusCode));
+});
+
+test('review #7: loopback health probe works with identity binding and a ts.net-only host list; remote probes do not', async () => {
+  const { app } = setup({ tailscaleLogin: 'peter@example.com', allowedHosts: ['box.tail1234.ts.net'] });
+  assert.equal((await app.inject({ url: '/api/health', headers: { host: '127.0.0.1:8787' } })).statusCode, 200);
+  assert.equal((await app.inject({ url: '/api/health', remoteAddress: '100.64.0.9', headers: { host: '127.0.0.1:8787' } })).statusCode, 403);
+  assert.equal((await app.inject({ url: '/api/session', headers: { host: '127.0.0.1:8787' } })).statusCode, 403);
+});
+
+test('review #12: login limiter is keyed per tailnet identity with a global ceiling', async () => {
+  const { app } = setup();
+  const tryAs = async (who: string) => (await app.inject({ method: 'POST', url: '/api/session', headers: { host: HOST, origin: ORIGIN, 'tailscale-user-login': who }, payload: { password: 'nope nope nope' } })).statusCode;
+  for (let i = 0; i < 5; i++) await tryAs('mallory@example.com');
+  assert.equal(await tryAs('mallory@example.com'), 429);
+  assert.equal(await tryAs('peter@example.com'), 401, 'another identity is not locked out');
+  const r = await app.inject({ method: 'POST', url: '/api/session', headers: { host: HOST, origin: ORIGIN, 'tailscale-user-login': 'peter@example.com' }, payload: { password: PW } });
+  assert.equal(r.statusCode, 200);
 });

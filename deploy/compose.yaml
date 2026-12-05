@@ -1,0 +1,51 @@
+# Levuvo Dialectic — Docker Compose deployment (DEPLOYMENT_GUIDE.md).
+# Private only: the app listens on 127.0.0.1 of the host; Tailscale Serve (tailnet only, never Funnel) terminates
+# HTTPS and proxies to it. No public ports are published by any service.
+name: dialectic
+
+services:
+  app:
+    build: { context: .., dockerfile: deploy/Dockerfile.app }
+    image: dialectic-app:0.1.0
+    network_mode: host              # binds 127.0.0.1:${DLX_PORT} on the host only (loadEnv refuses public addresses)
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DLX_BIND: 127.0.0.1
+      DIALECTIC_SECCOMP_PROFILE: /opt/dialectic/poc/docker/seccomp-bwrap.json
+    volumes:
+      # Data dir MUST have the same path inside and outside: runner bind mounts are resolved by the host engine.
+      - ${DLX_DATA_DIR:?set DLX_DATA_DIR in .env}:${DLX_DATA_DIR}
+      # Trusted controller only. Never mounted into runner containers (they are started without it).
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add: ["${DOCKER_GID:?set DOCKER_GID (getent group docker | cut -d: -f3)}"]
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 1g
+
+  egress-proxy:
+    image: ${DIALECTIC_RUNNER_IMAGE:-dialectic-runner:poc}
+    container_name: dialectic-egress-proxy
+    entrypoint: ["node", "/app/egress-proxy.ts", "3128"]
+    volumes: [../poc/src/egress-proxy.ts:/app/egress-proxy.ts:ro]
+    networks: [egress, outbound]
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 256m
+
+  runner-image:                     # build-only service: docker compose --profile build build runner-image
+    build: { context: ../poc/docker, dockerfile: Dockerfile.runner }
+    image: ${DIALECTIC_RUNNER_IMAGE:-dialectic-runner:poc}
+    profiles: [build]
+
+networks:
+  egress: { name: dialectic-egress, internal: true }   # runners: no route except the proxy
+  outbound: { name: dialectic-outbound }               # proxy only

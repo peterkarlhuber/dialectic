@@ -12,9 +12,9 @@
   ],
   "rule": "VERIFIED only when the acceptance test was executed and passed with recorded evidence; real-provider behaviour requires real-provider evidence.",
   "summary": {
-    "IMPLEMENTED": 26,
+    "IMPLEMENTED": 36,
     "IN_PROGRESS": 10,
-    "NOT_STARTED": 48
+    "NOT_STARTED": 38
   },
   "requirements": [
     {
@@ -336,16 +336,19 @@
       "test_ids": [
         "AT-014"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
-        "server/src/controller.ts"
+        "server/src/controller.ts",
+        "server/src/sse.ts",
+        "web/src/views/Workspace.tsx",
+        "ui-test/ui.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": "P07 stream normalization",
-      "notes": "Server part implemented; UI display in W5."
+      "notes": "SSE replay + live tool/message events in workspace UI (T-UX, sse.test). Real-provider streaming NOT_RUN (live gates pending)."
     },
     {
       "id": "F-015",
@@ -736,16 +739,18 @@
       "test_ids": [
         "AT-032"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
-        "server/src/controller.ts"
+        "server/src/controller.ts",
+        "web/src/views/Workspace.tsx",
+        "server/src/interventions.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": "Server part implemented; UI display in W5."
+      "notes": "Composer: target, timing (next / pause first), withdraw; fake-runner tests only."
     },
     {
       "id": "F-033",
@@ -1145,14 +1150,16 @@
       ],
       "status": "IN_PROGRESS",
       "source_files": [
-        "server/src/controller.ts"
+        "server/src/controller.ts",
+        "web/src/views/Report.tsx",
+        "server/src/exports.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": "Server part implemented; UI display in W5."
+      "notes": "V0.1: report labelled 'direct, not reviewed'; review status arrives with V0.3 reviews."
     },
     {
       "id": "F-052",
@@ -1229,14 +1236,17 @@
       "test_ids": [
         "AT-055"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "web/src/views/Report.tsx",
+        "web/src/markdown.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "HTML reader with sanitized Markdown + KaTeX (T-UX)."
     },
     {
       "id": "F-056",
@@ -1289,14 +1299,16 @@
       "test_ids": [
         "AT-058"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "web/src/views/Library.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "V0.1 list/search by title; FTS5 library, organization in V0.4."
     },
     {
       "id": "F-059",
@@ -1595,14 +1607,17 @@
       "test_ids": [
         "AT-073"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "web/src/views/Studio.tsx",
+        "web/src/views/Configure.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Studio: prompt, files, profile, presets, configuration (T-UX)."
     },
     {
       "id": "F-074",
@@ -1615,14 +1630,16 @@
       "test_ids": [
         "AT-074"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "web/src/views/Workspace.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Workspace: stream, controls, observer panel, composer, limits (T-UX)."
     },
     {
       "id": "F-075",
@@ -1635,14 +1652,16 @@
       "test_ids": [
         "AT-075"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "web/src/markdown.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "markdown-it (no raw HTML) + KaTeX trust:false + DOMPurify; CSP blocks remote content."
     },
     {
       "id": "F-076",
@@ -1655,14 +1674,16 @@
       "test_ids": [
         "AT-076"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "web/src/views/Workspace.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Tool activity rows from journalled agent_event (fake provider events only; real provider event shapes NOT_RUN)."
     },
     {
       "id": "F-077",
@@ -1715,14 +1736,17 @@
       "test_ids": [
         "AT-079"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "web/src/styles.css",
+        "ui-test/ui.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "320/375/768/1440 widths without horizontal overflow (T-UX)."
     },
     {
       "id": "F-080",
@@ -1735,14 +1759,17 @@
       "test_ids": [
         "AT-080"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "web/src/App.tsx",
+        "web/src/styles.css"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Light/dark/system theme, axe checks in both themes (T-UX)."
     },
     {
       "id": "F-081",
@@ -1812,14 +1839,17 @@
       "test_ids": [
         "AT-083"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "web/src/views/Setup.tsx",
+        "server/src/setup.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Setup checks and capability status visible; full system status page in V1.0."
     },
     {
       "id": "F-084",
@@ -1832,14 +1862,19 @@
       "test_ids": [
         "AT-084"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "deploy/compose.yaml",
+        "deploy/Dockerfile.app",
+        ".dockerignore",
+        "DEPLOYMENT_GUIDE.md"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": "runner image, seccomp profile, egress proxy, scripts/p13-deploy-check.sh",
-      "notes": null
+      "notes": "Compose + Tailscale Serve (no Funnel), loopback bind. Not yet deployed on owner server (pending)."
     }
   ]
 }

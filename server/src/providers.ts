@@ -2,10 +2,10 @@
 // cancel via AbortSignal (kills the isolated container and its process tree). The production runner reuses
 // the Phase 0 adapters and hardened runner (poc/src/live.ts). Behaviour against real providers is
 // UNVERIFIED until the owner runs the live gates (DEVELOPMENT_STATUS.md).
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NormalizedEvent, TurnResult } from '../../poc/src/events.ts';
-import { runTurn, prepareDirs, reapContainers, type LiveConfig } from '../../poc/src/live.ts';
+import { runTurn, prepareDirsAsync, reapContainers, REPO, type LiveConfig } from '../../poc/src/live.ts';
 import { schemaText } from '../../poc/src/schema.ts';
 import { toStrictSchema } from '../../poc/src/strict-schema.ts';
 import type { RunnerEnv } from './setup.ts';
@@ -39,7 +39,7 @@ export interface ProviderRunner {
   run(req: TurnRequest): Promise<TurnOutcome>;
   /** Remove leftover runner containers (startup reconciliation). */
   reap(): string[];
-  prepare(dirs: string[]): void;
+  prepare(dirs: string[]): Promise<void>;
 }
 
 /** Claude tools from the owner's tool permissions; Codex tools are governed by its permission profile. */
@@ -53,17 +53,23 @@ export function claudeTools(t: TurnRequest['tools']): string {
 
 export class DockerRunner implements ProviderRunner {
   env: RunnerEnv; dataDir: string;
-  constructor(env: RunnerEnv, dataDir: string) { this.env = env; this.dataDir = dataDir; }
+  configDir: string;
+  constructor(env: RunnerEnv, dataDir: string) {
+    this.env = env; this.dataDir = dataDir;
+    // Runner policy files are bind-mounted into runner containers; copy them under the (host-visible) data dir.
+    this.configDir = join(dataDir, 'runtime-config'); mkdirSync(this.configDir, { recursive: true });
+    for (const f of ['codex.dialectic.config.toml', 'claude.settings.json']) copyFileSync(join(REPO, 'poc', 'config', f), join(this.configDir, f));
+  }
   private cfg(discussionId: string): LiveConfig {
     return {
       image: this.env.image, seccompProfile: this.env.seccompProfile,
       authVolume: { codex: this.env.authVolume.openai, claude: this.env.authVolume.anthropic },
       network: this.env.network, proxyUrl: this.env.proxyUrl, workRoot: this.env.workRoot,
       evidenceDir: join(this.dataDir, 'raw', discussionId), models: {}, efforts: {},
-      deadlineMs: 600_000, memory: process.env.DIALECTIC_RUNNER_MEMORY ?? '2g', cpus: process.env.DIALECTIC_RUNNER_CPUS ?? '2', pids: Number(process.env.DIALECTIC_RUNNER_PIDS ?? 256),
+      deadlineMs: 600_000, configDir: this.configDir, memory: process.env.DIALECTIC_RUNNER_MEMORY ?? '2g', cpus: process.env.DIALECTIC_RUNNER_CPUS ?? '2', pids: Number(process.env.DIALECTIC_RUNNER_PIDS ?? 256),
     };
   }
-  prepare(dirs: string[]): void { prepareDirs(this.cfg('setup'), dirs); }
+  prepare(dirs: string[]): Promise<void> { return prepareDirsAsync(this.cfg('setup'), dirs); }
   reap(): string[] { return reapContainers(); }
   async run(r: TurnRequest): Promise<TurnOutcome> {
     const cfg = this.cfg(r.discussionId);

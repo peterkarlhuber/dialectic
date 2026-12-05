@@ -271,7 +271,8 @@ test('native resume unavailable → transparent reconstruction from the full tra
   await start(x);
   const a2 = x.runner.calls.find((r) => r.role === 'analyst' && /round 2/.test(r.prompt))!;
   assert.equal(a2.resumeRef, undefined);
-  assert.match(a2.prompt, /\.dialectic\/transcript\.md/);
+  assert.match(a2.prompt, /\/published\/_context\/analyst\/transcript\.md/);
+  assert.ok(a2.published, 'transcript is reachable through the read-only published mount');
   assert.match(a2.prompt, /Original brief/);
 });
 
@@ -283,4 +284,66 @@ test('AT-032: limit change after start is versioned; caps below progress rejecte
   assert.equal(r.version, 2);
   cfg.max_rounds = 0;
   assert.throws(() => saveConfig(x.db, x.id, cfg, { actor: 'owner' }), /validation|round/);
+});
+
+test('review #2: a submitted turn that times out is never re-sent without owner acknowledgement', async () => {
+  const x = setup({ script: scripted((req, n) => req.role === 'analyst' && /round 2/.test(req.prompt) && n === 3 ? { result: { status: 'failed', reason: 'timeout', detail: 'deadline' }, submitted: true } : undefined) });
+  let d = await start(x);
+  assert.equal(d.state, 'BLOCKED'); assert.match(d.block_reason!, /acknowledgement/);
+  const before = x.runner.calls.length;
+  assert.throws(() => x.c.acknowledgeUnknown(x.id, false), /UNKNOWN|acknowledge/);
+  x.c.kick(x.id); await x.c.settled();
+  assert.equal(x.runner.calls.length, before);
+  x.c.acknowledgeUnknown(x.id, true);
+  transition(x.db, x.id, 'resume', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled();
+  d = getDiscussion(x.db, x.id);
+  assert.equal(d.state, 'COMPLETED', d.block_reason ?? '');
+  // A failure before submission (e.g. login missing) leaves the slot open: resume retries without acknowledgement.
+  const y = setup({ script: scripted((req, n) => req.role === 'analyst' && /round 2/.test(req.prompt) && n === 3 ? { result: { status: 'failed', reason: 'auth', detail: 'not logged in' }, submitted: false } : undefined) });
+  assert.equal((await start(y)).state, 'BLOCKED');
+  y.c.acknowledgeUnknown(y.id, false);
+  transition(y.db, y.id, 'resume', { actor: 'owner' }); y.c.kick(y.id); await y.c.settled();
+  assert.equal(getDiscussion(y.db, y.id).state, 'COMPLETED');
+});
+
+test('review #3: sequential mode delivers queued interventions in round 2, not silently in round 1', async () => {
+  const x = setup({ cfg: (c) => { c.initial_mode = 'sequential'; c.max_rounds = 3; } });
+  enqueue(x.db, { discussionId: x.id, target: 'both', text: 'Beachte n = 40', idempotencyKey: 'iv-000010', actor: 'owner' });
+  const d = await start(x);
+  assert.equal(d.state, 'COMPLETED', d.block_reason ?? '');
+  for (const r of x.runner.calls.slice(0, 2)) assert.ok(!r.prompt.includes('Beachte n = 40'), 'not in initial positions');
+  for (const role of ['analyst', 'explorer']) assert.match(x.runner.calls.find((r) => r.role === role && /round 2/.test(r.prompt))!.prompt, /Beachte n = 40/);
+});
+
+test('review #4: a preflight failure can be resumed after the cause is fixed', async () => {
+  const x = setup();
+  let fail = true;
+  x.runner.prepare = async () => { if (fail) throw new Error('docker unavailable'); };
+  let d = await start(x);
+  assert.equal(d.state, 'BLOCKED'); assert.equal(d.resume_state, 'PREFLIGHT');
+  fail = false;
+  transition(x.db, x.id, 'resume', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled();
+  d = getDiscussion(x.db, x.id);
+  assert.equal(d.state, 'COMPLETED', d.block_reason ?? '');
+});
+
+test('review #5/#6: recovery fails stale running jobs; a paused refresh cannot run beside another active discussion', async () => {
+  const x = setup({ cfg: (c) => { c.mode = 'manual'; } });
+  await start(x);
+  transition(x.db, x.id, 'pause', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled();
+  assert.equal(getDiscussion(x.db, x.id).state, 'PAUSED');
+  x.db.prepare("INSERT INTO job (id, discussion_id, kind, state, idempotency_key, created_at, updated_at) VALUES ('j-stale', ?, 'notebook_refresh', 'running', 'nb-stale', '2026-01-01', '2026-01-01')").run(x.id);
+  const c2 = new Controller({ db: x.db, runner: x.runner, store: x.store, workspaces: x.c.ws, hooks: observerHooks, clock: x.clock });
+  c2.recover(); await c2.settled();
+  assert.equal((x.db.prepare("SELECT state FROM job WHERE id = 'j-stale'").get() as { state: string }).state, 'failed');
+  assert.ok(kinds(x.db, x.id).includes('job_failed'));
+  // Another discussion is running → refresh of the paused one is refused (one active debate).
+  const other = createWithBrief(x.db, x.store, { prompt: 'other', language: 'de' }, [], 'owner');
+  x.db.prepare("UPDATE discussion SET state = 'DEBATE' WHERE id = ?").run(other.id);
+  assert.throws(() => c2.requestNotebookRefresh(x.id), (e: unknown) => e instanceof AppError && e.code === 'busy');
+  x.db.prepare("UPDATE discussion SET state = 'PAUSED' WHERE id = ?").run(other.id);
+  const j = c2.requestNotebookRefresh(x.id);
+  assert.equal(j.coalesced, false);
+  // While that refresh is queued, starting another discussion waits.
+  assert.throws(() => startGate(x.db, other.id), (e: unknown) => e instanceof AppError && (e.code === 'busy' || e.code === 'config_invalid'));
 });

@@ -1,0 +1,13 @@
+# Never send secrets, personal data or local state to the Docker daemon / build cache.
+.env
+.env.*
+!deploy/.env.example
+data/
+evidence/
+node_modules/
+dist/
+.git/
+*.sqlite
+*.sqlite-*
+*.db
+/tmp/

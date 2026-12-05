@@ -37,8 +37,11 @@ export function refErrors(db: Db, discussionId: string, refs: Ref[], throughSeq:
   const errs: string[] = [];
   for (const r of refs) {
     if (r.kind === 'message') {
-      const t = db.prepare("SELECT 1 FROM turn WHERE discussion_id = ? AND id = ? AND status IN ('complete','partial')").get(discussionId, r.id);
-      if (!t) errs.push(`message ${r.id} is not a committed turn of this discussion`);
+      // Same epoch as the discussion, and committed at or before the frozen watermark.
+      const t = db.prepare(`SELECT 1 FROM turn t JOIN discussion d ON d.id = t.discussion_id AND d.epoch = t.epoch
+        WHERE t.discussion_id = ? AND t.id = ? AND t.status IN ('complete','partial')
+          AND EXISTS (SELECT 1 FROM event e WHERE e.discussion_id = t.discussion_id AND e.turn_id = t.id AND e.kind IN ('turn_completed','turn_partial') AND e.seq <= ?)`).get(discussionId, r.id, throughSeq);
+      if (!t) errs.push(`message ${r.id} is not a committed turn of this discussion (current epoch, within the watermark)`);
     } else if (r.kind === 'event') {
       const n = Number(r.id);
       if (!Number.isInteger(n) || n < 1 || n > throughSeq || !db.prepare('SELECT 1 FROM event WHERE discussion_id = ? AND seq = ?').get(discussionId, n)) errs.push(`event ${r.id} is outside the watermark`);
@@ -133,7 +136,7 @@ export async function notebookUpdate(c: Controller, d: DiscussionRow, cfg: Store
   if (t.status !== 'complete') { appendEvent(db, d.id, 'notebook_stale', 'controller', { reason: `observer turn ${t.status}`, turn_id: t.id, covered_through: nb.through_seq }); return false; }
   try {
     const meta = JSON.parse(t.metadata_json ?? '{}') as Record<string, unknown>;
-    const { reason: _r, detail: _d, usage: _u, error: _e, ...update } = meta;
+    const { reason: _r, detail: _d, usage: _u, error: _e, submitted: _s, ...update } = meta;
     applyNotebookUpdate(db, d.id, update as unknown as NotebookUpdate, { expectedThroughSeq: watermark, observerTurnId: t.id });
     return true;
   } catch (e) {
@@ -163,7 +166,7 @@ export async function finalReport(c: Controller, d: DiscussionRow, cfg: StoredCo
   const first = getBrief(db, d.id, 1);
   const turns = committedTurns(c, d);
   const partial = db.prepare("SELECT id, role, round, status FROM turn WHERE discussion_id = ? AND epoch = ? AND status IN ('partial','unknown','failed','cancelled')").all(d.id, d.epoch) as Array<{ id: string; role: string; round: number; status: string }>;
-  const interventions = db.prepare('SELECT id, target, text, status FROM intervention WHERE discussion_id = ? ORDER BY created_at').all(d.id) as Array<{ id: string; target: string; text: string; status: string }>;
+  const interventions = db.prepare("SELECT id, target, text, status FROM intervention WHERE discussion_id = ? AND status != 'withdrawn' ORDER BY created_at").all(d.id) as Array<{ id: string; target: string; text: string; status: string }>;
   appendEvent(db, d.id, 'final_frozen', 'controller', { through_seq: watermark, brief_version: d.brief_version, config_version: d.config_version, notebook_version: nb.version, turns: turns.length });
   const remaining = cfg.session.max_active_ms - c.usage(d.id).activeMs;
   const marker = `DLX-${randomBytes(6).toString('hex')}`;
@@ -182,7 +185,7 @@ export async function finalReport(c: Controller, d: DiscussionRow, cfg: StoredCo
     } }));
   if (t.status !== 'complete') { c.block(d.id, `final report turn ${t.status}: ${t.error ?? ''}`.trim()); return false; }
   const meta = JSON.parse(t.metadata_json ?? '{}') as Record<string, unknown>;
-  const { reason: _r, detail: _d, usage: _u, error: _e, ...rep } = meta;
+  const { reason: _r, detail: _d, usage: _u, error: _e, submitted: _s, ...rep } = meta;
   const errs = specErrors('report', rep);
   const r = rep as { title: string; profile: string; through_seq: number; summary_markdown: string; report_markdown: string; limitations: string[]; unresolved_questions: string[]; refs: Ref[]; review_dispositions: unknown[] };
   if (!errs.length) {

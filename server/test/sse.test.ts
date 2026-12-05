@@ -87,3 +87,19 @@ test('T-REPLAY: committed content identical after reload (payload round-trip, un
   assert.deepEqual(JSON.parse(f[0]!.data!).payload, payload);
   server.close();
 });
+
+test('review #9: the stream ends at the next heartbeat once the session is no longer valid', async () => {
+  const { db } = tempDb();
+  const d = createDiscussion(db, { prompt: 'p', actor: 'owner' });
+  let valid = true;
+  const server = createServer((req, res) => openEventStream(db, d.id, res, '0', 30, () => valid));
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  const port = (server.address() as AddressInfo).port;
+  try {
+    const p = read(port, '0', (f) => f.some((x) => x.event === 'reset'), 3000);
+    setTimeout(() => { valid = false; }, 100);
+    const frames = await p;
+    const reset = frames.find((x) => x.event === 'reset');
+    assert.ok(reset, 'reset frame sent'); assert.match(reset!.data!, /unauthenticated/);
+  } finally { server.close(); }
+});

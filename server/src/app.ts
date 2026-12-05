@@ -1,9 +1,12 @@
 // Fastify application: authenticated REST + SSE (ARCHITECTURE.md REST contract), W1 subset.
 // Security layers per request: Host allowlist (DNS rebinding) → optional Tailscale identity binding
 // (only via loopback ingress) → session cookie → Origin + CSRF token on every mutation.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { type Db, AppError, tx } from './db.ts';
-import { createDiscussion, getDiscussion, transition, allowedActions, type Action } from './state.ts';
+import { createDiscussion, getDiscussion, transition, allowedActions, busyGate, type Action } from './state.ts';
 import { seqBounds } from './events.ts';
 import { openEventStream } from './sse.ts';
 import { enqueue, withdraw, type Target } from './interventions.ts';
@@ -12,7 +15,7 @@ import { registerRunRoutes } from './routes-run.ts';
 import { registerSetupRoutes, type SetupDeps } from './routes-setup.ts';
 import { configErrors, getConfig } from './config.ts';
 import { getBrief } from './brief.ts';
-import { checkSession, createSession, deleteSession, verifyPassword, ownerConfigured, parseCookies, safeEqual, LoginLimiter } from './auth.ts';
+import { checkSession, sessionStillValid, createSession, deleteSession, verifyPassword, ownerConfigured, parseCookies, safeEqual, LoginLimiter } from './auth.ts';
 
 export interface AppConfig {
   allowedHosts: string[];          // e.g. ["dialectic.tailnet-name.ts.net", "127.0.0.1:8787"]
@@ -27,36 +30,54 @@ const PUBLIC = new Set(['GET /api/health', 'GET /api/session', 'POST /api/sessio
 const USER_ACTIONS: Record<string, Action> = { start: 'start', pause: 'pause', interrupt: 'interrupt', resume: 'resume', end: 'end' };
 const UUID = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 
-export interface AppDeps extends SetupDeps { controller?: Controller }
+export interface AppDeps extends SetupDeps { controller?: Controller; webRoot?: string }
 
 declare module 'fastify' { interface FastifyRequest { session?: { csrf: string } } }
+
+/** True when the percent-decoded, slash-collapsed, case-folded path is /api or below (or cannot be decoded). */
+export function isApiPath(url: string): boolean {
+  let p = url.split('?')[0] ?? '';
+  for (let i = 0; i < 3; i++) { try { const d = decodeURIComponent(p); if (d === p) break; p = d; } catch { return true; } }
+  p = p.replace(/\\/g, '/').replace(/\/+/g, '/').toLowerCase();
+  const parts: string[] = [];
+  for (const seg of p.split('/')) { if (seg === '..') parts.pop(); else if (seg && seg !== '.') parts.push(seg); }
+  return parts[0] === 'api';
+}
 
 export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance {
   // removeAdditional:false → unknown fields are rejected (400), never silently dropped; no type coercion of bodies.
   const app = Fastify({ logger: false, bodyLimit: 1_048_576, trustProxy: false, ajv: { customOptions: { removeAdditional: false, coerceTypes: false, allErrors: false } } });
   const limiter = new LoginLimiter();
+  const globalLimiter = new LoginLimiter(30, 60_000);
   const fail = (reply: FastifyReply, status: number, code: string) => reply.code(status).send({ error: code });
   const isLoopback = (ip: string) => ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
 
   app.addHook('onSend', async (_req, reply) => {
-    reply.header('content-security-policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    reply.header('content-security-policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     reply.header('x-content-type-options', 'nosniff');
     reply.header('referrer-policy', 'no-referrer');
     reply.header('cache-control', 'no-store');
   });
 
   app.addHook('onRequest', async (req, reply) => {
+    // Authorization is decided on the matched route AND on the decoded, normalized path, never on the raw URL
+    // (e.g. /%61pi/... is routed to /api/... by the router). Anything that could reach /api needs a session.
+    const matched = req.routeOptions.url; // route pattern, undefined when no route matched
+    const apiLike = isApiPath(req.url) || (typeof matched === 'string' && matched.toLowerCase().startsWith('/api'));
+    const publicRoute = typeof matched === 'string' && PUBLIC.has(`${req.method === 'HEAD' ? 'GET' : req.method} ${matched}`);
+    // Liveness probe from the container itself: no data, exempt from host/identity binding (deploy healthcheck).
+    if (matched === '/api/health' && (req.method === 'GET' || req.method === 'HEAD') && isLoopback(req.ip) && req.headers['tailscale-user-login'] === undefined) return;
     if (!cfg.allowedHosts.includes(String(req.headers.host ?? ''))) return fail(reply, 403, 'host_not_allowed');
     if (cfg.tailscaleLogin) {
       const who = req.headers['tailscale-user-login'];
       if (!isLoopback(req.ip) || typeof who !== 'string' || !safeEqual(who, cfg.tailscaleLogin)) return fail(reply, 403, 'identity_not_allowed');
     }
-    const route = `${req.method} ${req.url.split('?')[0]}`;
     if (MUTATING.has(req.method)) {
       const origin = req.headers.origin;
       if (typeof origin !== 'string' || !cfg.allowedOrigins.includes(origin)) return fail(reply, 403, 'origin_not_allowed');
     }
-    if (PUBLIC.has(route)) return;
+    if (publicRoute) return;
+    if (!apiLike) { if (req.method !== 'GET' && req.method !== 'HEAD') return fail(reply, 405, 'method_not_allowed'); return; } // static UI assets: public, no data
     const s = checkSession(db, parseCookies(req.headers.cookie)[COOKIE]);
     if (!s) return fail(reply, 401, 'unauthenticated');
     req.session = s;
@@ -74,6 +95,15 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
   });
 
   registerSetupRoutes(app, db, deps);
+  if (deps.webRoot && existsSync(join(deps.webRoot, 'index.html'))) {
+    const root = deps.webRoot;
+    app.register(fastifyStatic, { root, prefix: '/', wildcard: false, index: false, dotfiles: 'deny', cacheControl: false });
+    const index = readFileSync(join(root, 'index.html'));
+    app.setNotFoundHandler((req, reply) => {
+      if (req.method === 'GET' && !isApiPath(req.url) && !/\.[a-z0-9]+$/i.test(req.url.split('?')[0]!)) return reply.type('text/html; charset=utf-8').send(index);
+      return reply.code(404).send({ error: 'not_found' });
+    });
+  }
   if (deps.controller) registerRunRoutes(app, db, deps.store, deps.controller);
 
   app.get('/api/health', async () => ({ ok: true }));
@@ -85,7 +115,11 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
 
   app.post('/api/session', { schema: { body: { type: 'object', additionalProperties: false, required: ['password'], properties: { password: { type: 'string', minLength: 1, maxLength: 1024 } } } } },
     async (req: FastifyRequest<{ Body: { password: string } }>, reply) => {
-      if (!limiter.allow(req.ip)) return fail(reply, 429, 'too_many_attempts');
+      // Behind Tailscale Serve every request comes from loopback: key per tailnet identity so one device cannot lock out the owner;
+      // a global ceiling still bounds guessing across identities.
+      const who = req.headers['tailscale-user-login'];
+      const key = isLoopback(req.ip) && typeof who === 'string' && who ? `ts:${who}` : `ip:${req.ip}`;
+      if (!globalLimiter.allow('all') || !limiter.allow(key)) return fail(reply, 429, 'too_many_attempts');
       if (!ownerConfigured(db) || !verifyPassword(db, req.body.password)) return fail(reply, 401, 'invalid_credentials');
       const s = createSession(db);
       reply.header('set-cookie', `${COOKIE}=${s.token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${7 * 24 * 3600}${cfg.secureCookie ? '; Secure' : ''}`);
@@ -115,7 +149,8 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
       const brief = getBrief(db, d.id);
       const config = getConfig(db, d.id) ?? null;
       const interventions = db.prepare('SELECT id, target, text, timing, status, created_at FROM intervention WHERE discussion_id = ? ORDER BY created_at, rowid').all(d.id);
-      return { discussion: d, brief, config, config_errors: config ? configErrors(db, config.session) : ['no configuration saved'], interventions, allowed_actions: allowedActions(d.state).filter((a) => Object.values(USER_ACTIONS).includes(a)), awaiting_next: config?.session.mode === 'manual' && d.state === 'DEBATE' && d.manual_next === 0, cursor: seqBounds(db, d.id).max };
+      return { discussion: d, brief, config, config_errors: config ? configErrors(db, config.session) : ['no configuration saved'], interventions, allowed_actions: allowedActions(d.state).filter((a) => Object.values(USER_ACTIONS).includes(a)), awaiting_next: config?.session.mode === 'manual' && d.state === 'DEBATE' && d.manual_next === 0,
+        revealed: config?.session.initial_mode === 'sequential' || !!db.prepare("SELECT 1 FROM event WHERE discussion_id = ? AND kind = 'reveal' AND json_extract(payload_json, '$.analyst_turn') IN (SELECT id FROM turn WHERE discussion_id = ? AND epoch = ?)").get(d.id, d.id, d.epoch), cursor: seqBounds(db, d.id).max };
     });
   });
 
@@ -157,10 +192,13 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
       return { ok: true };
     });
 
-  app.get('/api/discussions/:id/events', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>, reply) => {
+  app.get('/api/discussions/:id/events', { schema: { params: idParam, querystring: { type: 'object', additionalProperties: false, properties: { after: { type: 'string', pattern: '^\\d{1,15}$' } } } } },
+    async (req: FastifyRequest<{ Params: { id: string }; Querystring: { after?: string } }>, reply) => {
     getDiscussion(db, req.params.id); // 404 before switching to a stream
     reply.hijack();
-    openEventStream(db, req.params.id, reply.raw, req.headers['last-event-id']);
+    // EventSource cannot set headers on the first connection: ?after= carries the snapshot cursor; Last-Event-ID wins on reconnect.
+    const token = parseCookies(req.headers.cookie)[COOKIE];
+    openEventStream(db, req.params.id, reply.raw, req.headers['last-event-id'] ?? req.query.after, 15_000, () => sessionStillValid(db, token));
   });
 
   return app;
@@ -177,7 +215,3 @@ export function startGate(db: Db, id: string): void {
   busyGate(db, id);
 }
 
-export function busyGate(db: Db, id: string): void {
-  const busy = db.prepare(`SELECT id FROM discussion WHERE id != ? AND archived_at IS NULL AND state IN ('PREFLIGHT','INITIAL','REVEAL','DEBATE','PAUSING','INTERRUPTING','FINALIZING') LIMIT 1`).get(id) as { id: string } | undefined;
-  if (busy) throw new AppError(409, 'busy', 'another discussion is running; pause, end or wait for it first');
-}

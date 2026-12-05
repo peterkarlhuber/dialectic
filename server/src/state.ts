@@ -68,11 +68,21 @@ export function transition(db: Db, id: string, action: Action, o: { actor: strin
     } else to = rule.to;
     // Remember where to continue: pausing/interrupting/blocking keep the last running state.
     let resume: State | null = d.resume_state;
-    if (['pause', 'interrupt', 'block'].includes(action) && RUNNING.includes(d.state)) resume = d.state;
+    if (['pause', 'interrupt', 'block'].includes(action) && [...RUNNING, 'PREFLIGHT', 'FINALIZING'].includes(d.state)) resume = d.state;
     if (action === 'resume' || to === 'COMPLETED' || to === 'FAILED' || to === 'FINALIZING') resume = null;
     db.prepare('UPDATE discussion SET state = ?, resume_state = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?')
       .run(to, resume, now(), id, d.version);
     appendEvent(db, id, 'state_changed', o.actor, { action, from: d.state, to, reason: o.reason ?? null });
     return getDiscussion(db, id);
   });
+}
+
+/**
+ * One active debate at a time (V0.1): another discussion that is running, or that has a queued/running
+ * background job (e.g. a manual notebook refresh while PAUSED), makes this one wait.
+ */
+export function busyGate(db: Db, id: string): void {
+  const busy = db.prepare(`SELECT id FROM discussion WHERE id != ? AND archived_at IS NULL AND (state IN ('PREFLIGHT','INITIAL','REVEAL','DEBATE','PAUSING','INTERRUPTING','FINALIZING')
+    OR id IN (SELECT discussion_id FROM job WHERE state IN ('queued','running'))) LIMIT 1`).get(id) as { id: string } | undefined;
+  if (busy) throw new AppError(409, 'busy', 'another discussion is running; pause, end or wait for it first');
 }

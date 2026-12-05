@@ -4,7 +4,7 @@ import { type Db } from './db.ts';
 import { getDiscussion } from './state.ts';
 import type { Controller } from './controller.ts';
 import { latestNotebook, listReports, getReport } from './observer.ts';
-import { createExport, getExport, STATUS_LABEL, type ExportFormat } from './exports.ts';
+import { createExport, getExport, STATUS_LABEL, EXPORT_FORMATS, type ExportFormat } from './exports.ts';
 import type { BlobStore } from './files.ts';
 import { verifyCapability, requireAuthorization } from './probe.ts';
 
@@ -31,6 +31,13 @@ export function registerRunRoutes(app: FastifyInstance, db: Db, store: BlobStore
     return { turns: rows.map(({ metadata_json, ...r }) => ({ ...r, metadata: metadata_json ? JSON.parse(String(metadata_json)) : null })) };
   });
 
+  app.get('/api/discussions/:id/turns/:tid/events', { schema: { params: { type: 'object', required: ['id', 'tid'], properties: { id: { type: 'string', pattern: UUID }, tid: { type: 'string', pattern: UUID } } } } },
+    async (req: FastifyRequest<{ Params: { id: string; tid: string } }>) => {
+      getDiscussion(db, req.params.id);
+      const rows = db.prepare("SELECT seq, ts, actor, kind, payload_json FROM event WHERE discussion_id = ? AND turn_id = ? AND kind = 'agent_event' ORDER BY seq LIMIT 2000").all(req.params.id, req.params.tid) as Array<{ seq: number; ts: string; actor: string; kind: string; payload_json: string }>;
+      return { events: rows.map((r) => ({ seq: r.seq, ts: r.ts, actor: r.actor, ...JSON.parse(r.payload_json) })) };
+    });
+
   app.get('/api/discussions/:id/notebook', { schema: { params: idParam, querystring: verQuery } }, async (req: FastifyRequest<{ Params: { id: string }; Querystring: { version?: string } }>) => {
     getDiscussion(db, req.params.id);
     const nb = latestNotebook(db, req.params.id, req.query.version ? Number(req.query.version) : undefined);
@@ -54,7 +61,8 @@ export function registerRunRoutes(app: FastifyInstance, db: Db, store: BlobStore
       return { report: { ...r, meta: JSON.parse(r.meta_json), meta_json: undefined, status_label: STATUS_LABEL[r.status] ?? r.status } };
     });
 
-  app.post('/api/discussions/:id/exports', { schema: { params: idParam, body: { type: 'object', additionalProperties: false, required: ['format'], properties: { format: { enum: ['md', 'json'] }, report_version: { type: 'integer', minimum: 1 } } } } },
+  app.get('/api/export-formats', async () => ({ formats: EXPORT_FORMATS }));
+  app.post('/api/discussions/:id/exports', { schema: { params: idParam, body: { type: 'object', additionalProperties: false, required: ['format'], properties: { format: { enum: EXPORT_FORMATS }, report_version: { type: 'integer', minimum: 1 } } } } },
     async (req: FastifyRequest<{ Params: { id: string }; Body: { format: ExportFormat; report_version?: number } }>, reply) =>
       reply.code(201).send({ export: createExport(db, store, req.params.id, { format: req.body.format, reportVersion: req.body.report_version }) }));
   app.get('/api/discussions/:id/exports/:eid/download', { schema: { params: { type: 'object', required: ['id', 'eid'], properties: { id: { type: 'string', pattern: UUID }, eid: { type: 'string', pattern: UUID } } } } },

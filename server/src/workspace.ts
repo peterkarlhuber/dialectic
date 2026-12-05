@@ -15,9 +15,9 @@ export class Workspaces {
   role(id: string, epoch: number, role: AgentRole): string { return join(this.base(id), `e${epoch}`, role); }
   inputs(id: string): string { return join(this.base(id), 'inputs'); }
   published(id: string, epoch: number): string { return join(this.base(id), `e${epoch}`, 'published'); }
-  all(id: string, epoch: number): string[] {
-    return [this.role(id, epoch, 'analyst'), this.role(id, epoch, 'explorer'), this.role(id, epoch, 'observer'), this.inputs(id), this.published(id, epoch)];
-  }
+  /** Agent-writable role directories (chowned to the runner UID). inputs/ and published/ stay app-owned and are mounted read-only. */
+  roleDirs(id: string, epoch: number): string[] { return [this.role(id, epoch, 'analyst'), this.role(id, epoch, 'explorer'), this.role(id, epoch, 'observer')]; }
+  appDirs(id: string, epoch: number): string[] { const d = [this.inputs(id), this.published(id, epoch)]; for (const x of d) mkdirSync(x, { recursive: true }); return d; }
 
   /** Copy every attachment of the brief (original bytes) into inputs/ with unique, normalized names. */
   materializeInputs(db: Db, store: BlobStore, id: string, briefVersion: number): Array<{ name: string; path: string; sha256: string; extraction: string }> {
@@ -49,17 +49,18 @@ export class Workspaces {
         if (st.isDirectory()) { mkdirSync(dp, { recursive: true }); walk(sp, dp, depth + 1); continue; }
         if (!st.isFile()) continue;
         if (files + 1 > limits.maxFiles || bytes + st.size > limits.maxBytes) { truncated = true; continue; }
-        copyFileSync(sp, dp); files++; bytes += st.size;
+        try { copyFileSync(sp, dp); files++; bytes += st.size; } catch { truncated = true; } // unreadable agent file: skipped, reported
       }
     };
     walk(src, dst, 0);
     return { files, bytes, truncated };
   }
 
-  /** Context files the controller writes for a turn (transcript for transparent reconstruction). */
+  /** Context files for a turn (transcript of COMMITTED, already-public contributions). Written app-side under
+   *  published/_context/<role>/ and visible read-only at /published/... (only mounted after reveal). */
   writeContext(id: string, epoch: number, role: AgentRole, name: string, content: string): string {
-    const dir = join(this.role(id, epoch, role), '.dialectic'); mkdirSync(dir, { recursive: true });
+    const dir = join(this.published(id, epoch), '_context', role); mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, name), content);
-    return `./.dialectic/${name}`;
+    return `/published/_context/${role}/${name}`;
   }
 }

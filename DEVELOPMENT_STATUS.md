@@ -4,13 +4,13 @@ _Last updated: 2026-12-05 (session: Claude Code Web, Opus 5.5). Update this file
 
 | Item | Value |
 |---|---|
-| Current phase | **Phase 0 — M0 Technical Proof of Concept** |
-| Current release version | none (0.0.1-poc harness only) |
-| Last completed work packages | P0-A, P0-B (offline/sandbox part), P0-C (offline part) |
-| In progress | W1 done (server, auth, REST, SSE); next W2. Live gates waiting for owner (deferred by owner) |
+| Current phase | **V0.1 code complete (unreleased)** — Phase 0 live gates still pending owner |
+| Current release version | none released; code at 0.1.0-dev (no release before live gates pass) |
+| Last completed work packages | P0-A..C (offline parts), W1–W5 (server, brief/config, controller, observer/report/export, web UI, deploy, guides) |
+| In progress | next: W6 (V0.2 Living Knowledge). Live gates waiting for owner (deferred by owner) |
 | Last stable commit | see `git log` on branch `claude/project-thread-xrwafd` (evidence JSON records the exact SHA) |
-| Requirements implemented / verified | 0 / 84 VERIFIED; IMPLEMENTED F-038, F-082; IN_PROGRESS F-001, F-019, F-081 |
-| Failing tests | none (`npm test` 65/65; sandbox-test 11/11 PASS) |
+| Requirements implemented / verified | 0 / 84 VERIFIED; 36 IMPLEMENTED, 10 IN_PROGRESS, 38 NOT_STARTED (see REQUIREMENTS_TRACEABILITY.json) |
+| Failing tests | none (`npm test` 99/99, `npm run test:ui` 1/1 T-UX, `npm run typecheck` clean; all offline / fake provider) |
 
 ## PoC gate status (details: `evidence/poc/REPORT.md`)
 * Live (real provider): **NOT_RUN** for P01–P10, P12, P14 (owner credentials + authorization required). P11 executed
@@ -48,11 +48,20 @@ NOT_RUN/pending; requirements whose acceptance needs real providers stay at most
 * SECURITY_REPORT #6 (seccomp namespace syscalls) accepted for PoC, revisit at M0 review.
 * SECURITY_REPORT #7 residual (ICC on runner network; Docker embedded DNS).
 
+## V0.1 code (W2–W5) — 2026-12-05
+Setup checks, preferences, brief + attachments, config presets/snapshot, editable prompts, capability registry,
+controller (independent/sequential start, reveal barrier, alternation, adaptive/fixed/manual, limits, pause/interrupt/
+resume/end, restart recovery, UNKNOWN handling), Observer notebook + direct final report (labelled *not reviewed*),
+Markdown/JSON export, React UI (Studio, Configure, Workspace, Notebook, Report, Library, Settings), Docker Compose +
+Tailscale Serve deployment, guides. Independent review (13 findings, incl. 1 critical auth bypass) fixed with
+regression tests — see SECURITY_REPORT.md "V0.1 review". Everything provider-facing is tested with the FakeRunner
+only; **no real provider pass**.
+
 ## Next concrete tasks
-1. Owner runs live gates; analyse evidence; replace synthetic Codex fixture with sanitized real captures (P07);
-   confirm Codex web search config key (`web_search = "live"`) and effort values (P02/P03).
-2. W2: setup status, preferences, brief with attachments, config snapshot, editable prompts.
-3. W3: production adapters from `poc/src/adapters` + controller (unverified until live gates).
+1. W6 (V0.2 Living Knowledge): F-021–026, 028, 029, 033–037, 039, 040, 043, 044, 077, 078.
+2. W7 (V0.3): independent reviews, revision cycle, PDF/DOCX/ZIP exports. W8 (V0.4): FTS5 library, archive, delete,
+   reopen, branches, map, backup/restore. W9 (V1.0): hardening, scans, docs.
+3. Owner (later): live gates, deployment on target, real-provider E2E; replace synthetic Codex fixtures (P07).
 
 ## Key decisions
 ADR-0001 runner isolation · ADR-0002 egress proxy · ADR-0003 runtime stack. Plan: `IMPLEMENTATION_PLAN.md`.

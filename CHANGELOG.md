@@ -9,6 +9,15 @@
   cookie, CSRF token, Host and Origin allowlists, optional Tailscale identity binding (loopback only), login rate
   limit, security headers; REST routes for discussions, lifecycle actions (optimistic versions), interventions and
   SSE; `npm run server` entry with `set-password`, loopback/private bind enforcement, DB backup before migrations.
+- W2: setup checks, preferences, brief with validated attachments (blob store, ZIP inspection), presets and config
+  snapshots, editable versioned system prompts with policy floor, capability registry.
+- W3/W4: discussion controller (independent/sequential start, reveal barrier, alternation, adaptive/fixed/manual,
+  time/round limits with final reserve, pause/interrupt/resume/end, restart recovery, UNKNOWN never auto-retried),
+  Observer notebook with atomic validated updates, direct final report, Markdown/JSON export.
+- W5: React/Vite web UI (Studio, Configure, Workspace with live stream, Notebook, Report, Library, Settings),
+  Docker Compose + Tailscale Serve deployment, installation/deployment/backup/troubleshooting/user guides.
+### Security
+- V0.1 independent review: 13 findings fixed (critical: encoded-path auth bypass). See SECURITY_REPORT.md.
 
 ## 0.0.1-poc (Phase 0) — merged 2026-12-05 (PR #1)
 ### Added

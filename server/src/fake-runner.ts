@@ -27,7 +27,7 @@ export class FakeRunner implements ProviderRunner {
   prepared: string[][] = [];
   constructor(script: FakeScript = defaultScript) { this.script = script; }
   reap(): string[] { return []; }
-  prepare(dirs: string[]): void { this.prepared.push(dirs); }
+  async prepare(dirs: string[]): Promise<void> { this.prepared.push(dirs); }
   async run(req: TurnRequest): Promise<TurnOutcome> {
     const n = this.calls.push(req);
     const s = this.script(req, n);

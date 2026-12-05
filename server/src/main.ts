@@ -73,7 +73,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     perTurnCapMs: Number(process.env.DIALECTIC_TURN_CAP_MS ?? 20 * 60_000) });
   const rec = controller.recover();
   if (rec.unknownTurns || rec.reaped) process.stdout.write(`recovery: ${rec.unknownTurns} turn(s) marked UNKNOWN, ${rec.reaped} runner container(s) removed\n`);
-  const app = buildApp(db, env, { store, runnerEnv: rEnv, controller });
+  const app = buildApp(db, env, { store, runnerEnv: rEnv, controller, webRoot: process.env.DLX_WEB_ROOT ?? join(REPO, 'dist', 'web') });
   await app.listen({ port: env.port, host: env.bind });
   process.stdout.write(`dialectic listening on ${env.bind}:${env.port}\n`);
   const stop = async () => { await app.close(); db.close(); process.exit(0); };

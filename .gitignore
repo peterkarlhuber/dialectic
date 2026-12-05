@@ -17,3 +17,4 @@ evidence/**/live-*/
 poc/.work/
 tmp/
 *.log
+dist/

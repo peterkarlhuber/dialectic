@@ -9,7 +9,8 @@ import { appendEvent } from './events.ts';
 import { redact } from '../../poc/src/redact.ts';
 import type { BlobStore } from './files.ts';
 
-export type ExportFormat = 'md' | 'json';
+export const EXPORT_FORMATS = ['md', 'json'] as const;
+export type ExportFormat = typeof EXPORT_FORMATS[number];
 export const STATUS_LABEL: Record<string, string> = {
   direct_not_reviewed: 'Direct synthesis — NOT reviewed', reviewed: 'Reviewed by Analyst and Explorer', partially_reviewed: 'Partially reviewed', draft: 'Draft',
 };

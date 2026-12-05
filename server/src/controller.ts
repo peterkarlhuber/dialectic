@@ -3,7 +3,7 @@
 // created before submission; ambiguous outcomes become UNKNOWN and are never repeated automatically.
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { type Db, tx, now, AppError } from './db.ts';
-import { getDiscussion, transition, type DiscussionRow, type State } from './state.ts';
+import { getDiscussion, transition, busyGate, type DiscussionRow, type State } from './state.ts';
 import { appendEvent } from './events.ts';
 import { getBrief } from './brief.ts';
 import { getConfig, type StoredConfig, type SessionConfig } from './config.ts';
@@ -99,6 +99,11 @@ export class Controller {
       });
     }
     recoverClaims(this.db, () => new Set());
+    const jobs = this.db.prepare("SELECT id, discussion_id, kind FROM job WHERE state = 'running'").all() as Array<{ id: string; discussion_id: string; kind: string }>;
+    for (const j of jobs) {
+      this.db.prepare("UPDATE job SET state = 'failed', updated_at = ? WHERE id = ?").run(now(), j.id);
+      appendEvent(this.db, j.discussion_id, 'job_failed', 'controller', { job_id: j.id, kind: j.kind, reason: 'server restarted while the job was running' });
+    }
     const live = this.db.prepare(`SELECT id, state FROM discussion WHERE state IN (${RUNNING_STATES.map(() => '?').join(',')})`).all(...RUNNING_STATES) as Array<{ id: string; state: State }>;
     for (const d of live) {
       if (running.some((t) => t.discussion_id === d.id) && d.state !== 'PAUSING' && d.state !== 'INTERRUPTING') this.block(d.id, 'server restarted during a provider call; review the UNKNOWN turn, then resume (it will not be repeated automatically)');
@@ -110,7 +115,7 @@ export class Controller {
   // ---------------------------------------------------------------- user-facing helpers
   /** Resume guard: unacknowledged UNKNOWN turns require explicit owner acknowledgement. */
   acknowledgeUnknown(id: string, acknowledge: boolean): void {
-    const unk = this.db.prepare("SELECT id FROM turn WHERE discussion_id = ? AND status = 'unknown' AND (metadata_json IS NULL OR json_extract(metadata_json, '$.acknowledged') IS NOT 1)").all(id) as Array<{ id: string }>;
+    const unk = (this.db.prepare("SELECT * FROM turn WHERE discussion_id = ? AND status IN ('unknown','failed','cancelled','partial')").all(id) as unknown as TurnRow[]).filter(needsAck);
     if (!unk.length) return;
     if (!acknowledge) throw new AppError(409, 'unknown_turn', `turn(s) ${unk.map((u) => u.id).join(', ')} ended with an UNKNOWN outcome (possibly already processed by the provider). Resume with acknowledge_unknown=true to allow a new attempt.`);
     for (const u of unk) {
@@ -140,6 +145,7 @@ export class Controller {
       if (!['DEBATE', 'PAUSED', 'PAUSING', 'INITIAL', 'REVEAL'].includes(d.state)) throw new AppError(409, 'invalid_state', `notebook refresh not possible in ${d.state}`);
       const q = this.db.prepare("SELECT id FROM job WHERE discussion_id = ? AND kind = 'notebook_refresh' AND state IN ('queued','running')").get(id) as { id: string } | undefined;
       if (q) return { job_id: q.id, coalesced: true };
+      if (d.state === 'PAUSED') busyGate(this.db, id); // a refresh is a provider turn: never alongside another running discussion
       const jid = randomUUID();
       this.db.prepare("INSERT INTO job (id, discussion_id, kind, state, idempotency_key, created_at, updated_at) VALUES (?, ?, 'notebook_refresh', 'queued', ?, ?, ?)").run(jid, id, `nb-${jid}`, now(), now());
       appendEvent(this.db, id, 'notebook_refresh_requested', 'owner', { job_id: jid });
@@ -187,7 +193,7 @@ export class Controller {
   private async preflight(d: DiscussionRow, cfg: StoredConfig | undefined): Promise<boolean> {
     if (!cfg) { this.block(d.id, 'no configuration'); return false; }
     try {
-      this.runner.prepare(this.ws.all(d.id, d.epoch));
+      await this.runner.prepare(this.ws.roleDirs(d.id, d.epoch)); this.ws.appDirs(d.id, d.epoch);
       const inputs = this.ws.materializeInputs(this.db, this.store, d.id, d.brief_version);
       appendEvent(this.db, d.id, 'preflight_ok', 'controller', { inputs: inputs.map((i) => ({ path: i.path, sha256: i.sha256 })), initial_mode: cfg.session.initial_mode });
     } catch (e) { this.block(d.id, `preflight failed: ${(e as Error).message}`); return false; }
@@ -207,7 +213,7 @@ export class Controller {
   private slot(id: string, epoch: number, round: number, role: AgentRole, kind: string): 'done' | 'blocked_unknown' | 'open' {
     const rows = this.turns(id, epoch, 'round = ? AND role = ? AND kind = ?', round, role, kind);
     if (rows.some((r) => r.status === 'complete')) return 'done';
-    if (rows.some((r) => r.status === 'unknown' && !(JSON.parse(r.metadata_json ?? '{}') as { acknowledged?: number }).acknowledged)) return 'blocked_unknown';
+    if (rows.some(needsAck)) return 'blocked_unknown';
     return 'open';
   }
 
@@ -318,7 +324,7 @@ export class Controller {
       else status = 'failed';
       if (status === 'complete' && schema && schema !== 'turn' && !structured) structured = { structured_invalid: true, errors: metaErrors.slice(0, 5) };
       if (status === 'complete' && schema === 'turn' && !structured) structured = { recommendation: 'continue', metadata_invalid: true, errors: metaErrors.slice(0, 5) }; // default continue, never retry for metadata alone
-      this.finishTurn(d.id, turnId, status, text ?? null, { ...(structured ?? {}), reason: r.reason, detail: r.detail ? sanitize(r.detail, 2000) : undefined, usage: r.usage ?? undefined,
+      this.finishTurn(d.id, turnId, status, text ?? null, { ...(structured ?? {}), reason: r.reason, submitted: submitted ? 1 : 0, detail: r.detail ? sanitize(r.detail, 2000) : undefined, usage: r.usage ?? undefined,
         error: status === 'complete' ? undefined : `${r.reason}${r.detail ? `: ${sanitize(r.detail, 500)}` : ''}` }, elapsed);
       if (status === 'complete') markDelivered(this.db, d.id, turnId);
       else if (submitted || status === 'unknown' || status === 'cancelled' || status === 'partial') markUnknown(this.db, d.id, turnId);
@@ -339,7 +345,8 @@ export class Controller {
       : meta.reason === 'timeout' ? 'turn reached its time limit'
       : t.status === 'unknown' ? 'provider outcome unknown — review, then resume with acknowledgement to allow a new attempt'
       : `turn failed (${meta.reason ?? 'unknown reason'})`;
-    this.block(id, `${t.role} round ${t.round}: ${why}`);
+    const ack = needsAck(t) && t.status !== 'unknown' ? ' — the request had already been sent to the provider, so resuming needs your acknowledgement before a new attempt' : '';
+    this.block(id, `${t.role} round ${t.round}: ${why}${ack}`);
   }
 
   // ---------------------------------------------------------------- INITIAL (independent, parallel)
@@ -426,7 +433,7 @@ export class Controller {
     const lastBriefSeen = mine.length ? (this.db.prepare("SELECT MAX(json_extract(payload_json, '$.brief_version')) AS v FROM event WHERE discussion_id = ? AND kind = 'turn_context' AND json_extract(payload_json, '$.role') = ?").get(d.id, role) as { v: number | null }).v ?? 1 : d.brief_version;
     const deadline = debateTurnDeadlineMs(b, u, this.perTurnCapMs);
     const t = await this.timed(d.id, () => this.runAgentTurn({ d, cfg, role, round, kind: 'debate', schema: 'turn', deadlineMs: deadline, published: !sequentialInitial || role === 'explorer',
-      claimInterventions: true, resume: canResume,
+      claimInterventions: !sequentialInitial, resume: canResume, // sequential round 1 = initial positions: no interventions before both exist
       prompt: (turnId, claimed) => {
         appendEvent(this.db, d.id, 'turn_context', 'controller', { role, turn_id: turnId, brief_version: d.brief_version, resumed: canResume, peer_turns: newPeer.map((x) => x.id) }, turnId);
         if (sequentialInitial && role === 'analyst') return initialPrompt({ role, brief, inputs, language: lang, marker });
@@ -461,6 +468,18 @@ export class Controller {
     if (ok && getDiscussion(this.db, d.id).state === 'FINALIZING') transition(this.db, d.id, 'complete', { actor: 'controller' });
     return false;
   }
+}
+
+/**
+ * A non-complete attempt that may already have been processed by the provider (UNKNOWN, or any
+ * failed/cancelled/partial attempt after submission) blocks its slot until the owner acknowledges it.
+ * Prevents silent re-submission of a provider turn (PROTOCOL.md: UNKNOWN is never retried automatically).
+ */
+export function needsAck(r: TurnRow): boolean {
+  const m = JSON.parse(r.metadata_json ?? '{}') as { acknowledged?: number; submitted?: number };
+  if (m.acknowledged) return false;
+  if (r.status === 'unknown') return true;
+  return ['failed', 'cancelled', 'partial'].includes(r.status) && m.submitted === 1;
 }
 
 /** Codex strict schemas make optional `revision` nullable; drop those nulls before validating (nothing else). */
