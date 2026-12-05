@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { get, post, del, setCsrf, type Discussion } from './api.ts';
+import { get, post, del, patch, setCsrf, type Discussion } from './api.ts';
+import { Icon, type IconName } from './icons.tsx';
 import { usePath, match, linkProps, navigate } from './router.ts';
-import { ErrorNotice, Loading } from './ui.tsx';
+import { ErrorNotice, Loading, STATE_LABEL } from './ui.tsx';
 import { Setup } from './views/Setup.tsx';
 import { Studio } from './views/Studio.tsx';
 import { Configure } from './views/Configure.tsx';
@@ -17,29 +18,43 @@ export function applyTheme(t: Theme) { document.documentElement.dataset.theme = 
 
 function Login({ onDone, setupRequired }: { onDone: () => void; setupRequired: boolean }) {
   const [pw, setPw] = useState(''); const [err, setErr] = useState<unknown>(); const [busy, setBusy] = useState(false);
-  if (setupRequired) return <main id="main"><h1>Welcome to Levuvo Dialectic</h1>
-    <div className="card"><p>No owner passphrase is set yet. On the server, run:</p><pre>npm run server -- set-password</pre>
-      <p className="muted">The passphrase is read from standard input and never shown here. Then reload this page.</p></div></main>;
-  return <main id="main"><h1>Sign in</h1>
-    <form className="card" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(undefined);
-      try { const r = await post<{ csrf: string }>('/api/session', { password: pw }); setCsrf(r.csrf); setPw(''); onDone(); } catch (x) { setErr(x); } finally { setBusy(false); } }}>
-      <label htmlFor="pw">Owner passphrase</label>
-      <input id="pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required />
-      <ErrorNotice error={err} />
-      <div className="row end"><button className="primary" disabled={busy || !pw}>Sign in</button></div>
-    </form></main>;
+  return <main id="main" className="auth"><div className="panel">
+    <span className="brand"><BrandMark />Levuvo Dialectic</span>
+    {setupRequired ? <><h1>Welcome</h1><p>No owner passphrase is set yet. On the server, run:</p><pre>npm run server -- set-password</pre>
+      <p className="muted">The passphrase is read from standard input and never shown here. Then reload this page.</p></>
+      : <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(undefined);
+        try { const r = await post<{ csrf: string }>('/api/session', { password: pw }); setCsrf(r.csrf); setPw(''); onDone(); } catch (x) { setErr(x); } finally { setBusy(false); } }}>
+        <h1>Sign in</h1><p className="muted" style={{ marginTop: 0 }}>Private research workspace for one owner.</p>
+        <label htmlFor="pw">Owner passphrase</label>
+        <input id="pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required />
+        <ErrorNotice error={err} />
+        <button className="primary" style={{ width: '100%', marginTop: 16 }} disabled={busy || !pw}>Sign in</button>
+      </form>}
+  </div></main>;
 }
 
-function Nav({ open, onNavigate, onSignOut }: { open: boolean; onNavigate: () => void; onSignOut: () => void }) {
+export const BrandMark = () => <span className="brand-mark" aria-hidden="true"><i /><i /></span>;
+const DOT: Record<string, string> = { DEBATE: 'live', INITIAL: 'live', REVEAL: 'live', PREFLIGHT: 'live', FINALIZING: 'live', PAUSING: 'warn', PAUSED: 'warn', INTERRUPTING: 'warn', BLOCKED: 'fail', FAILED: 'fail', COMPLETED: 'ok' };
+
+function Sidebar({ onNavigate, onSignOut, onCollapse, theme, onTheme }: { onNavigate: () => void; onSignOut: () => void; onCollapse: () => void; theme: Theme; onTheme: () => void }) {
   const path = usePath();
   const [recent, setRecent] = useState<Discussion[]>([]);
   useEffect(() => { get<{ discussions: Discussion[] }>('/api/discussions').then((r) => setRecent(r.discussions.slice(0, 8)), () => {}); }, [path]);
-  const L = ({ to, children }: { to: string; children: ReactNode }) => <a {...linkProps(to)} onClickCapture={onNavigate} aria-current={path === to ? 'page' : undefined}>{children}</a>;
-  return <nav id="nav" className={`side ${open ? 'open' : ''}`} aria-label="Main">
-    <L to="/">Studio</L><L to="/library">Library</L><L to="/setup">Setup</L><L to="/status">Status</L><L to="/settings">Settings</L>
-    <h3 className="muted" style={{ fontSize: 13, marginTop: 24 }}>Recent</h3>
-    <button className="link show-narrow" onClick={onSignOut} style={{ margin: '8px 10px' }}>Sign out</button>
-    <div className="recent">{recent.length ? recent.map((d) => <L key={d.id} to={`/d/${d.id}`}>{d.title || 'Untitled'}</L>) : <small className="muted">No discussions yet</small>}</div>
+  const L = ({ to, icon, children }: { to: string; icon: IconName; children: ReactNode }) => <a {...linkProps(to)} onClickCapture={onNavigate} aria-current={path === to ? 'page' : undefined}><Icon name={icon} />{children}</a>;
+  const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  return <nav id="nav" className="sidebar" aria-label="Main">
+    <div className="side-head"><a {...linkProps('/')} onClickCapture={onNavigate} className="brand"><BrandMark />Dialectic</a>
+      <button className="ghost icon-btn side-collapse" onClick={onCollapse} aria-label="Hide sidebar" title="Hide sidebar"><Icon name="sidebar" /></button></div>
+    <button className="side-new" onClick={() => { onNavigate(); navigate('/'); }}><Icon name="plus" />New discussion</button>
+    <div className="side-nav"><L to="/" icon="studio">Studio</L><L to="/library" icon="library">Library</L><L to="/setup" icon="setup">Setup</L><L to="/status" icon="status">Status</L><L to="/settings" icon="settings">Settings</L></div>
+    <h2 className="eyebrow side-section">Recent</h2>
+    <div className="recent">{recent.length ? recent.map((d) => <a key={d.id} {...linkProps(`/d/${d.id}`)} onClickCapture={onNavigate} aria-current={path.startsWith(`/d/${d.id}`) ? 'page' : undefined} title={d.title}>
+      <span className={`dot ${DOT[d.state] ?? ''}`} aria-hidden="true" /><span className="t">{d.title || 'Untitled'}</span><span className="sr-only"> ({STATE_LABEL[d.state] ?? d.state})</span></a>)
+      : <small className="muted" style={{ padding: '0 10px' }}>No discussions yet</small>}</div>
+    <div className="side-foot">
+      <button className="quiet" onClick={onTheme} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}><Icon name={dark ? 'sun' : 'moon'} />{dark ? 'Light' : 'Dark'}</button>
+      <span className="spacer" />
+      <button className="quiet" onClick={onSignOut}><Icon name="logout" />Sign out</button></div>
   </nav>;
 }
 
@@ -58,27 +73,38 @@ function Routes() {
   return <div><h1>Not found</h1><a {...linkProps('/')}>Back to Studio</a></div>;
 }
 
-/** Below 850 px the nav is an overlay; above it the menu button collapses/expands the side column (F-073). */
-const narrow = () => window.innerWidth <= 850;
+/** Below 860 px the sidebar is a drawer; above it, it can be hidden (remembered) and brought back from the top bar (F-073). */
+const narrow = () => window.innerWidth <= 860;
 
 export function App() {
   const [state, setState] = useState<{ authenticated: boolean; setup_required: boolean } | null>(null);
-  const [err, setErr] = useState<unknown>(); const [navOpen, setNavOpen] = useState(false); const [navHidden, setNavHidden] = useState(() => !!localStorage.getItem('dlx-nav-hidden'));
+  const [err, setErr] = useState<unknown>(); const [drawer, setDrawer] = useState(false); const [collapsed, setCollapsed] = useState(() => !!localStorage.getItem('dlx-nav-hidden'));
+  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('dlx-theme') as Theme) ?? 'system');
   const signOut = async () => { await del('/api/session').catch(() => {}); setCsrf(null); void check(); };
   const check = () => get<{ authenticated: boolean; csrf: string | null; setup_required: boolean }>('/api/session').then((s) => { setCsrf(s.csrf); setState(s); }, setErr);
-  useEffect(() => { applyTheme((localStorage.getItem('dlx-theme') as Theme) ?? 'system'); void check(); }, []);
-  useEffect(() => { if (state?.authenticated) get<{ preferences: { theme: Theme } }>('/api/preferences').then((p) => applyTheme(p.preferences.theme), () => {}); }, [state?.authenticated]);
+  useEffect(() => { applyTheme(theme); void check(); }, []); // eslint-disable-line
+  useEffect(() => { if (state?.authenticated) get<{ preferences: { theme: Theme } }>('/api/preferences').then((p) => { applyTheme(p.preferences.theme); setTheme(p.preferences.theme); }, () => {}); }, [state?.authenticated]);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   if (err) return <main><ErrorNotice error={err} /></main>;
   if (!state) return <main><Loading /></main>;
-  if (!state.authenticated) return <><header className="top"><span className="brand">levuvo dialectic</span></header><Login onDone={check} setupRequired={state.setup_required} /></>;
+  if (!state.authenticated) return <Login onDone={check} setupRequired={state.setup_required} />;
+  const toggleTheme = () => { const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches); const t: Theme = dark ? 'light' : 'dark';
+    applyTheme(t); setTheme(t); void patch('/api/preferences', { theme: t }).catch(() => {}); };
+  const setColl = (v: boolean) => { localStorage.setItem('dlx-nav-hidden', v ? '1' : ''); setCollapsed(v); };
   return <>
     <a className="skip" href="#main">Skip to content</a>
-    <header className="top">
-      <div className="row"><button className="menu-btn" aria-expanded={narrow() ? navOpen : !navHidden} aria-controls="nav" onClick={() => { if (narrow()) setNavOpen(!navOpen); else { localStorage.setItem('dlx-nav-hidden', navHidden ? '' : '1'); setNavHidden(!navHidden); } }}>☰<span className="sr-only">Menu</span></button>
-        <a {...linkProps('/')} className="brand" style={{ color: 'inherit', textDecoration: 'none' }}>levuvo dialectic</a></div>
-      <div className="row"><button onClick={() => navigate('/')} aria-label="New discussion">+<span className="hide-narrow"> New discussion</span></button>
-        <button className="hide-narrow" onClick={signOut}>Sign out</button></div>
-    </header>
-    <div className={`shell ${navHidden ? 'navless' : ''}`}><Nav open={navOpen} onNavigate={() => setNavOpen(false)} onSignOut={signOut} /><main id="main" tabIndex={-1}><Routes /></main></div>
+    <div className={`app ${collapsed ? 'collapsed' : ''} ${drawer ? 'drawer' : ''}`}>
+      <Sidebar onNavigate={() => setDrawer(false)} onSignOut={signOut} onCollapse={() => setColl(true)} theme={theme} onTheme={toggleTheme} />
+      <div className="scrim" onClick={() => setDrawer(false)} aria-hidden="true" />
+      <div style={{ minWidth: 0 }}>
+        <header className="topbar">
+          <button className="ghost icon-btn menu-btn" aria-expanded={narrow() ? drawer : !collapsed} aria-controls="nav" onClick={() => { if (narrow()) setDrawer(!drawer); else setColl(false); }}><Icon name="menu" /><span className="sr-only">Menu</span></button>
+          <a {...linkProps('/')} className="brand"><BrandMark />Dialectic</a>
+          <span className="spacer" />
+          <button className="ghost icon-btn" onClick={() => navigate('/')} aria-label="New discussion"><Icon name="plus" /></button>
+        </header>
+        <main id="main" tabIndex={-1}><Routes /></main>
+      </div>
+    </div>
   </>;
 }

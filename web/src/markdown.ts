@@ -32,10 +32,15 @@ md.block.ruler.before('fence', 'math_block', (state, start, end, silent) => {
   if (silent) return true;
   const tok = state.push('math_block', 'div', 0); tok.content = content; tok.map = [start, line + 1];
   state.line = line + 1; return true;
-});
+}, { alt: ['paragraph', 'reference', 'blockquote', 'list'] });
 md.inline.ruler.after('escape', 'math_inline', (state, silent) => {
   const s = state.src; const p = state.pos;
   let open = '', close = '';
+  if (s.startsWith('$$', p)) { // inline $$…$$ → display math
+    const e = s.indexOf('$$', p + 2); if (e <= p + 2) return false;
+    if (!silent) { const t = state.push('math_inline_display', 'div', 0); t.content = s.slice(p + 2, e); }
+    state.pos = e + 2; return true;
+  }
   if (s[p] === '$' && s[p + 1] !== '$') { open = '$'; close = '$'; } else if (s.startsWith('\\(', p)) { open = '\\('; close = '\\)'; } else return false;
   const startC = p + open.length; const endC = s.indexOf(close, startC);
   if (endC < 0 || endC === startC) return false;
@@ -46,6 +51,7 @@ md.inline.ruler.after('escape', 'math_inline', (state, silent) => {
 });
 md.renderer.rules.math_block = (tokens, i) => `<div class="math">${renderMath(tokens[i]!.content, true)}</div>`;
 md.renderer.rules.math_inline = (tokens, i) => renderMath(tokens[i]!.content, false);
+md.renderer.rules.math_inline_display = (tokens, i) => `<span class="math math-display">${renderMath(tokens[i]!.content, true)}</span>`;
 const defaultLink = md.renderer.rules.link_open ?? ((t, i, o, _e, self) => self.renderToken(t, i, o));
 md.renderer.rules.link_open = (tokens, i, o, e, self) => { tokens[i]!.attrSet('rel', 'noopener noreferrer nofollow'); tokens[i]!.attrSet('target', '_blank'); return defaultLink(tokens, i, o, e, self); };
 

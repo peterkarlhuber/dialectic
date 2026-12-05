@@ -43,7 +43,9 @@ export interface Brief { version: number; original_prompt: string; objective: st
 export interface SessionConfig { profile: string; mode: 'fixed' | 'adaptive' | 'manual'; initial_mode: 'independent' | 'sequential'; max_rounds: number; max_active_ms: number; final_reserve_ms: number;
   final_review: boolean; observer_interval: 1 | 2 | 3 | 5 | 'final';
   roles: { analyst: RoleCfg; explorer: RoleCfg; observer: RoleCfg & { final_effort: string } }; tools: { web: boolean; read_inputs: boolean; python: boolean; write_artifacts: boolean } }
-export interface RoleCfg { provider: 'openai' | 'anthropic'; model: string; effort: string; prompt_version: string }
+export type Provider = 'openai' | 'anthropic';
+export type Auth = 'subscription' | 'api';
+export interface RoleCfg { provider: Provider; auth?: Auth; model: string; effort: string; prompt_version: string }
 export interface Intervention { id: string; target: string; text: string; timing: string; status: string; created_at: string; kind?: string; revision?: number; revises_id?: string | null;
   ref?: { item_id: string; revision: number; action: string; title: string } | null }
 export interface Snapshot { discussion: Discussion; brief: Brief; config: { session: SessionConfig; preset: string | null } | null; config_errors: string[]; interventions: Intervention[]; allowed_actions: string[]; awaiting_next: boolean; revealed: boolean; cursor: number }

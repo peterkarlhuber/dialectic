@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { renderMarkdown } from './markdown.ts';
 import { ApiError } from './api.ts';
+import { RoleMark } from './icons.tsx';
 
 export function Markdown({ text, className }: { text: string; className?: string }) {
   return <div className={`md ${className ?? ''}`} dangerouslySetInnerHTML={{ __html: renderMarkdown(text) }} />;
@@ -16,10 +17,14 @@ export function Loading({ what = 'Loading' }: { what?: string }) { return <p cla
 export function Empty({ children }: { children: ReactNode }) { return <p className="muted">{children}</p>; }
 
 export const ROLE_LABEL: Record<string, string> = { analyst: 'Analyst', explorer: 'Explorer', observer: 'Observer', owner: 'You', controller: 'System', system: 'System' };
-export const ROLE_ICON: Record<string, string> = { analyst: '◆', explorer: '✶', observer: '◎', owner: '●', controller: '·', system: '·' };
 export function RoleTag({ role, provider }: { role: string; provider?: string }) {
-  return <strong className={`role-${role}`}><span aria-hidden="true">{ROLE_ICON[role] ?? '·'} </span>{ROLE_LABEL[role] ?? role}{provider ? <small className="muted"> · {provider}</small> : null}</strong>;
+  return <span className="row" style={{ gap: 8, display: 'inline-flex' }}><RoleMark role={role} size={24} /><strong className={`role-name role-${role}`}>{ROLE_LABEL[role] ?? role}</strong>{provider ? <small className="muted">{provider}</small> : null}</span>;
 }
+
+/** "OpenAI · gpt-6.2-sol · high" — provider and model belong to the role's configuration, never to the role itself. */
+export const PROVIDER_NAME: Record<string, string> = { openai: 'OpenAI', anthropic: 'Anthropic' };
+export const AUTH_NAME: Record<string, string> = { 'openai:subscription': 'ChatGPT subscription', 'openai:api': 'OpenAI API key', 'anthropic:subscription': 'Claude subscription', 'anthropic:api': 'Anthropic API key' };
+export const agentLine = (r?: { provider: string; model: string; effort?: string; auth?: string }) => !r ? '' : [PROVIDER_NAME[r.provider] ?? r.provider, r.model || 'CLI default model', r.effort].filter(Boolean).join(' · ') + ((r.auth ?? 'subscription') === 'api' ? ' · API' : '');
 
 /** Async loader with error + reload. */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): { data: T | undefined; error: unknown; reload: () => void; loading: boolean } {

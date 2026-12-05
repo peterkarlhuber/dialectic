@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError, get, post, del, type Discussion, type Turn } from '../api.ts';
 import { linkProps, navigate } from '../router.ts';
 import { ErrorNotice, Loading, Markdown } from '../ui.tsx';
+import { Icon } from '../icons.tsx';
 
 function Modal({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null); const prev = useRef<Element | null>(null);
@@ -39,12 +40,12 @@ export function BranchDialog({ id, origin, turns, onClose }: { id: string; origi
     <p>Origin: <strong>{origin.type === 'discussion' ? 'this whole discussion' : `${origin.type} ${'label' in origin && origin.label ? `“${origin.label}”` : origin.id}`}</strong>. The branch is a fresh draft with its own sessions, notebook and reports. The context below is copied now and never changes later, even if this discussion is edited or deleted.</p>
     <fieldset><legend>Context to carry over</legend>
       {([['minimal', 'Minimal — only the origin'], ['relevant', 'Relevant — origin, pinned and linked items, latest report summary, files'], ['complete', 'Complete — all notebook items, all messages, report summary, files'], ['custom', 'Custom — choose below']] as const)
-        .map(([k, l]) => <label key={k} className="row" style={{ fontWeight: 400 }}><input type="radio" name="preset" style={{ width: 'auto' }} checked={preset === k} onChange={() => { setPreset(k); setPv(null); }} />{l}</label>)}</fieldset>
+        .map(([k, l]) => <label key={k} className="check"><input type="radio" name="preset" checked={preset === k} onChange={() => { setPreset(k); setPv(null); }} />{l}</label>)}</fieldset>
     {preset === 'custom' && <div className="card" style={{ maxHeight: 220, overflow: 'auto' }}>
-      <strong>Notebook items</strong>{items.map((i) => <label key={i.id} className="row" style={{ fontWeight: 400 }}><input type="checkbox" style={{ width: 'auto' }} checked={sel.item_ids.includes(i.id)} onChange={() => toggle('item_ids', i.id)} />{i.id} · {i.title}</label>)}
-      <strong>Messages</strong>{debate.map((t) => <label key={t.id} className="row" style={{ fontWeight: 400 }}><input type="checkbox" style={{ width: 'auto' }} checked={sel.turn_ids.includes(t.id)} onChange={() => toggle('turn_ids', t.id)} />{t.role} · round {t.round}</label>)}
-      <strong>Files</strong>{atts.map((a) => <label key={a.id} className="row" style={{ fontWeight: 400 }}><input type="checkbox" style={{ width: 'auto' }} checked={sel.attachment_ids.includes(a.id)} onChange={() => toggle('attachment_ids', a.id)} />{a.name}</label>)}
-      <label className="row" style={{ fontWeight: 400 }}><input type="checkbox" style={{ width: 'auto' }} checked={sel.report} onChange={() => { setPv(null); setSel((s) => ({ ...s, report: !s.report })); }} />Latest report summary</label></div>}
+      <strong>Notebook items</strong>{items.map((i) => <label key={i.id} className="check"><input type="checkbox" checked={sel.item_ids.includes(i.id)} onChange={() => toggle('item_ids', i.id)} />{i.id} · {i.title}</label>)}
+      <strong>Messages</strong>{debate.map((t) => <label key={t.id} className="check"><input type="checkbox" checked={sel.turn_ids.includes(t.id)} onChange={() => toggle('turn_ids', t.id)} />{t.role} · round {t.round}</label>)}
+      <strong>Files</strong>{atts.map((a) => <label key={a.id} className="check"><input type="checkbox" checked={sel.attachment_ids.includes(a.id)} onChange={() => toggle('attachment_ids', a.id)} />{a.name}</label>)}
+      <label className="check"><input type="checkbox" checked={sel.report} onChange={() => { setPv(null); setSel((s) => ({ ...s, report: !s.report })); }} />Latest report summary</label></div>}
     <label htmlFor="bt">Title (optional)</label><input id="bt" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
     <label htmlFor="bp">New question or direction (optional)</label><textarea id="bp" rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
     <ErrorNotice error={err} />
@@ -66,18 +67,18 @@ export function DiscoveryActions({ d, onChanged, onBranch }: { d: Discussion; on
   const run = (f: () => Promise<unknown>) => { setBusy(true); setErr(undefined); f().then(() => { setDlg(null); onChanged(); }, setErr).finally(() => setBusy(false)); };
   const b = branchInfo?.branch;
   return <div>
-    {b && <div className="notice"><small>Branched from {b.parent_exists ? <a {...linkProps(`/d/${b.parent_original_id}`)}>“{b.parent_title}”</a> : <>“{b.parent_title}” <span className="chip warn">parent deleted</span></>}
+    {b && <div className="notice"><small><Icon name="branch" size={14} /> Branched from {b.parent_exists ? <a {...linkProps(`/d/${b.parent_original_id}`)}>“{b.parent_title}”</a> : <>“{b.parent_title}” <span className="chip warn">parent deleted</span></>}
       {' '}· origin {b.origin_type}{b.origin_id ? ` ${b.origin_id.length > 12 ? b.origin_id.slice(0, 8) : b.origin_id}` : ''}{b.origin_revision ? ` r${b.origin_revision}` : ''} · context {b.context_preset} · snapshot {b.snapshot_verified ? 'verified' : <span className="chip fail">checksum mismatch</span>}</small></div>}
     {d.archived_at && <div className="notice warn">This discussion is archived. It is hidden from the library until restored.</div>}
-    <div className="row" aria-label="Discussion actions">
-      {d.state !== 'DRAFT' && <button disabled={busy} onClick={onBranch}>Branch…</button>}
-      {d.state === 'COMPLETED' && !d.archived_at && <button disabled={busy} onClick={() => setDlg('reopen')}>Reopen…</button>}
-      {!d.archived_at ? <button disabled={busy || active} onClick={() => run(() => post(`/api/discussions/${d.id}/archive`, { expected_version: d.version }))}>Archive</button>
-        : <button disabled={busy} onClick={() => run(() => post(`/api/discussions/${d.id}/restore`, { expected_version: d.version }))}>Restore from archive</button>}
-      <button className="danger" disabled={busy || active} onClick={() => { setTyped(''); setDelPv(null); setDlg('delete'); get<NonNullable<typeof delPv>>(`/api/discussions/${d.id}/delete-preview`).then(setDelPv, setErr); }}>Delete…</button>
+    <div className="row" aria-label="Discussion actions" style={{ gap: 2, marginLeft: -8 }}>
+      {d.state !== 'DRAFT' && <button className="quiet" disabled={busy} onClick={onBranch}><Icon name="branch" size={14} />Branch…</button>}
+      {d.state === 'COMPLETED' && !d.archived_at && <button className="quiet" disabled={busy} onClick={() => setDlg('reopen')}><Icon name="refresh" size={14} />Reopen…</button>}
+      {!d.archived_at ? <button className="quiet" disabled={busy || active} onClick={() => run(() => post(`/api/discussions/${d.id}/archive`, { expected_version: d.version }))}><Icon name="archive" size={14} />Archive</button>
+        : <button className="quiet" disabled={busy} onClick={() => run(() => post(`/api/discussions/${d.id}/restore`, { expected_version: d.version }))}>Restore from archive</button>}
+      <button className="quiet" disabled={busy || active} onClick={() => { setTyped(''); setDelPv(null); setDlg('delete'); get<NonNullable<typeof delPv>>(`/api/discussions/${d.id}/delete-preview`).then(setDelPv, setErr); }}>Delete…</button>
     </div>
     {branchInfo && branchInfo.children.length > 0 && <p><small className="muted">Branches: {branchInfo.children.map((c, i) => <span key={c.id}>{i ? ', ' : ''}<a {...linkProps(`/d/${c.id}`)}>{c.title}</a></span>)}</small></p>}
-    {active && <p><small className="muted">Pause or end the discussion to archive or delete it.</small></p>}
+    
     {!dlg && <ErrorNotice error={err} />}
     <Modal open={dlg === 'reopen'} title="Reopen this completed discussion" onClose={() => setDlg(null)}>
       <p>The debate continues in a new epoch with fresh agent sessions. The agents get the full earlier transcript and their workspace files. All existing reports and the {d.completed_rounds} completed round(s) are kept. A new final report is written at the end.</p>

@@ -4,6 +4,7 @@
 import { statfsSync, statSync, existsSync, readFileSync } from 'node:fs';
 import { type Db, now } from './db.ts';
 import { loadSetup } from './setup.ts';
+import { connections } from './connections.ts';
 import { listBackups } from './backup.ts';
 import { MIGRATIONS } from './migrations.ts';
 import { sanitize } from '../../poc/src/redact.ts';
@@ -52,9 +53,10 @@ export function systemStatus(db: Db, o: StatusOptions = {}) {
     version: APP_VERSION,
     generated_at: now(),
     server: { uptime_s: Math.round((Date.now() - STARTED) / 1000), node: process.version, schema_version: schema, app_schema_version: MIGRATIONS.length },
-    setup: { checked_at: setup.checked_at, ready: setup.ready, failing: setup.checks.filter((c) => c.status === 'fail').map((c) => ({ id: c.id, label: c.label, detail: c.detail, action: c.action })),
+    setup: { checked_at: setup.checked_at, ready: setup.ready, failing: setup.checks.filter((c) => c.status === 'fail' && !c.optional).map((c) => ({ id: c.id, label: c.label, detail: c.detail, action: c.action })),
       unknown: setup.checks.filter((c) => c.status === 'unknown').map((c) => ({ id: c.id, label: c.label, detail: c.detail, action: c.action })) },
     providers: [providerSignal('openai'), providerSignal('anthropic')],
+    connections: connections(db).map((c) => ({ path: c.path, label: c.label, state: c.state, used_by: c.used_by, key_hint: c.key_hint })),
     attention: attention.map((d) => ({ ...d, block_reason: d.block_reason ? sanitize(d.block_reason, 500) : null })),
     recent_errors: errors,
     recovery: recovery ? JSON.parse(recovery.json) as { at: string; unknown_turns: number; reaped_containers: number } : null,

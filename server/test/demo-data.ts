@@ -21,7 +21,7 @@ Für $f(n) = n^2 + n + 41$ habe ich alle Werte für $n = 0 \\dots 39$ berechnet 
 | 39 | 1601 | ✓ |
 | 40 | 1681 | ✗ (= 41²) |
 
-Bei $n = 40$ gilt $f(40) = 40^2 + 40 + 41 = 41^2$. Das Polynom liefert also **nicht immer** Primzahlen. Allgemein ist $f(41k) $ durch 41 teilbar.
+Bei $n = 40$ gilt $f(40) = 40^2 + 40 + 41 = 41^2$. Das Polynom liefert also **nicht immer** Primzahlen. Allgemein ist $f(41k)$ durch 41 teilbar.
 
 **These:** Kein nichtkonstantes Polynom mit ganzzahligen Koeffizienten liefert für alle $n$ Primzahlen.`, { insights: ['f(n) prim für n = 0…39', 'f(40) = 41²'], issues: ['Warum gerade 40 aufeinanderfolgende Primzahlen?'] }),
   turn(`## Beweis der allgemeinen Aussage

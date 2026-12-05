@@ -35,12 +35,15 @@ const LABEL = `(() => { const add = () => { if (document.getElementById('dlx-sam
   d.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:99999;font:600 11px/1.2 system-ui,sans-serif;padding:4px 8px;border-radius:6px;background:rgba(120,53,15,.92);color:#fff;pointer-events:none';
   document.body.appendChild(d); }; if (document.body) add(); else document.addEventListener('DOMContentLoaded', add); })()`;
 
-const ROLE_MODELS = { analyst: { model: 'example-codex-model' }, explorer: { model: 'example-claude-model' }, observer: { provider: 'anthropic', model: 'example-claude-model' } };
+const ROLE_MODELS = { analyst: { provider: 'openai', auth: 'subscription', model: 'gpt-6.2-sol', effort: 'high' }, explorer: { provider: 'anthropic', auth: 'subscription', model: 'opus', effort: 'high' },
+  observer: { provider: 'anthropic', auth: 'subscription', model: 'sonnet', effort: 'medium', final_effort: 'high' } };
 
 async function main() {
   const srv = await startUiServer(0, 0, { script: demoScript({ agentDelayMs: 40, observerDelayMs: 40 }) });
   const { db, controller: c, store } = srv;
   patchPreferences(db, { roles: ROLE_MODELS } as Any);
+  // Sample: an Anthropic API key is "stored" (only the 4-character hint exists in the database; no key anywhere).
+  db.prepare("INSERT INTO preferences (key, json) VALUES ('connections', ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json").run(JSON.stringify({ 'anthropic:api': { hint: '…x7Qa', configured_at: new Date().toISOString() } }));
   const runner = srv.runner as Any;
 
   const make = (prompt: string, o: { profile?: string; objective?: string; title?: string; cfg?: (c: SessionConfig) => void }) => {
@@ -95,6 +98,12 @@ async function main() {
   await shot('UJ-03', 'studio', 'Discovery Studio with a typed question', async (p) => { await go('/', '#prompt')(p); await p.fill('#prompt', MAIN_PROMPT); });
   await shot('UJ-04', 'brief', 'Discussion brief: original prompt, objective and direction', async (p) => { await go(`/d/${d1}`, 'main')(p); const b = p.locator('button[role="tab"]:has-text("Direction"), summary:has-text("Direction"), button:has-text("Direction")').first(); if (await b.count()) await b.click().catch(() => {}); });
   await shot('UJ-05', 'configuration', 'Agent and session configuration (draft)', go(`/d/${draft}/config`, 'main'));
+  await shot('UJ-05', 'agents-swapped', 'Swap Analyst ↔ Explorer: the Analyst now uses Anthropic, the Explorer OpenAI', async (p) => {
+    await go(`/d/${draft}/config`, 'section.agent')(p); await p.click('button:has-text("Swap Analyst")'); await p.locator('.agents').scrollIntoViewIfNeeded(); });
+  await shot('UJ-05', 'mixed-auth', 'Mixed sign-in: Explorer on the Anthropic API key (billed per use, shown before start), others on subscriptions', async (p) => {
+    await go(`/d/${draft}/config`, 'section.agent')(p); await p.click('section.agent.explorer button:has-text("API key")');
+    await p.locator('[aria-label="Billing"]').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 120)); });
+  await shot('UJ-02', 'connections', 'Provider connections: subscription and API-key paths per provider (key shown only as a hint)', async (p) => { await go('/settings', '#connections')(p); await p.locator('#connections').scrollIntoViewIfNeeded(); });
   await shot('UJ-07', 'workspace', 'Research workspace: debate stream after the reveal', async (p) => { await go(`/d/${d1}`, 'article.msg')(p); await p.locator('article.msg').nth(2).scrollIntoViewIfNeeded(); });
   await shot('UJ-07', 'files', 'Files published by the agents (versioned)', async (p) => { await go(`/d/${d1}`, 'article.msg')(p); await p.click('button[role="tab"]:has-text("Files")'); await p.waitForTimeout(300); });
   await shot('UJ-08', 'notebook', 'Living Knowledge Notebook', go(`/d/${d1}/notebook`, 'main h2'));
@@ -109,11 +118,15 @@ async function main() {
   // Live moments: start the branch discussion and photograph its states.
   const live = br;
   const cfgLive = draftConfig(db, 'balanced', 'mathematics'); cfgLive.observer_interval = 1; cfgLive.final_review = true; cfgLive.max_rounds = 4; cfgLive.mode = 'fixed';
+  // Both debaters on Anthropic with different models and sign-in methods; Observer on OpenAI (all combinations are allowed).
+  Object.assign(cfgLive.roles.analyst, { provider: 'anthropic', auth: 'subscription', model: 'opus', effort: 'high' });
+  Object.assign(cfgLive.roles.explorer, { provider: 'anthropic', auth: 'api', model: 'sonnet', effort: 'high' });
+  Object.assign(cfgLive.roles.observer, { provider: 'openai', auth: 'subscription', model: 'gpt-6.1-terra', effort: 'medium', final_effort: 'high' });
   saveConfig(db, live, cfgLive, { actor: 'owner', preset: 'balanced' });
   startGate(db, live); transition(db, live, 'start', { actor: 'owner' }); c.kick(live);
   await all(go(`/d/${live}`, 'main'));
   await new Promise((r) => setTimeout(r, 2000));
-  await shot('UJ-06', 'initial', 'Independent initial analysis (positions hidden until both are committed)');
+  await shot('UJ-06', 'initial', 'Independent initial analysis (positions hidden until both are committed)', async (p) => { await p.locator('.pair').scrollIntoViewIfNeeded().catch(() => {}); });
   // Wait until the Observer runs in the background while a debate turn runs at the same time.
   const deadline = Date.now() + 60_000;
   for (;;) {
