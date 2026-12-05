@@ -21,6 +21,7 @@ import { sanitize, sanitizeValue } from '../../poc/src/redact.ts';
 import type { NormalizedEvent, TurnResult } from '../../poc/src/events.ts';
 import type { BlobStore } from './files.ts';
 import type { ProviderRunner, AgentRole, OutputSchema } from './providers.ts';
+import { ClearanceRequired, requireClearance, type ClearanceGuard } from './clearance.ts';
 
 export interface Clock { now(): number }
 export const monotonic: Clock = { now: () => performance.now() };
@@ -37,13 +38,15 @@ export interface ControllerHooks {
   reportRevision?(c: Controller, d: DiscussionRow, cfg: StoredConfig, job: { id: string; payload_json: string }): Promise<boolean>;
 }
 
-export interface ControllerDeps { db: Db; runner: ProviderRunner; store: BlobStore; workspaces: Workspaces; clock?: Clock; perTurnCapMs?: number; hooks?: ControllerHooks; checkpointMs?: number }
+export interface ControllerDeps { db: Db; runner: ProviderRunner; store: BlobStore; workspaces: Workspaces; clock?: Clock; perTurnCapMs?: number; hooks?: ControllerHooks; checkpointMs?: number;
+  /** Production security clearance (A01). Missing → every provider turn is refused (fail closed). */
+  clearance?: ClearanceGuard }
 
 const RUNNING_STATES: State[] = ['PREFLIGHT', 'INITIAL', 'REVEAL', 'DEBATE', 'PAUSING', 'INTERRUPTING', 'FINALIZING'];
 export interface TurnRow extends CommittedTurn { epoch: number; session_id: string | null; error: string | null; started_at: string; active_ms: number }
 
 export class Controller {
-  db: Db; runner: ProviderRunner; store: BlobStore; ws: Workspaces; clock: Clock; perTurnCapMs: number; hooks: ControllerHooks; checkpointMs: number;
+  db: Db; runner: ProviderRunner; store: BlobStore; ws: Workspaces; clock: Clock; perTurnCapMs: number; hooks: ControllerHooks; checkpointMs: number; clearance: ClearanceGuard | undefined;
   private loops = new Map<string, Promise<void>>();
   private again = new Set<string>();
   private aborts = new Map<string, Set<AbortController>>();
@@ -52,6 +55,7 @@ export class Controller {
   constructor(d: ControllerDeps) {
     this.db = d.db; this.runner = d.runner; this.store = d.store; this.ws = d.workspaces;
     this.clock = d.clock ?? monotonic; this.perTurnCapMs = d.perTurnCapMs ?? 20 * 60_000; this.hooks = d.hooks ?? {}; this.checkpointMs = d.checkpointMs ?? 10_000;
+    this.clearance = d.clearance;
   }
 
   // ---------------------------------------------------------------- scheduling
@@ -81,9 +85,9 @@ export class Controller {
 
   private fail(id: string, e: Error): void {
     try {
-      appendEvent(this.db, id, 'controller_error', 'controller', { message: sanitize(e.message, 2000) });
+      appendEvent(this.db, id, 'controller_error', 'controller', { message: sanitize(e.message, 2000), code: e instanceof ClearanceRequired ? e.code : undefined });
       const d = getDiscussion(this.db, id);
-      if (['PREFLIGHT', 'INITIAL', 'REVEAL', 'DEBATE', 'PAUSING', 'PAUSED', 'FINALIZING'].includes(d.state)) this.block(id, `internal error: ${e.message}`);
+      if (['PREFLIGHT', 'INITIAL', 'REVEAL', 'DEBATE', 'PAUSING', 'PAUSED', 'FINALIZING'].includes(d.state)) this.block(id, e instanceof ClearanceRequired ? e.message : `internal error: ${e.message}`);
     } catch { /* journal unavailable: nothing more we can do safely */ }
   }
 
@@ -256,6 +260,8 @@ export class Controller {
   async runAgentTurn(o: { d: DiscussionRow; cfg: StoredConfig; role: AgentRole; round: number; kind: string; prompt: (turnId: string, claimed: Intervention[]) => string;
     schema: OutputSchema | null; deadlineMs: number; published: boolean; claimInterventions: boolean; resume?: boolean; effortOverride?: string }): Promise<TurnRow> {
     const { d, cfg, role } = o;
+    // A01: checked BEFORE the turn row exists, so a refusal is never mistaken for an UNKNOWN provider outcome.
+    await requireClearance(this.clearance);
     const rc = cfg.session.roles[role];
     const turnId = randomUUID();
     const session = this.ensureSession(d, role, rc.provider);
@@ -289,7 +295,9 @@ export class Controller {
         onEvent: (e) => this.journalProviderEvent(d.id, role, turnId, e),
       });
     } catch (e) {
-      outcome = { result: { status: 'unknown', reason: 'unknown', detail: `runner error: ${(e as Error).message}` }, submitted: true };
+      // A refusal before submission (clearance revoked/stale between the two checks) is a clean failure, not UNKNOWN.
+      outcome = e instanceof ClearanceRequired ? { result: { status: 'failed', reason: 'policy', detail: e.message }, submitted: false }
+        : { result: { status: 'unknown', reason: 'unknown', detail: `runner error: ${(e as Error).message}` }, submitted: true };
     } finally {
       this.aborts.get(d.id)?.delete(ac);
     }
@@ -364,7 +372,9 @@ export class Controller {
     const meta = JSON.parse(t.metadata_json ?? '{}') as { reason?: string };
     const d = getDiscussion(this.db, id);
     if (d.state === 'INTERRUPTING' || d.state === 'PAUSING' || d.state === 'FINALIZING') return; // user action wins; step handles it
-    const why = meta.reason === 'auth' ? 'provider login missing or expired — sign in again on the server (official CLI login), then resume'
+    const why = meta.reason === 'policy' ? `refused before submission: ${t.error ?? 'security policy'}`
+      : meta.reason === 'model_mismatch' ? `the provider answered with a different model than configured (substitution refused, output discarded): ${t.error ?? ''}`
+      : meta.reason === 'auth' ? 'provider login missing or expired — sign in again on the server (official CLI login), then resume'
       : meta.reason === 'quota' ? 'provider usage limit reached — resume when your subscription quota is available'
       : meta.reason === 'timeout' ? 'turn reached its time limit'
       : t.status === 'unknown' ? 'provider outcome unknown — review, then resume with acknowledgement to allow a new attempt'

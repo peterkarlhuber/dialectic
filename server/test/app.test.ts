@@ -8,16 +8,17 @@ import { buildApp, type AppConfig } from '../src/app.ts';
 import { setOwnerPassword } from '../src/auth.ts';
 import { appendEvent } from '../src/events.ts';
 import { tempDb, testDeps, seedVerified } from './helpers.ts';
+import { TEST_CLEARANCE, type ClearanceGuard } from '../src/clearance.ts';
 
 const HOST = 'dialectic.test';
 const ORIGIN = 'https://dialectic.test';
 const PW = 'correct horse battery staple';
 const cfg = (o: Partial<AppConfig> = {}): AppConfig => ({ allowedHosts: [HOST], allowedOrigins: [ORIGIN], secureCookie: true, ...o });
 
-function setup(o: Partial<AppConfig> = {}, password = true) {
+function setup(o: Partial<AppConfig> = {}, password = true, clearance?: ClearanceGuard) {
   const { db, path } = tempDb();
   if (password) setOwnerPassword(db, PW);
-  return { db, app: buildApp(db, cfg(o), testDeps(path)) };
+  return { db, app: buildApp(db, cfg(o), { ...testDeps(path), clearance }) };
 }
 
 async function login(app: ReturnType<typeof buildApp>) {
@@ -147,7 +148,7 @@ test('discussions: blank prompt rejected, exact prompt preserved, list/search/sn
 });
 
 test('actions use optimistic concurrency: stale version 409, illegal transition rejected', async () => {
-  const { app, db } = setup();
+  const { app, db } = setup({}, true, TEST_CLEARANCE);
   const c = client(app, await login(app));
   let d = (await c('POST', '/api/discussions', { prompt: 'p' })).json().discussion;
   const noCfg = await c('POST', `/api/discussions/${d.id}/start`, { expected_version: d.version });

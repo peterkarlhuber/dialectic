@@ -1,5 +1,6 @@
 // V0.2 Living Knowledge (W6): AT-021..026, 028, 029, 033..037, 039, 040, 043, 044, 077, 078 with the deterministic
 // FakeRunner. Mock results only — never real-provider evidence.
+import { TEST_CLEARANCE } from '../src/clearance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -30,7 +31,7 @@ function setup(o: { script?: FakeScript; cfg?: (c: SessionConfig) => void; promp
   const store = new BlobStore(join(base, 'blobs'));
   const clock = new FakeClock();
   const runner = new FakeRunner(o.script ?? scripted(undefined, clock));
-  const c = new Controller({ db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
+  const c = new Controller({ clearance: TEST_CLEARANCE, db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
   const d = createWithBrief(db, store, { prompt: o.prompt ?? 'Is n^2+n+41 always prime?', language: 'de' }, [], 'owner');
   const cfg = draftConfig(db, 'quick'); cfg.observer_interval = 'final'; cfg.final_review = false; o.cfg?.(cfg); // direct synthesis unless a test opts into reviews (w7.test.ts)
   saveConfig(db, d.id, cfg, { actor: 'owner', preset: 'quick' });

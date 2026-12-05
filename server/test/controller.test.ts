@@ -1,6 +1,7 @@
 // Controller tests with the deterministic FakeRunner (no provider): T-STATE, T-LIMIT, T-QUEUE, T-ISOLATION
 // (controller part), T-SCHEMA (notebook), AT-007..016, 018, 020, 030, 032, 041, 042, 081. These are mock
 // results and never count as real-provider evidence.
+import { TEST_CLEARANCE } from '../src/clearance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -28,7 +29,7 @@ function setup(o: { script?: FakeScript; cfg?: (c: SessionConfig) => void; clock
   const store = new BlobStore(join(base, 'blobs'));
   const clock = o.clock ?? new FakeClock();
   const runner = new FakeRunner(o.script ?? scripted(undefined, clock));
-  const c = new Controller({ db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
+  const c = new Controller({ clearance: TEST_CLEARANCE, db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
   const d = createWithBrief(db, store, { prompt: o.prompt ?? 'Is n^2+n+41 always prime?', language: 'de' }, [{ name: 'data.csv', data: Buffer.from('n,v\n1,43\n') }], 'owner');
   const cfg = draftConfig(db, 'quick'); cfg.observer_interval = 'final'; cfg.final_review = false; o.cfg?.(cfg); // direct synthesis unless a test opts into reviews (w7.test.ts)
   saveConfig(db, d.id, cfg, { actor: 'owner', preset: 'quick' });
@@ -188,7 +189,7 @@ test('AT-081/T-STATE: restart recovery marks in-flight turns UNKNOWN and blocks;
   startGate(x.db, x.id); transition(x.db, x.id, 'start', { actor: 'owner' }); x.c.kick(x.id);
   while (turnRows(x.db, x.id).length < 4) await new Promise((r) => setTimeout(r, 5));
   // Simulate a crash: a fresh controller over the same DB while the old in-memory loop is discarded.
-  const c2 = new Controller({ db: x.db, runner: new FakeRunner(scripted()), store: x.store, workspaces: x.c.ws, hooks: observerHooks, clock: x.clock, perTurnCapMs: 60_000 });
+  const c2 = new Controller({ clearance: TEST_CLEARANCE, db: x.db, runner: new FakeRunner(scripted()), store: x.store, workspaces: x.c.ws, hooks: observerHooks, clock: x.clock, perTurnCapMs: 60_000 });
   const r = c2.recover();
   assert.equal(r.unknownTurns, 1);
   await c2.settled();
@@ -200,7 +201,7 @@ test('AT-081/T-STATE: restart recovery marks in-flight turns UNKNOWN and blocks;
 
   const y = setup({ cfg: (c) => { c.mode = 'manual'; } });
   await start(y);
-  const c3 = new Controller({ db: y.db, runner: y.runner, store: y.store, workspaces: y.c.ws, hooks: observerHooks, clock: y.clock });
+  const c3 = new Controller({ clearance: TEST_CLEARANCE, db: y.db, runner: y.runner, store: y.store, workspaces: y.c.ws, hooks: observerHooks, clock: y.clock });
   assert.equal(c3.recover().unknownTurns, 0);
   await c3.settled();
   assert.equal(getDiscussion(y.db, y.id).state, 'DEBATE');
@@ -333,7 +334,7 @@ test('review #5/#6: recovery fails stale running jobs; a paused refresh cannot r
   transition(x.db, x.id, 'pause', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled();
   assert.equal(getDiscussion(x.db, x.id).state, 'PAUSED');
   x.db.prepare("INSERT INTO job (id, discussion_id, kind, state, idempotency_key, created_at, updated_at) VALUES ('j-stale', ?, 'notebook_refresh', 'running', 'nb-stale', '2026-01-01', '2026-01-01')").run(x.id);
-  const c2 = new Controller({ db: x.db, runner: x.runner, store: x.store, workspaces: x.c.ws, hooks: observerHooks, clock: x.clock });
+  const c2 = new Controller({ clearance: TEST_CLEARANCE, db: x.db, runner: x.runner, store: x.store, workspaces: x.c.ws, hooks: observerHooks, clock: x.clock });
   c2.recover(); await c2.settled();
   assert.equal((x.db.prepare("SELECT state FROM job WHERE id = 'j-stale'").get() as { state: string }).state, 'failed');
   assert.ok(kinds(x.db, x.id).includes('job_failed'));

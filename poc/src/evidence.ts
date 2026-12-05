@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import { GATES, type GateStatus, type Check, type GateRun } from './gates.ts';
 import { REPO } from './live.ts';
+import type { Fingerprint } from './fingerprint.ts';
 
 export interface EvidenceRecord {
   gate: string; title: string; kind: 'live' | 'offline' | 'sandbox';
@@ -18,6 +19,8 @@ export interface EvidenceRecord {
   artifacts?: Array<{ path: string; sha256: string }>;
   notes?: string[];
   limitations: string[];
+  /** Live records: security fingerprint of the runner environment the gate ran in (audit A01). */
+  fingerprint?: Fingerprint;
 }
 
 export function gitInfo(): { commit: string; dirty: boolean } {
@@ -42,7 +45,7 @@ export function aggregate(checks: Check[]): GateStatus {
   return 'PASS';
 }
 
-export function toRecord(gate: string, kind: EvidenceRecord['kind'], runId: string, run: GateRun, startedAt: string, cliVersions: Record<string, string>, limitations: string[] = []): EvidenceRecord {
+export function toRecord(gate: string, kind: EvidenceRecord['kind'], runId: string, run: GateRun, startedAt: string, cliVersions: Record<string, string>, limitations: string[] = [], fingerprint?: Fingerprint): EvidenceRecord {
   const meta = GATES.find((g) => g.id === gate);
   const g = gitInfo();
   return {
@@ -52,7 +55,7 @@ export function toRecord(gate: string, kind: EvidenceRecord['kind'], runId: stri
       sessionRef: t.result.sessionRef, durationMs: t.proc.durationMs, exitCode: t.proc.exitCode,
       eventCounts: t.events.reduce<Record<string, number>>((m, e) => { m[e.kind] = (m[e.kind] ?? 0) + 1; return m; }, {}),
       usage: t.result.usage, eventsFile: t.rawPath.replace(REPO + '/', '') })),
-    artifacts: run.artifacts, notes: run.notes, limitations,
+    artifacts: run.artifacts, notes: run.notes, limitations, ...(fingerprint ? { fingerprint } : {}),
   };
 }
 

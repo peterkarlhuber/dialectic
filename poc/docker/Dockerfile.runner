@@ -4,9 +4,10 @@
 # lives in a separate named volume that the owner populates via the official login flow.
 # Multi-arch: ubuntu:24.04 and node:22 both publish linux/amd64 and linux/arm64.
 ARG NODE_IMAGE=node:22-bookworm-slim
+ARG BASE_IMAGE=ubuntu:24.04
 FROM ${NODE_IMAGE} AS node
 
-FROM ubuntu:24.04
+FROM ${BASE_IMAGE}
 ARG CODEX_VERSION=0.174.0
 ARG CLAUDE_CODE_VERSION=2.1.337
 
@@ -25,6 +26,14 @@ RUN npm install -g --no-audit --no-fund "@openai/codex@${CODEX_VERSION}" "@anthr
 # Unprivileged agent user with fixed UID so host volumes can be prepared.
 RUN groupadd -g 10001 agent && useradd -u 10001 -g agent -m -d /home/agent -s /bin/bash agent \
  && mkdir -p /work /auth && chown agent:agent /work /auth
+
+# Owner tool permission "Python" (F-011, audit A05) is enforced by the kernel, not by prompts: the interpreter
+# binaries are executable/readable only for group dlxpython (GID 10002). The runner adds that group to the
+# container (--group-add 10002) only when Python is enabled for the turn; otherwise every route to Python
+# (Codex shell, Claude Bash, scripts, copies of the binary) fails with "permission denied".
+RUN groupadd -g 10002 dlxpython \
+ && for f in /usr/bin/python3*; do if [ -f "$f" ] && [ ! -L "$f" ]; then chgrp dlxpython "$f" && chmod 0750 "$f"; fi; done \
+ && ! su -s /bin/sh agent -c 'python3 -c 1' 2>/dev/null
 
 USER agent
 WORKDIR /work

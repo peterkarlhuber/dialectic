@@ -7,6 +7,7 @@ import { accessSync, constants, existsSync, mkdirSync } from 'node:fs';
 import { type Db, now } from './db.ts';
 import { sanitize } from '../../poc/src/redact.ts';
 import { forbiddenPresent } from '../../poc/src/runner.ts';
+import type { ClearanceGuard } from './clearance.ts';
 
 export type CheckStatus = 'verified' | 'unknown' | 'fail';
 export interface SetupCheck { id: string; label: string; status: CheckStatus; detail: string; action: string | null }
@@ -28,7 +29,7 @@ const authRun = (env: RunnerEnv, provider: 'openai' | 'anthropic', cmd: string[]
   '--mount', `type=volume,src=${provider === 'openai' ? env.authVolume.openai : env.authVolume.anthropic},dst=/auth`,
   '-e', provider === 'openai' ? 'CODEX_HOME=/auth/codex' : 'CLAUDE_CONFIG_DIR=/auth/claude', env.image, ...cmd];
 
-export async function runSetupChecks(env: RunnerEnv, exec: Exec = execFileBounded): Promise<SetupCheck[]> {
+export async function runSetupChecks(env: RunnerEnv, exec: Exec = execFileBounded, clearance?: ClearanceGuard): Promise<SetupCheck[]> {
   const out: SetupCheck[] = [];
   const add = (id: string, label: string, status: CheckStatus, detail: string, action: string | null = null) => out.push({ id, label, status, detail: sanitize(detail, 1000), action });
 
@@ -48,7 +49,8 @@ export async function runSetupChecks(env: RunnerEnv, exec: Exec = execFileBounde
       add('image', 'Runner image', 'fail', `image ${env.image} not found`, 'Build it: docker build -f poc/docker/Dockerfile.runner -t dialectic-runner:poc poc/docker');
     } else {
       add('image', 'Runner image', 'verified', `${env.image} ${img.out.trim().slice(0, 19)}`);
-      const v = await exec('docker', ['run', '--rm', '--network', 'none', env.image, 'sh', '-c', 'codex --version; claude --version; python3 -c "print(2+3)"'], 60_000);
+      // --group-add 10002: Python is locked to group dlxpython in the runner image (A05); this checks the enabled path.
+      const v = await exec('docker', ['run', '--rm', '--network', 'none', '--group-add', '10002', env.image, 'sh', '-c', 'codex --version; claude --version; python3 -c "print(2+3)"'], 60_000);
       const lines = v.out.trim().split('\n');
       const codexV = lines.find((l) => /codex/i.test(l)); const claudeV = lines.find((l) => /claude/i.test(l));
       add('codex_cli', 'Codex CLI', codexV ? 'verified' : 'fail', codexV ?? v.err, codexV ? null : 'Rebuild the runner image.');
@@ -73,12 +75,17 @@ export async function runSetupChecks(env: RunnerEnv, exec: Exec = execFileBounde
   add('seccomp', 'Sandbox seccomp profile', existsSync(env.seccompProfile) ? 'verified' : 'fail', env.seccompProfile, existsSync(env.seccompProfile) ? null : 'Run: node scripts/make-seccomp-profile.mjs');
   try { mkdirSync(env.workRoot, { recursive: true }); accessSync(env.workRoot, constants.W_OK); add('workspace', 'Workspace storage', 'verified', 'writable'); }
   catch (e) { add('workspace', 'Workspace storage', 'fail', (e as Error).message, 'Make the data directory writable for the Dialectic service.'); }
-  add('isolation', 'Credential isolation (live P09)', 'unknown', 'proven only by the live PoC gate P09 on this server', 'Run the Phase 0 live gates (poc/README.md).');
+  // A01: production readiness requires the persisted security clearance (live P09 PASS bound to this exact environment).
+  const cs = clearance ? await clearance.check() : null;
+  if (cs?.valid) add('isolation', 'Security clearance (credential isolation, live P09)', 'verified', cs.reason);
+  else add('isolation', 'Security clearance (credential isolation, live P09)', cs?.state === 'stale' ? 'fail' : 'unknown', cs?.reason ?? 'no clearance guard configured',
+    'Run the live PoC gate P09 on this server and import its evidence: scripts/dialectic.sh clearance (OWNER_ACCEPTANCE_GUIDE.md).');
   return out;
 }
 
 export function saveSetup(db: Db, checks: SetupCheck[]): { checked_at: string; checks: SetupCheck[]; ready: boolean } {
-  const r = { checked_at: now(), checks, ready: checks.every((c) => c.status === 'verified' || c.id === 'isolation') };
+  // Ready means EVERY check is verified — including the security clearance; nothing is exempt.
+  const r = { checked_at: now(), checks, ready: checks.length > 0 && checks.every((c) => c.status === 'verified') };
   db.prepare("INSERT INTO preferences (key, json) VALUES ('setup_status', ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json").run(JSON.stringify(r));
   return r;
 }

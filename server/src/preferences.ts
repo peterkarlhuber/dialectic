@@ -17,6 +17,8 @@ export interface Preferences {
   };
   tools: { web: boolean; read_inputs: boolean; python: boolean; write_artifacts: boolean };
   setup_completed: boolean;
+  /** Owner decision OD-A02: may 'accepted' (not fully verifiable) model/effort pairs be used? */
+  capability_policy: 'verified_only' | 'allow_accepted';
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -24,6 +26,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   roles: { analyst: { model: '', effort: '' }, explorer: { model: '', effort: '' }, observer: { provider: 'anthropic', model: '', effort: '', final_effort: '' } },
   tools: { web: false, read_inputs: true, python: true, write_artifacts: true },
   setup_completed: false,
+  // Recommended default pending the owner's decision OD-A02 (OWNER_ACCEPTANCE_GUIDE.md): neither official CLI echoes the
+  // reasoning effort, so 'verified_only' would make every pair unusable. 'accepted' pairs are labelled everywhere.
+  capability_policy: 'allow_accepted',
 };
 
 const roleModel = { type: 'object', additionalProperties: false, properties: { model: { type: 'string', maxLength: 100 }, effort: { type: 'string', maxLength: 20 } } };
@@ -40,6 +45,7 @@ export const PREFERENCES_PATCH_SCHEMA = {
       observer: { type: 'object', additionalProperties: false, properties: { provider: { enum: ['openai', 'anthropic'] }, model: { type: 'string', maxLength: 100 }, effort: { type: 'string', maxLength: 20 }, final_effort: { type: 'string', maxLength: 20 } } } } },
     tools: { type: 'object', additionalProperties: false, properties: { web: { type: 'boolean' }, read_inputs: { type: 'boolean' }, python: { type: 'boolean' }, write_artifacts: { type: 'boolean' } } },
     setup_completed: { type: 'boolean' },
+    capability_policy: { enum: ['verified_only', 'allow_accepted'] },
   },
 } as const;
 

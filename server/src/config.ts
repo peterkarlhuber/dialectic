@@ -7,7 +7,7 @@ import { type Db, tx, now, AppError } from './db.ts';
 import { SPEC_DIR } from '../../poc/src/schema.ts';
 import { validateBudget, plannedFinalTurns } from '../../poc/src/budget.ts';
 import { specErrors } from './validate.ts';
-import { getCapability, EFFORT_LABELS, type ProviderId } from './capabilities.ts';
+import { getCapability, EFFORT_LABELS, usable, type ProviderId } from './capabilities.ts';
 import { getPrompt, ROLES, type Role } from './prompts.ts';
 import { getPreferences } from './preferences.ts';
 import { getDiscussion } from './state.ts';
@@ -68,15 +68,12 @@ export function configErrors(db: Db, c: SessionConfig): string[] {
     ['observer', c.roles.observer.provider, c.roles.observer.model, c.roles.observer.effort],
     ['observer final', c.roles.observer.provider, c.roles.observer.model, c.roles.observer.final_effort],
   ];
+  const policy = getPreferences(db).capability_policy;
   for (const [who, prov, model, effort] of pairs) {
     const cap = getCapability(db, prov, model, effort);
-    if (!cap || cap.status !== 'verified') errs.push(`${who}: ${prov} model "${model}" with effort "${effort}" is not a verified capability on this server${cap ? ` (status ${cap.status})` : ''}`);
+    if (!usable(cap?.status, policy)) errs.push(`${who}: ${prov} model "${model}" with effort "${effort}" is not a usable capability on this server${cap ? ` (status ${cap.status}${cap.status === 'accepted' ? ', capability policy is verified_only' : ''})` : ''}`);
   }
-  // Tool permissions must be technically enforceable per provider (no pretend switches).
-  for (const r of ROLES) {
-    if (c.roles[r].provider === 'openai' && (!c.tools.python || !c.tools.write_artifacts))
-      errs.push(`${r}: disabling Python or file writing is not enforceable for Codex in this release (its shell runs in a no-network sandbox); keep them enabled or use Claude for this role`);
-  }
+  // Tool permissions are enforced technically for both providers since 1.0.0-rc.1 (providers.ts toolPolicy): no pretend switches.
   for (const r of ROLES) { try { getPrompt(db, r, Number(c.roles[r].prompt_version)); } catch { errs.push(`${r}: prompt version ${c.roles[r].prompt_version} does not exist`); } }
   return errs;
 }

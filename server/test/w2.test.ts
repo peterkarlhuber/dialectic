@@ -1,3 +1,4 @@
+import { TEST_CLEARANCE } from '../src/clearance.ts';
 // W2 tests: uploads (T-ISOLATION upload part), brief (AT-001/002/004), prompts (AT-006), preferences (AT-017),
 // capabilities/config (AT-005), setup checks (AT-070/071/072), studio data (AT-073 API part).
 import { test } from 'node:test';
@@ -66,7 +67,7 @@ test('filenames are normalized (no paths, controls, bidi overrides)', () => {
 
 async function ctx() {
   const { db, path } = tempDb(); setOwnerPassword(db, PW);
-  const app = buildApp(db, { allowedHosts: [HOST], allowedOrigins: [ORIGIN], secureCookie: true }, testDeps(path));
+  const app = buildApp(db, { allowedHosts: [HOST], allowedOrigins: [ORIGIN], secureCookie: true }, { ...testDeps(path), clearance: TEST_CLEARANCE });
   const l = await app.inject({ method: 'POST', url: '/api/session', headers: { host: HOST, origin: ORIGIN }, payload: { password: PW } });
   const cookie = String(l.headers['set-cookie']).split(';')[0]!; const csrf = l.json().csrf as string;
   const h = { host: HOST, origin: ORIGIN, cookie, 'x-csrf-token': csrf };

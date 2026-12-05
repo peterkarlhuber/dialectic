@@ -10,8 +10,9 @@ import { createWithBrief, getBrief, reviseBrief, getAttachment, type UploadedFil
 import { draftConfig, configErrors, saveConfig, getConfig, PRESETS, REVIEW_AVAILABLE, type SessionConfig } from './config.ts';
 import { runSetupChecks, saveSetup, loadSetup, type RunnerEnv, type Exec } from './setup.ts';
 import { LIMITS, type BlobStore } from './files.ts';
+import type { ClearanceGuard } from './clearance.ts';
 
-export interface SetupDeps { store: BlobStore; runnerEnv: RunnerEnv; exec?: Exec }
+export interface SetupDeps { store: BlobStore; runnerEnv: RunnerEnv; exec?: Exec; clearance?: ClearanceGuard }
 
 const UUID = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', pattern: UUID } } } as const;
@@ -37,14 +38,18 @@ export function registerSetupRoutes(app: FastifyInstance, db: Db, deps: SetupDep
 
   // ---- setup (F-070/F-071/F-072)
   app.get('/api/setup/status', async () => loadSetup(db));
-  app.post('/api/setup/check', async () => saveSetup(db, await runSetupChecks(deps.runnerEnv, deps.exec)));
+  app.post('/api/setup/check', async () => saveSetup(db, await runSetupChecks(deps.runnerEnv, deps.exec, deps.clearance)));
 
   // ---- preferences (F-017)
   app.get('/api/preferences', async () => ({ preferences: getPreferences(db) }));
   app.patch('/api/preferences', { schema: { body: PREFERENCES_PATCH_SCHEMA } }, async (req) => ({ preferences: patchPreferences(db, req.body) }));
 
   // ---- capability table (F-005)
-  app.get('/api/capabilities', async () => ({ capabilities: listCapabilities(db), efforts_note: 'Only verified pairs can be used. Verification requires a real call on this server.' }));
+  app.get('/api/capabilities', async () => {
+    const policy = getPreferences(db).capability_policy;
+    return { capabilities: listCapabilities(db, policy), policy,
+      efforts_note: policy === 'allow_accepted' ? 'Verified and accepted pairs can be used. "Accepted" means the real call succeeded but the CLI does not echo every property (e.g. effort) — see the evidence.' : 'Only fully verified pairs can be used (policy verified_only).' };
+  });
   const capBody = { type: 'object', additionalProperties: false, required: ['provider', 'model', 'effort'], properties: { provider: { enum: ['openai', 'anthropic'] }, model: { type: 'string', maxLength: 100 }, effort: { type: 'string', maxLength: 20 } } } as const;
   app.post('/api/capabilities', { schema: { body: capBody } }, async (req: FastifyRequest<{ Body: { provider: string; model: string; effort: string } }>, reply) =>
     reply.code(201).send({ capability: addCandidate(db, req.body.provider, req.body.model, req.body.effort) }));

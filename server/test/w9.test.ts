@@ -1,5 +1,6 @@
 // V1.0 hardening (W9): AT-003 profiles, AT-019 raw event log provenance/sanitizing, AT-083 system status,
 // long-run stability. FakeRunner only (no provider calls).
+import { TEST_CLEARANCE } from '../src/clearance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -32,7 +33,7 @@ function env(script?: (clock: FakeClock) => FakeScript): Ctx {
   const base = mkdtempSync(join(tmpdir(), 'dlx-w9-')); const clock = new FakeClock();
   const store = new BlobStore(join(base, 'blobs'));
   const runner = new FakeRunner(script ? script(clock) : scripted(undefined, clock));
-  const c = new Controller({ db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
+  const c = new Controller({ clearance: TEST_CLEARANCE, db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
   return { db, path, c, runner, store, base };
 }
 function discussion(x: Ctx, prompt: string, profile?: string, f?: (c: SessionConfig) => void) {

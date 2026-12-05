@@ -17,6 +17,7 @@ import { observerHooks } from './observer.ts';
 import { ensureIndexed } from './search.ts';
 import { createBackup, restoreBackup } from './backup.ts';
 import { recordRecovery } from './status.ts';
+import { DockerClearanceGuard, grantFromEvidence, revoke, evaluate, clearanceHistory } from './clearance.ts';
 
 export function runnerEnv(env: NodeJS.ProcessEnv, dataDir: string): RunnerEnv {
   return {
@@ -27,6 +28,12 @@ export function runnerEnv(env: NodeJS.ProcessEnv, dataDir: string): RunnerEnv {
     authVolume: { openai: env.DIALECTIC_CODEX_AUTH_VOLUME ?? 'dialectic-auth-codex', anthropic: env.DIALECTIC_CLAUDE_AUTH_VOLUME ?? 'dialectic-auth-claude' },
     workRoot: env.DIALECTIC_WORK_ROOT ?? join(dataDir, 'work'),
   };
+}
+
+/** Fingerprint input of the production runner (must match the PoC harness defaults, see poc/src/live.ts). */
+export function clearanceInput(r: RunnerEnv) {
+  return { image: r.image, network: r.network, proxyUrl: r.proxyUrl, seccompProfile: r.seccompProfile, authVolume: { codex: r.authVolume.openai, claude: r.authVolume.anthropic },
+    memory: process.env.DIALECTIC_RUNNER_MEMORY ?? '2g', cpus: process.env.DIALECTIC_RUNNER_CPUS ?? '2', pids: Number(process.env.DIALECTIC_RUNNER_PIDS ?? 256) };
 }
 
 export interface ServerEnv extends AppConfig { dataDir: string; port: number; bind: string }
@@ -83,17 +90,37 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     process.stdout.write(`backup ${b.name}: ${b.manifest.counts.discussion} discussion(s), ${b.manifest.blobs.length} file(s), schema v${b.manifest.schema_version}\n`);
     return;
   }
-  if (argv.length) throw new Error(`unknown command: ${argv.join(' ')}`);
   const rEnv = runnerEnv(process.env, env.dataDir);
+  const guard = new DockerClearanceGuard(db, clearanceInput(rEnv));
+  if (argv[0] === 'clearance') {
+    // Security clearance (A01): status | import <P09.live.json> | revoke <reason>
+    const sub = argv[1] ?? 'status';
+    if (sub === 'import' && argv[2]) {
+      const fp = await guard.currentFingerprint();
+      if (!fp) throw new Error('cannot determine the current runner environment (is Docker reachable?)');
+      const r = grantFromEvidence(db, argv[2], fp);
+      process.stdout.write(`security clearance granted from P09 live run ${r.evidence.run_id} (commit ${r.evidence.commit.slice(0, 12)})\n`);
+    } else if (sub === 'revoke') { revoke(db, argv.slice(2).join(' ') || 'revoked by owner'); process.stdout.write('security clearance revoked\n'); }
+    else if (sub === 'status') {
+      const s = evaluate(db, await guard.currentFingerprint());
+      process.stdout.write(`${JSON.stringify({ ...s, history: clearanceHistory(db).slice(0, 5) }, null, 2)}\n`);
+      db.close(); process.exitCode = s.valid ? 0 : 3; return;
+    } else throw new Error('usage: clearance status | clearance import <evidence/poc/live-*/P09.live.json> | clearance revoke [reason]');
+    db.close();
+    return;
+  }
+  if (argv.length) throw new Error(`unknown command: ${argv.join(' ')}`);
   const store = new BlobStore(join(env.dataDir, 'blobs'));
-  const controller = new Controller({ db, store, runner: new DockerRunner(rEnv, env.dataDir), workspaces: new Workspaces(rEnv.workRoot), hooks: observerHooks,
+  const cs = await guard.check();
+  process.stdout.write(`security clearance: ${cs.state} — ${cs.reason}\n`);
+  const controller = new Controller({ db, store, runner: new DockerRunner(rEnv, env.dataDir, guard), workspaces: new Workspaces(rEnv.workRoot), hooks: observerHooks, clearance: guard,
     perTurnCapMs: Number(process.env.DIALECTIC_TURN_CAP_MS ?? 20 * 60_000) });
   const n = ensureIndexed(db);
   if (n) process.stdout.write(`search index built for ${n} discussion(s)\n`);
   const rec = controller.recover();
   recordRecovery(db, rec);
   if (rec.unknownTurns || rec.reaped) process.stdout.write(`recovery: ${rec.unknownTurns} turn(s) marked UNKNOWN, ${rec.reaped} runner container(s) removed\n`);
-  const app = buildApp(db, env, { store, runnerEnv: rEnv, controller, webRoot: process.env.DLX_WEB_ROOT ?? join(REPO, 'dist', 'web'), backupRoot, gcLock: { held: false }, dataDir: env.dataDir, dbPath: join(env.dataDir, 'dialectic.sqlite') });
+  const app = buildApp(db, env, { store, runnerEnv: rEnv, controller, clearance: guard, webRoot: process.env.DLX_WEB_ROOT ?? join(REPO, 'dist', 'web'), backupRoot, gcLock: { held: false }, dataDir: env.dataDir, dbPath: join(env.dataDir, 'dialectic.sqlite') });
   await app.listen({ port: env.port, host: env.bind });
   process.stdout.write(`dialectic listening on ${env.bind}:${env.port}\n`);
   const stop = async () => { await app.close(); db.close(); process.exit(0); };

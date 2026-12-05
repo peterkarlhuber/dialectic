@@ -1,10 +1,24 @@
-// Verified capability table (F-005, F-071): only (provider, model, effort) pairs proven by a real call on
-// this server may be configured. Candidates start as 'unknown'; nothing is assumed from documentation.
+// Capability table (F-005, F-071, audit A02): only (provider, model, effort) pairs proven by a real call on this
+// server may be configured. Candidates start as 'unknown'; nothing is assumed from documentation.
+//   verified    — model AND effort confirmed from provider-reported machine-readable output
+//   accepted    — real call completed with the explicit flags, no contrary evidence, but at least one property
+//                 cannot be confirmed with official CLI means (see evidence); usable only under the owner's
+//                 capability policy (preferences.capability_policy, owner decision OD-A02)
+//   unsupported — rejected by the CLI/provider, or a different model was observed (substitution refused)
+//   unknown     — not (successfully) probed yet
 import { type Db, now, AppError } from './db.ts';
+import type { ModelEvidence } from '../../poc/src/model-evidence.ts';
 
 export type ProviderId = 'openai' | 'anthropic';
-export type CapStatus = 'verified' | 'unsupported' | 'unknown';
-export interface Capability { provider: ProviderId; model: string; effort: string; status: CapStatus; cli_version: string | null; checked_at: string; detail: string | null }
+export type CapStatus = 'verified' | 'accepted' | 'unsupported' | 'unknown';
+export type CapabilityPolicy = 'verified_only' | 'allow_accepted';
+export interface Capability { provider: ProviderId; model: string; effort: string; status: CapStatus; cli_version: string | null; checked_at: string; detail: string | null; evidence_json?: string | null }
+export interface CapabilityView extends Omit<Capability, 'evidence_json'> { evidence: ModelEvidence | null; usable: boolean }
+
+/** Whether a capability may be used to start/continue discussions under the owner's policy. */
+export function usable(status: string | undefined, policy: CapabilityPolicy): boolean {
+  return status === 'verified' || (status === 'accepted' && policy === 'allow_accepted');
+}
 
 /** CLI effort values accepted by the pinned CLIs' argument parsers (not a claim that a model supports them). */
 export const CLI_EFFORTS: Record<ProviderId, string[]> = {
@@ -27,8 +41,9 @@ export function checkCandidate(provider: string, model: string, effort: string):
   if (!CLI_EFFORTS[provider].includes(effort)) throw new AppError(400, 'bad_effort', `effort must be one of ${CLI_EFFORTS[provider].join(', ')}`);
 }
 
-export function listCapabilities(db: Db): Capability[] {
-  return db.prepare('SELECT * FROM capability ORDER BY provider, model, effort').all() as unknown as Capability[];
+export function listCapabilities(db: Db, policy: CapabilityPolicy = 'verified_only'): CapabilityView[] {
+  return (db.prepare('SELECT * FROM capability ORDER BY provider, model, effort').all() as unknown as Capability[])
+    .map(({ evidence_json, ...c }) => ({ ...c, evidence: evidence_json ? JSON.parse(evidence_json) as ModelEvidence : null, usable: usable(c.status, policy) }));
 }
 
 export function addCandidate(db: Db, provider: string, model: string, effort: string): Capability {
@@ -43,13 +58,13 @@ export function getCapability(db: Db, provider: string, model: string, effort: s
 
 export function recordCapability(db: Db, c: Omit<Capability, 'checked_at'>): void {
   checkCandidate(c.provider, c.model, c.effort);
-  db.prepare(`INSERT INTO capability (provider, model, effort, status, cli_version, checked_at, detail) VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(provider, model, effort) DO UPDATE SET status = excluded.status, cli_version = excluded.cli_version, checked_at = excluded.checked_at, detail = excluded.detail`)
-    .run(c.provider, c.model, c.effort, c.status, c.cli_version, now(), c.detail);
+  db.prepare(`INSERT INTO capability (provider, model, effort, status, cli_version, checked_at, detail, evidence_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(provider, model, effort) DO UPDATE SET status = excluded.status, cli_version = excluded.cli_version, checked_at = excluded.checked_at, detail = excluded.detail, evidence_json = excluded.evidence_json`)
+    .run(c.provider, c.model, c.effort, c.status, c.cli_version, now(), c.detail, c.evidence_json ?? null);
 }
 
 export function removeCandidate(db: Db, provider: string, model: string, effort: string): void {
   db.prepare('DELETE FROM capability WHERE provider = ? AND model = ? AND effort = ?').run(provider, model, effort);
 }
 
-export const isVerified = (db: Db, provider: string, model: string, effort: string): boolean => getCapability(db, provider, model, effort)?.status === 'verified';
+export const isUsable = (db: Db, provider: string, model: string, effort: string, policy: CapabilityPolicy): boolean => usable(getCapability(db, provider, model, effort)?.status, policy);

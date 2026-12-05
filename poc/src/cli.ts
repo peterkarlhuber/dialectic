@@ -15,6 +15,7 @@ import { defaultLiveConfig, assertLiveAuthorized, docker, reapContainers, REPO }
 import { forbiddenPresent } from './runner.ts';
 import { toRecord, writeRecord, renderReport, hostInfo } from './evidence.ts';
 import { runSandboxChecks } from './sandbox-check.ts';
+import { computeFingerprint } from './fingerprint.ts';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
@@ -117,6 +118,8 @@ async function liveTest(): Promise<number> {
     if (st.code !== 0 || !/chatgpt/i.test(st.out + st.err)) { console.error(`refusing live run: codex is not signed in with ChatGPT (${(st.out + st.err).trim().replace(/[\w.+-]+@[\w.-]+/g, '[email]')})`); return 1; }
   }
   const versions = cliVersions(cfg.image);
+  // Binds this evidence to the exact environment (host, image, policy, runner code) — required for the app's security clearance.
+  const fingerprint = await computeFingerprint(cfg);
   const shared: GateRun = { checks: [], turns: [], artifacts: [], notes: [] };
   let worst = 0;
   for (const id of ids) {
@@ -127,7 +130,7 @@ async function liveTest(): Promise<number> {
     try { await fn(cfg, run); } catch (e) { run.checks.push({ name: 'gate execution', status: 'FAIL', expected: 'no exception', actual: (e as Error).message }); }
     if (id !== 'P07') shared.turns.push(...run.turns);
     const rec = toRecord(id, 'live', runId, id === 'P07' ? { ...run, turns: [] } : run, started, versions,
-      [`Executed on ${process.arch}; claims for other architectures require a separate run.`]);
+      [`Executed on ${process.arch}; claims for other architectures require a separate run.`], fingerprint);
     writeRecord(cfg.evidenceDir, rec);
     for (const c of rec.checks) console.log(`  ${c.status.padEnd(7)} ${c.name} — ${c.actual.replace(/\n/g, ' ').slice(0, 160)}`);
     console.log(`  → ${id}: ${rec.status}`);

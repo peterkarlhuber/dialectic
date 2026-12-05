@@ -1,4 +1,5 @@
 // V0.3 Reviewed Synthesis (W7): AT-047..050, 053, 054, 056, 057 and T-EXPORT/T-PROVENANCE parts, FakeRunner only.
+import { TEST_CLEARANCE } from '../src/clearance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -30,7 +31,7 @@ function setup(o: { script?: (clock: FakeClock) => FakeScript; cfg?: (c: Session
   const base = mkdtempSync(join(tmpdir(), 'dlx-w7-'));
   const store = new BlobStore(join(base, 'blobs')); const clock = new FakeClock();
   const runner = new FakeRunner(o.script ? o.script(clock) : scripted(undefined, clock));
-  const c = new Controller({ db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
+  const c = new Controller({ clearance: TEST_CLEARANCE, db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
   const d = createWithBrief(db, store, { prompt: 'Ist n²+n+41 immer prim? ✓ Grüße', language: 'de' }, [], 'owner');
   const cfg = draftConfig(db, 'quick'); cfg.observer_interval = 'final'; cfg.max_rounds = 2; o.cfg?.(cfg);
   saveConfig(db, d.id, cfg, { actor: 'owner', preset: 'quick' });

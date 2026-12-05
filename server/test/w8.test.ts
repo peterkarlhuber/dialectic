@@ -1,4 +1,5 @@
 // V0.4 Connected Discovery (W8): AT-059..069 / T-LIBRARY, FakeRunner only (no provider calls).
+import { TEST_CLEARANCE } from '../src/clearance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync, readdirSync, writeFileSync, mkdirSync, chmodSync, readFileSync } from 'node:fs';
@@ -29,7 +30,7 @@ function env(script?: (clock: FakeClock) => FakeScript): Ctx {
   const store = new BlobStore(join(base, 'blobs')); const clock = new FakeClock(); const ws = new Workspaces(join(base, 'work'));
   const runner = new FakeRunner(script ? script(clock) : scripted((req) => req.schema === 'turn'
     ? { result: { status: 'complete', reason: 'none', sessionRef: req.resumeRef ?? `00000000-0000-4000-8000-${String(runnerCalls(req)).padStart(12, '0')}`, structured: turnJson(`${req.role} discusses the Zebrafisch regeneration model`) } } : undefined, clock));
-  const c = new Controller({ db, runner, store, workspaces: ws, hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
+  const c = new Controller({ clearance: TEST_CLEARANCE, db, runner, store, workspaces: ws, hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
   return { db, c, runner, clock, store, ws, base };
 }
 let callN = 0; const runnerCalls = (_r: unknown) => ++callN;

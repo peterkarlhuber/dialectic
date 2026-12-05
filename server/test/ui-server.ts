@@ -1,5 +1,6 @@
 // TEST-ONLY UI server: real app + FakeRunner (no provider calls). Used by the browser tests (T-UX) and for UI
 // development. Never a production entry point; every discussion it runs is synthetic.
+import { TEST_CLEARANCE } from '../src/clearance.ts';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,7 +27,7 @@ export async function startUiServer(port = 0, delayMs = 300) {
     if (req.role === 'explorer' && req.workspace) { mkdirSync(req.workspace, { recursive: true }); writeFileSync(join(req.workspace, 'check.py'), `print(${n})\n`); }
     return { ...base(req, n), delayMs };
   });
-  const controller = new Controller({ db, runner, store, workspaces: new Workspaces(join(dir, 'work')), hooks: observerHooks, perTurnCapMs: 60_000 });
+  const controller = new Controller({ clearance: TEST_CLEARANCE, db, runner, store, workspaces: new Workspaces(join(dir, 'work')), hooks: observerHooks, perTurnCapMs: 60_000 });
   const host = `127.0.0.1`;
   const cfg = { allowedHosts: [] as string[], allowedOrigins: [] as string[], secureCookie: false };
   const app = buildApp(db, cfg, { store, runnerEnv: testRunnerEnv(dir), controller, webRoot: join(REPO, 'dist', 'web'), backupRoot: join(dir, 'backups') });
