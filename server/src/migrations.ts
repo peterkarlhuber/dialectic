@@ -286,4 +286,27 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX source_turn ON source(discussion_id, turn_id);
   CREATE INDEX intervention_revises ON intervention(revises_id);
   `,
+  /* v7 — W7 reviewed synthesis: structured review findings, job payloads (owner report revisions) */
+  `
+  CREATE TABLE review_finding (
+    id TEXT NOT NULL,
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    report_id TEXT NOT NULL REFERENCES report(id) ON DELETE CASCADE,
+    turn_id TEXT NOT NULL,
+    reviewer TEXT NOT NULL CHECK (reviewer IN ('analyst','explorer')),
+    draft_hash TEXT NOT NULL,
+    code TEXT NOT NULL,
+    severity TEXT NOT NULL CHECK (severity IN ('critical','high','medium','low','note')),
+    description TEXT NOT NULL,
+    recommendation TEXT NOT NULL,
+    refs_json TEXT NOT NULL,
+    disposition TEXT,
+    disposition_reason TEXT,
+    disposition_report_id TEXT REFERENCES report(id),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (discussion_id, id)
+  ) STRICT;
+  CREATE INDEX review_finding_report ON review_finding(report_id);
+  ALTER TABLE job ADD COLUMN payload_json TEXT;
+  `,
 ];

@@ -32,7 +32,7 @@ function setup(o: { script?: FakeScript; cfg?: (c: SessionConfig) => void; promp
   const runner = new FakeRunner(o.script ?? scripted(undefined, clock));
   const c = new Controller({ db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
   const d = createWithBrief(db, store, { prompt: o.prompt ?? 'Is n^2+n+41 always prime?', language: 'de' }, [], 'owner');
-  const cfg = draftConfig(db, 'quick'); cfg.observer_interval = 'final'; o.cfg?.(cfg);
+  const cfg = draftConfig(db, 'quick'); cfg.observer_interval = 'final'; cfg.final_review = false; o.cfg?.(cfg); // direct synthesis unless a test opts into reviews (w7.test.ts)
   saveConfig(db, d.id, cfg, { actor: 'owner', preset: 'quick' });
   return { db, c, runner, clock, id: d.id, store, base };
 }

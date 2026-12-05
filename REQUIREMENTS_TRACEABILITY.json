@@ -12,9 +12,9 @@
   ],
   "rule": "VERIFIED only when the acceptance test was executed and passed with recorded evidence; real-provider behaviour requires real-provider evidence.",
   "summary": {
-    "IMPLEMENTED": 55,
-    "IN_PROGRESS": 10,
-    "NOT_STARTED": 19
+    "IMPLEMENTED": 64,
+    "IN_PROGRESS": 9,
+    "NOT_STARTED": 11
   },
   "requirements": [
     {
@@ -1125,14 +1125,16 @@
       "test_ids": [
         "AT-047"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/synthesis.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-047 same draft hash to both reviewers in parallel, no peer review exposure, no new debate. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-048",
@@ -1145,14 +1147,16 @@
       "test_ids": [
         "AT-048"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/synthesis.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-048 exactly one Observer revision; every finding disposed (missing → unresolved, recorded). FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-049",
@@ -1165,14 +1169,18 @@
       "test_ids": [
         "AT-049"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/config.ts",
+        "web/src/views/Configure.tsx",
+        "web/src/views/Report.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-049 review toggle; direct mode labelled not reviewed; no-time → Draft label. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-050",
@@ -1185,14 +1193,18 @@
       "test_ids": [
         "AT-050"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/synthesis.ts",
+        "server/src/migrations.ts",
+        "web/src/views/Report.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-050 review_finding rows (id, severity, refs, recommendation, disposition); invalid review output → review_invalid, partially reviewed. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-051",
@@ -1205,7 +1217,7 @@
       "test_ids": [
         "AT-051"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
         "server/src/controller.ts",
         "web/src/views/Report.tsx",
@@ -1216,7 +1228,7 @@
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": "V0.1: report labelled 'direct, not reviewed'; review status arrives with V0.3 reviews."
+      "notes": "Report status labels direct/draft/partially/reviewed/revised_after_review in UI and every export. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-052",
@@ -1253,14 +1265,17 @@
       "test_ids": [
         "AT-053"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/docexport.ts",
+        "server/src/synthesis.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-053 app-generated provenance appendix (owner input, sources, discussion ideas), no novelty claim; prompt requires provenance section. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-054",
@@ -1273,14 +1288,18 @@
       "test_ids": [
         "AT-054"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/synthesis.ts",
+        "server/src/controller.ts",
+        "web/src/views/Report.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-054 owner revision job → new immutable version with reason; no debate turn. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-055",
@@ -1316,14 +1335,17 @@
       "test_ids": [
         "AT-056"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/docexport.ts",
+        "server/src/exports.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-056 PDF (pdfkit+DejaVu) and DOCX (docx) parsed in tests; Unicode; formulas as LaTeX source with disclosure; deterministic bytes. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-057",
@@ -1336,14 +1358,16 @@
       "test_ids": [
         "AT-057"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/docexport.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-057 ZIP package with SHA-256 manifest, selectable contents, sanitized paths, redaction. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-058",

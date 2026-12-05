@@ -26,8 +26,8 @@ export interface StoredConfig { session: SessionConfig; preset: string | null; p
 interface Preset { mode: string; max_rounds: number; max_active_minutes: number; final_reserve_minutes: number; analyst_effort: string; explorer_effort: string; observer_effort: string; final_effort: string; observer_interval: number | 'final'; final_review: boolean }
 export const PRESETS = JSON.parse(readFileSync(join(SPEC_DIR, 'presets.json'), 'utf8')) as Record<'quick' | 'balanced' | 'deep', Preset>;
 
-/** V0.1 has no review cycle yet (V0.3): final_review must be false until reviews exist; never pretend otherwise. */
-export const REVIEW_AVAILABLE = false;
+/** Independent final reviews exist since V0.3 (synthesis.ts); kept as a switch so a build without them can never pretend otherwise. */
+export const REVIEW_AVAILABLE = true;
 
 const label = (l: string, p: ProviderId) => EFFORT_LABELS[l]?.[p] ?? '';
 
@@ -60,7 +60,7 @@ export function configErrors(db: Db, c: SessionConfig): string[] {
   errs.push(...validateBudget({ maxActiveMs: c.max_active_ms, finalReserveMs: c.final_reserve_ms, maxRounds: c.max_rounds }));
   if (c.final_review && !REVIEW_AVAILABLE) errs.push('final review is not available in this release (V0.3); set final_review to false — the report will be labelled "direct, not reviewed"');
   // Final reserve must plausibly cover the planned final turns (≥ 2 min each, explicit, owner-adjustable).
-  const need = plannedFinalTurns(c.final_review) * 120_000;
+  const need = plannedFinalTurns(c.final_review) * 60_000; // at least 1 min per planned final turn (quick preset: 5 min for 4 turns)
   if (c.final_reserve_ms < need) errs.push(`final reserve must be at least ${need / 60_000} minutes for ${plannedFinalTurns(c.final_review)} final turn(s)`);
   const pairs: Array<[string, ProviderId, string, string]> = [
     ['analyst', c.roles.analyst.provider, c.roles.analyst.model, c.roles.analyst.effort],

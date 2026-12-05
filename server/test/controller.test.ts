@@ -30,7 +30,7 @@ function setup(o: { script?: FakeScript; cfg?: (c: SessionConfig) => void; clock
   const runner = new FakeRunner(o.script ?? scripted(undefined, clock));
   const c = new Controller({ db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
   const d = createWithBrief(db, store, { prompt: o.prompt ?? 'Is n^2+n+41 always prime?', language: 'de' }, [{ name: 'data.csv', data: Buffer.from('n,v\n1,43\n') }], 'owner');
-  const cfg = draftConfig(db, 'quick'); cfg.observer_interval = 'final'; o.cfg?.(cfg);
+  const cfg = draftConfig(db, 'quick'); cfg.observer_interval = 'final'; cfg.final_review = false; o.cfg?.(cfg); // direct synthesis unless a test opts into reviews (w7.test.ts)
   saveConfig(db, d.id, cfg, { actor: 'owner', preset: 'quick' });
   void path;
   return { db, c, runner, clock, id: d.id, store };
@@ -62,10 +62,10 @@ test('AT-007/008/009: independent parallel initial turns, reveal barrier, altern
   assert.equal(ev.filter((k) => k === 'limit_reached').length, 1);
   const rep = getReport(x.db, x.id);
   assert.equal(rep.status, 'direct_not_reviewed');
-  const md = createExport(x.db, x.store, x.id, { format: 'md' });
+  const md = await createExport(x.db, x.store, x.id, { format: 'md' });
   assert.match(x.store.get(md.sha256).toString(), /NOT reviewed/);
   assert.match(x.store.get(md.sha256).toString(), /e\^\{i\\pi\}\+1=0/);
-  const js = JSON.parse(x.store.get(createExport(x.db, x.store, x.id, { format: 'json' }).sha256).toString());
+  const js = JSON.parse(x.store.get((await createExport(x.db, x.store, x.id, { format: 'json' })).sha256).toString());
   assert.equal(js.report.status, 'direct_not_reviewed'); assert.equal(js.brief.original_prompt, 'Is n^2+n+41 always prime?');
 });
 
@@ -279,7 +279,7 @@ test('native resume unavailable → transparent reconstruction from the full tra
 test('AT-032: limit change after start is versioned; caps below progress rejected', async () => {
   const x = setup({ cfg: (c) => { c.mode = 'manual'; } });
   const d = await start(x);
-  const cfg = draftConfig(x.db, 'quick'); cfg.observer_interval = 'final'; cfg.mode = 'manual'; cfg.max_rounds = 10;
+  const cfg = draftConfig(x.db, 'quick'); cfg.observer_interval = 'final'; cfg.final_review = false; cfg.mode = 'manual'; cfg.max_rounds = 10;
   const r = saveConfig(x.db, x.id, cfg, { actor: 'owner', expectedVersion: d.version });
   assert.equal(r.version, 2);
   cfg.max_rounds = 0;

@@ -8,6 +8,8 @@ import { createExport, getExport, STATUS_LABEL, EXPORT_FORMATS, type ExportForma
 import type { BlobStore } from './files.ts';
 import { verifyCapability, requireAuthorization } from './probe.ts';
 import { getConfig } from './config.ts';
+import { listFindings, requestReportRevision } from './synthesis.ts';
+import type { PackageOptions } from './docexport.ts';
 import type { Profile } from './prompts.ts';
 import { CATEGORY_LABELS, itemViews, searchItems, itemHistory, setPin, listSources, listArtifacts, getArtifact, TEXT_PREVIEW, INLINE_IMAGE } from './knowledge.ts';
 
@@ -111,9 +113,23 @@ export function registerRunRoutes(app: FastifyInstance, db: Db, store: BlobStore
     });
 
   app.get('/api/export-formats', async () => ({ formats: EXPORT_FORMATS }));
-  app.post('/api/discussions/:id/exports', { schema: { params: idParam, body: { type: 'object', additionalProperties: false, required: ['format'], properties: { format: { enum: EXPORT_FORMATS }, report_version: { type: 'integer', minimum: 1 } } } } },
-    async (req: FastifyRequest<{ Params: { id: string }; Body: { format: ExportFormat; report_version?: number } }>, reply) =>
-      reply.code(201).send({ export: createExport(db, store, req.params.id, { format: req.body.format, reportVersion: req.body.report_version }) }));
+  const incl = { type: 'boolean' } as const;
+  app.post('/api/discussions/:id/exports', { schema: { params: idParam, body: { type: 'object', additionalProperties: false, required: ['format'], properties: { format: { enum: EXPORT_FORMATS }, report_version: { type: 'integer', minimum: 1 },
+    include: { type: 'object', additionalProperties: false, properties: { transcript: incl, notebook: incl, sources: incl, reviews: incl, artifacts: incl, inputs: incl } } } } } },
+    async (req: FastifyRequest<{ Params: { id: string }; Body: { format: ExportFormat; report_version?: number; include?: PackageOptions } }>, reply) =>
+      reply.code(201).send({ export: await createExport(db, store, req.params.id, { format: req.body.format, reportVersion: req.body.report_version, include: req.body.include }) }));
+
+  // F-047/F-050: structured review findings and dispositions; F-054: owner-requested targeted revision (new immutable version).
+  app.get('/api/discussions/:id/reviews', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>) => {
+    getDiscussion(db, req.params.id); return { findings: listFindings(db, req.params.id) };
+  });
+  app.post('/api/discussions/:id/reports/:version/revise', { schema: { params: { type: 'object', required: ['id', 'version'], properties: { id: { type: 'string', pattern: UUID }, version: { type: 'integer', minimum: 1 } } },
+    body: { type: 'object', additionalProperties: false, required: ['reason', 'instructions', 'idempotency_key'], properties: { reason: { type: 'string', minLength: 1, maxLength: 500 }, instructions: { type: 'string', minLength: 1, maxLength: 20_000 }, idempotency_key: { type: 'string', pattern: '^[A-Za-z0-9_-]{8,128}$' } } } } },
+    async (req: FastifyRequest<{ Params: { id: string; version: number }; Body: { reason: string; instructions: string; idempotency_key: string } }>, reply) => {
+      const r = requestReportRevision(db, req.params.id, { reportVersion: req.params.version, reason: req.body.reason, instructions: req.body.instructions, idempotencyKey: req.body.idempotency_key });
+      c.kick(req.params.id);
+      return reply.code(r.created ? 202 : 200).send(r);
+    });
   app.get('/api/discussions/:id/exports/:eid/download', { schema: { params: { type: 'object', required: ['id', 'eid'], properties: { id: { type: 'string', pattern: UUID }, eid: { type: 'string', pattern: UUID } } } } },
     async (req: FastifyRequest<{ Params: { id: string; eid: string } }>, reply) => {
       const e = getExport(db, req.params.id, req.params.eid);

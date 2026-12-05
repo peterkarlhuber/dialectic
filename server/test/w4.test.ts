@@ -61,12 +61,13 @@ test('run routes: start → completed discussion → turns, notebook, report, MD
   snap = (await c('GET', `/api/discussions/${d.id}`)).json();
   assert.equal(snap.discussion.state, 'COMPLETED', snap.discussion.block_reason);
   const reps = (await c('GET', `/api/discussions/${d.id}/reports`)).json().reports;
-  assert.equal(reps[0].status_label, 'Direct synthesis — NOT reviewed');
+  assert.equal(reps[0].status_label, 'Reviewed by Analyst and Explorer'); // quick preset: independent reviews on (V0.3)
+  assert.equal(reps.at(-1).status_label, 'Draft — not reviewed', 'the reviewed draft is kept as its own version');
   const rep = (await c('GET', `/api/discussions/${d.id}/reports/1`)).json().report;
   assert.match(rep.markdown, /Findings/);
   const ex = (await c('POST', `/api/discussions/${d.id}/exports`, { format: 'md' })).json().export;
   const dl = await c('GET', `/api/discussions/${d.id}/exports/${ex.id}/download`);
-  assert.equal(dl.statusCode, 200); assert.match(String(dl.headers['content-disposition']), /attachment; filename=".*report-v1\.md"/);
-  assert.match(dl.body, /NOT reviewed/);
+  assert.equal(dl.statusCode, 200); assert.match(String(dl.headers['content-disposition']), /attachment; filename=".*report-v2\.md"/);
+  assert.match(dl.body, /Reviewed by Analyst and Explorer/);
   void defaultScript;
 });

@@ -1,9 +1,7 @@
-# Known limitations (current: V0.2 code, unreleased)
+# Known limitations (current: V0.3 code, unreleased)
 
 * **V0.1 code exists but is unreleased and unverified with real providers.** All controller/UI tests use a fake
   provider. No requirement is VERIFIED; V0.1 must not be released before the live gates pass on the target host.
-* **Final report in V0.1 is direct, not reviewed** (reviews arrive in V0.3); labelled in UI and exports.
-* **Exports in V0.1: Markdown and JSON only**; PDF/DOCX/ZIP arrive in V0.3.
 * **Library in V0.1 is a title list/search**; full-text search, archive, delete, reopen, branches arrive in V0.4.
 * **One active discussion at a time** (parallel provider sessions unverified, P12).
 * **No real provider pass yet.** All live gates that need a signed-in subscription are NOT_RUN: the development
@@ -26,3 +24,6 @@
   Claim-checked is derived (retrieved source cited for a supported/contradicted item), not a validation claim.
 * **Effort change on a resumed session** relies on per-invocation CLI flags; unverified until P02/P03.
 * **Artifact snapshots** cover files up to 50 MB each (published set capped at 200 MB / 2000 files per role).
+* **PDF/DOCX show formulas as LaTeX source** (disclosed in the document); typeset math only in the HTML reader.
+* **Reviewers resume their debate sessions** (documented context) instead of fresh review sessions; they never see
+  each other's review, but they do remember their own debate positions.

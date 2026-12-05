@@ -170,7 +170,8 @@ test('AT-017 + AT-005: saved defaults feed drafts; snapshot unaffected by later 
   assert.ok((await c('PUT', `/api/discussions/${d.id}/config`, { config: r, expected_version: put2.discussion.version })).json().errors.some((e: string) => /reserve/.test(e)));
   const rv = structuredClone(draft.config); rv.final_review = true;
   const d2 = (await c('POST', '/api/discussions', { prompt: 'q' })).json().discussion;
-  assert.ok((await c('PUT', `/api/discussions/${d2.id}/config`, { config: rv, expected_version: d2.version })).json().errors.some((e: string) => /not available in this release/.test(e)));
+  rv.final_reserve_ms = 60_000; // review needs 4 planned final turns → reserve too small is reported
+  assert.ok((await c('PUT', `/api/discussions/${d2.id}/config`, { config: rv, expected_version: d2.version })).json().errors.some((e: string) => /4 final turn/.test(e)));
   assert.equal((await c('PUT', `/api/discussions/${d2.id}/config`, { config: { ...draft.config, extra: 1 }, expected_version: d2.version + 1 })).statusCode, 400);
 });
 

@@ -22,20 +22,26 @@
     "@fastify/static": "11.0.0",
     "@fontsource/inter": "5.3.0",
     "ajv": "8.20.0",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "docx": "^9.16.2",
     "dompurify": "3.5.1",
     "fastify": "5.12.8",
+    "jszip": "^3.10.2",
     "katex": "0.19.1",
     "markdown-it": "15.0.3",
+    "pdfkit": "^0.21.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@types/markdown-it": "14.2.0",
     "@types/node": "22.20.7",
+    "@types/pdfkit": "^0.17.7",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "axe-core": "4.14.1",
+    "pdfjs-dist": "^6.5.438",
     "typescript": "7.0.2",
     "vite": "8.4.1"
   }

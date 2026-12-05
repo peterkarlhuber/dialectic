@@ -4,13 +4,13 @@ _Last updated: 2026-12-05 (session: Claude Code Web, Opus 5.5). Update this file
 
 | Item | Value |
 |---|---|
-| Current phase | **V0.2 code complete (unreleased)** — Phase 0 live gates still pending owner |
-| Current release version | none released; code at 0.2.0-dev (no release before live gates pass) |
-| Last completed work packages | P0-A..C (offline parts), W1–W6 (server, brief/config, controller, observer/report/export, web UI, deploy, guides, Living Knowledge) |
-| In progress | next: W7 (V0.3 reviewed synthesis, PDF/DOCX/ZIP). Live gates waiting for owner (deferred by owner) |
+| Current phase | **V0.3 code complete (unreleased)** — Phase 0 live gates still pending owner |
+| Current release version | none released; code at 0.3.0-dev (no release before live gates pass) |
+| Last completed work packages | P0-A..C (offline parts), W1–W6 (server, brief/config, controller, observer/report/export, web UI, deploy, guides, Living Knowledge, reviewed synthesis + document exports) |
+| In progress | next: W8 (V0.4 library, archive, delete, reopen, branches, map, backup/restore). Live gates waiting for owner (deferred by owner) |
 | Last stable commit | see `git log` on branch `claude/project-thread-xrwafd` (evidence JSON records the exact SHA) |
-| Requirements implemented / verified | 0 / 84 VERIFIED; 55 IMPLEMENTED, 10 IN_PROGRESS, 19 NOT_STARTED (see REQUIREMENTS_TRACEABILITY.json) |
-| Failing tests | none (`npm test` 109/109, `npm run test:ui` 1/1 T-UX, `npm run typecheck` clean; all offline / fake provider) |
+| Requirements implemented / verified | 0 / 84 VERIFIED; 64 IMPLEMENTED, 9 IN_PROGRESS, 11 NOT_STARTED (see REQUIREMENTS_TRACEABILITY.json) |
+| Failing tests | none (`npm test` 115/115, `npm run test:ui` 1/1 T-UX, `npm run typecheck` clean; all offline / fake provider) |
 
 ## PoC gate status (details: `evidence/poc/REPORT.md`)
 * Live (real provider): **NOT_RUN** for P01–P10, P12, P14 (owner credentials + authorization required). P11 executed
@@ -63,8 +63,15 @@ sources (mentioned/retrieved from recorded events; claim-checked derived), versi
 Observer/notebook-item/targeted interventions, edit-before-claim and revisions, mid-run files and objective revisions,
 live cadence and model/effort changes at the next turn. FakeRunner tests only.
 
+## V0.3 code (W7) — 2026-12-05
+Final synthesis draft → two independent reviews of the same draft hash → exactly one Observer revision disposing every
+finding (re-entrant stages, budget-aware labels), structured findings table (migration v7), owner-requested report
+revisions as jobs, provenance appendix, PDF/DOCX (formulas as disclosed LaTeX source) and ZIP research package with
+SHA-256 manifest. Final reserve minimum relaxed to 1 min per planned final turn so the spec's quick preset (5 min,
+4 turns) is valid.
+
 ## Next concrete tasks
-1. W7 (V0.3): independent reviews, revision cycle, PDF/DOCX/ZIP exports. W8 (V0.4): FTS5 library, archive, delete,
+1. W8 (V0.4): FTS5 library, archive, delete,
    reopen, branches, map, backup/restore. W9 (V1.0): hardening, scans, docs.
 2. Owner (later): live gates, deployment on target, real-provider E2E; replace synthetic Codex fixtures (P07).
 

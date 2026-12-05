@@ -51,3 +51,10 @@ provider end-to-end run has happened.** Live gates P01–P10, P12, P14 remain NO
 | T-UX incl. notebook categories, pin, history, Files tab preview | `npm run build:web && npm run test:ui` | 1/1 PASS |
 | Typecheck | `npm run typecheck` | clean |
 Mock provider only; no real provider pass.
+
+## V0.3 code (W7) — 2026-12-05
+| Suite | Command | Result |
+|---|---|---|
+| Full server suite incl. `server/test/w7.test.ts` (AT-047..050, 053, 054, 056, 057; PDF parsed with pdfjs-dist, DOCX/ZIP with jszip, manifest hashes, determinism, redaction) | `npm test` | 115/115 PASS |
+| T-UX incl. reviewed report, findings table, package options | `npm run build:web && npm run test:ui` | 1/1 PASS |
+Mock provider only; no real provider pass.
