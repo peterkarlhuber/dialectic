@@ -98,3 +98,22 @@ secrets in backups/status, delete safety.
 * Dependencies: `npm audit` → 0 vulnerabilities (info/low/moderate/high/critical all 0).
 * Secrets: `npm run scan:secrets` (tracked + untracked files; forbidden file types) → no findings; Git history checked
   for key patterns and database/credential files → only deliberate fake test values (marked `secret-scan: allow-fake`).
+
+
+## Final engineering audit (1.0.0-rc.1, 2026-12-05)
+Independent security review agent plus CI. Full list: FINAL_ENGINEERING_AUDIT.md. No CRITICAL or HIGH finding.
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| S1 | (audit A01) | Clearance not enforced technically | Fixed: `server/src/clearance.ts`, check before every provider turn, fingerprint-bound, revocable; tests `clearance.test.ts` |
+| S2 | MEDIUM | Python switch off: Codex shell could still run `node -e` / `perl -e` | Fixed: Perl locked like Python; Node denied inside the Codex sandbox; sandbox-test check |
+| S3 | MEDIUM | No disk/memory bound on agent output snapshots | Fixed for snapshots (20 MB/file, 100 MB/turn); hard quota for work dirs documented as a deployment option |
+| S4 | LOW | Fingerprint gaps (runtime-config copies, tool mapping, network flag) | Fixed |
+| S5 | — (CI) | AppArmor `docker-default` blocks bubblewrap → sandbox fails closed on Ubuntu | Fixed: `poc/docker/apparmor-dialectic-runner` (docker-default + mount/pivot_root/userns), part of the fingerprint, CI-verified on Ubuntu 24.04 with restricted user namespaces |
+| S6 | LOW | Egress proxy has no domain allowlist (web on → any public HTTPS host) | Accepted risk, documented (RELEASE_READINESS.md) |
+| S7 | LOW | Codex ChatGPT login checked in setup/PoC, not per production turn | Open, documented |
+| S8 | LOW | Base images / CI actions pinned by tag | Open, documented |
+
+Unchanged and re-checked: login/session/CSRF, Markdown rendering (now with an XSS browser test), uploads and ZIP
+checks, downloads, restore, redaction, proxy address filtering. Every provider call goes through
+`Controller.runAgentTurn`, which checks the clearance before the turn row is created.

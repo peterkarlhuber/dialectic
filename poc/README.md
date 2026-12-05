@@ -6,7 +6,8 @@ in a hardened, per-turn runner container:
 
 * non-root UID 10001, all capabilities dropped, `no-new-privileges`, read-only root, pids/memory/CPU limits;
 * narrow seccomp profile (`poc/docker/seccomp-bwrap.json` = Docker default + the namespace syscalls
-  bubblewrap needs, no extra capabilities) so the **native CLI sandboxes** can run inside the container;
+  bubblewrap needs, no extra capabilities) and, on AppArmor hosts, the runner AppArmor profile
+  (`poc/docker/apparmor-dialectic-runner`) so the **native CLI sandboxes** can run inside the container;
 * provider credentials live only in that provider's auth volume (`/auth`), which the native sandbox
   policies deny to every agent command (`poc/config/*`);
 * runner network is `--internal`; the only way out is `poc/src/egress-proxy.ts` (CONNECT :443 to public
@@ -32,14 +33,14 @@ Without a model variable the CLI default model is used and recorded.
 ## Owner steps on the target server (one time)
 
 ```bash
-git clone https://github.com/peterkarlhuber/dialectic && cd dialectic && git checkout <branch>
-scripts/poc-owner-setup.sh            # build image, volumes, proxy, then the two OFFICIAL logins
-npm run poc -- doctor                 # everything OK/WARN, no FAIL
-npm run poc -- mock-test && npm run poc -- sandbox-test
-DIALECTIC_LIVE=1 npm run poc -- live-test --all --i-authorize-live-calls
-npm run poc -- report
-scripts/p13-deploy-check.sh           # P13 automated part; then reboot host and re-check marker
+scripts/dialectic.sh install          # images, AppArmor runner profile, auth volumes, egress network (idempotent)
+scripts/dialectic.sh login            # the two OFFICIAL logins
+scripts/dialectic.sh poc              # sandbox-test, then (after asking) all live gates, report and P13 check
 ```
+Equivalent manual commands: `npm run poc -- doctor | sandbox-test | live-test --all --i-authorize-live-calls
+| report` (with `DIALECTIC_LIVE=1` and the variables of `deploy/.env` exported) and `scripts/p13-deploy-check.sh`.
+The live P09 record carries the environment fingerprint; the app's security clearance is imported from it
+(`scripts/dialectic.sh up`). Full owner sequence: `OWNER_ACCEPTANCE_GUIDE.md`.
 
 Then commit `evidence/poc/` (after a quick look: event files are sanitized, but contain the synthetic
 prompts/answers) or send the folder back. Never commit the auth volumes — they are Docker volumes, not

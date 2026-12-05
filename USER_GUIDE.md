@@ -4,7 +4,7 @@
 work on your question independently, then debate, while a neutral **Observer** keeps a structured notebook and
 writes the final report.
 
-1. **Setup** (once): run checks, add the exact model IDs you want and *Verify* them (one tiny real call each), save defaults.
+1. **Setup** (once): run checks, choose default models and reasoning effort for each role (passed unchanged to the official CLI; if the CLI rejects a choice the discussion stops with a clear message and you pick another one — nothing is substituted), save defaults.
 2. **Studio**: type a question and/or attach files (PDF, Markdown, text, CSV, XLSX, DOCX, JSON, code, images).
    Pick a profile (Auto, Research, Mathematics, Creativity, Innovation, Critical review, Free exploration).
    Optional: objective, output language, constraints. Your original text is stored exactly.

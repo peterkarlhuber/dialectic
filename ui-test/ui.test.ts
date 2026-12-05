@@ -68,12 +68,13 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     await page.keyboard.press('Escape'); await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
     await page.goto(`${srv.url}/status`); await page.waitForSelector('h2:has-text("Providers")'); await page.waitForSelector('text=Setup checks have not been run');
     await page.goto(`${srv.url}/settings`); await page.click('button:has-text("Create backup now")'); await page.waitForSelector('text=/Backup backup-.* created/');
-    for (const theme of ['light', 'dark']) {
-      await page.evaluate((t: string) => { document.documentElement.dataset.theme = t; }, theme);
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme }); // owner theme is "system" → the app follows the OS scheme
       for (const width of [320, 375, 768, 1440]) {
         await page.setViewportSize({ width, height: 800 });
         for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/1`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/settings`, `${srv.url}/library`, `${branchUrl}/config`, `${srv.url}/status`]) {
-          await page.goto(path); await page.evaluate((t: string) => { document.documentElement.dataset.theme = t; }, theme); await page.waitForTimeout(150);
+          await page.goto(path); await page.waitForTimeout(150);
+          assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), theme, `theme ${theme} applied on ${path}`);
           if (shots && (width === 375 || width === 1440)) {
             const name = path.replace(srv.url, '').replace(/\/[0-9a-f-]{36}/g, '/discussion').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'studio';
             await page.screenshot({ path: `${shots}/${width === 375 ? 'mobile' : 'desktop'}-${theme}-${name}.png`, fullPage: true });
@@ -85,8 +86,8 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     }
     // automated accessibility check (WCAG 2.x A/AA rules) on the main views
     await page.setViewportSize({ width: 1440, height: 900 });
-    for (const theme of ['light', 'dark']) for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/setup`, `${srv.url}/library`, `${srv.url}/library#map`, `${srv.url}/settings`, `${srv.url}/status`]) {
-      await page.goto(path); await page.evaluate((t: string) => { document.documentElement.dataset.theme = t; }, theme);
+    for (const theme of ['light', 'dark'] as const) for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/setup`, `${srv.url}/library`, `${srv.url}/library#map`, `${srv.url}/settings`, `${srv.url}/status`]) {
+      await page.emulateMedia({ colorScheme: theme }); await page.goto(path);
       if (path.endsWith('#map')) await page.click('[role="tab"]:has-text("Map")');
       await page.waitForTimeout(250);
       await page.evaluate(axeSource); // evaluate bypasses CSP by design of the devtools protocol; the app itself allows no inline script
