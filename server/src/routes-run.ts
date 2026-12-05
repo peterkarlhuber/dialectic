@@ -24,7 +24,10 @@ export function registerRunRoutes(app: FastifyInstance, db: Db, store: BlobStore
 
   app.get('/api/discussions/:id/turns', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>) => {
     getDiscussion(db, req.params.id);
-    const rows = db.prepare('SELECT id, epoch, round, role, kind, status, started_at, ended_at, output, metadata_json, error, active_ms FROM turn WHERE discussion_id = ? ORDER BY started_at, rowid').all(req.params.id) as Array<Record<string, unknown>>;
+    // F-013: how the agent's context was carried into this turn (native session resumed / rebuilt from the transcript / new).
+    const rows = db.prepare(`SELECT id, epoch, round, role, kind, status, started_at, ended_at, output, metadata_json, error, active_ms,
+      (SELECT json_extract(e.payload_json, '$.continuity') FROM event e WHERE e.discussion_id = turn.discussion_id AND e.turn_id = turn.id AND e.kind = 'turn_started') AS continuity
+      FROM turn WHERE discussion_id = ? ORDER BY started_at, rowid`).all(req.params.id) as Array<Record<string, unknown>>;
     return { turns: rows.map(({ metadata_json, ...r }) => ({ ...r, metadata: metadata_json ? JSON.parse(String(metadata_json)) : null })) };
   });
 

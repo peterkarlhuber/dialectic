@@ -228,6 +228,9 @@ test('AT-044: model change → new native session + continuity notice; effort ch
   x.c.authorizeNext(x.id, getDiscussion(x.db, x.id).version); x.c.kick(x.id); await x.c.settled();
   const a3 = x.runner.calls.find((c) => c.role === 'analyst' && /round 3/.test(c.prompt))!;
   assert.ok(a3.resumeRef, 'session kept'); assert.match(a3.prompt, /reasoning effort from medium to high/);
+  // F-013 transparency: every analyst turn records how its context was carried (shown as "context rebuilt" in the UI).
+  const cont = ev(x.db, x.id, 'turn_started').filter((e) => e.kind === 'debate' || e.kind === 'initial').filter((e) => (x.db.prepare('SELECT role FROM turn WHERE id = ?').get(e.turn_id) as { role: string }).role === 'analyst').map((e) => e.continuity);
+  assert.deepEqual(cont, ['new', 'reconstructed', 'native_resume']);
   // Provider cannot change at runtime; an effort the CLI does not accept is rejected.
   cfg = getConfig(x.db, x.id)!.session; cfg.roles.analyst.effort = 'max';
   assert.throws(() => saveConfig(x.db, x.id, cfg, { actor: 'owner' }), (e: unknown) => e instanceof AppError && e.code === 'config_invalid');
@@ -255,6 +258,10 @@ test('AT-077/078: published files become immutable versions with parents; previe
   assert.equal(arts.filter((a) => a.name === 'same.txt').length, 1, 'unchanged file is not re-versioned');
   assert.ok(notes.every((a) => a.turn_id), 'jump to originating turn');
   assert.equal(x.store.get(notes[0]!.blob_hash).toString(), '# notes v1', 'old version still readable (no invisible overwrite)');
+  // F-012: later debate prompts name each recorded file version with its origin round and content hash.
+  const lastAnalyst = x.runner.calls.filter((c) => c.role === 'analyst' && /round 3/.test(c.prompt)).at(-1)!;
+  assert.ok(lastAnalyst.prompt.includes(`${notes[0]!.id} explorer/notes.md v1`), lastAnalyst.prompt.slice(-800));
+  assert.ok(lastAnalyst.prompt.includes(`sha256:${notes[0]!.blob_hash.slice(0, 12)}`));
   // Through the app (auth, safe headers).
   setOwnerPassword(x.db, 'correct horse battery staple');
   const app = buildApp(x.db, { allowedHosts: ['h.test'], allowedOrigins: ['https://h.test'], secureCookie: true }, { store: x.store, runnerEnv: undefined as never, controller: x.c });
@@ -331,4 +338,40 @@ test('AT-045 (audit F-045): a failed attempt that was redone successfully is not
   assert.deepEqual(meta.incomplete_turns, []);
   const obs = x.runner.calls.filter((r) => r.role === 'observer' && /Frozen watermark/.test(r.prompt) && /profile = /.test(r.prompt));
   assert.ok(obs.length > 0 && !obs.some((r) => /Incomplete work to label/.test(r.prompt)));
+});
+
+test('F-055/F-056: an older report version is exported with the brief, owner input and notebook as they were then', async () => {
+  const x = setup({ cfg: (c) => { c.mode = 'manual'; } });
+  await start(x);
+  nbUpdate(x.db, x.id, [item({ title: 'Erste Hypothese' })]);
+  await new Promise((r) => setTimeout(r, 5));
+  const row = (at: string): import('../src/observer.ts').ReportRow => ({ id: 'r-test', version: 1, status: 'draft', watermark: seqBounds(x.db, x.id).max, draft_hash: 'h', markdown: 'Bericht', summary: 'S',
+    meta_json: '{}', created_at: at, turn_id: null, epoch: 1, reason: null });
+  const v1 = row(new Date().toISOString());
+  await new Promise((r) => setTimeout(r, 5));
+  reviseBrief(x.db, x.store, x.id, { objective: 'Spätes Ziel', expected_version: getDiscussion(x.db, x.id).version }, [], 'owner');
+  enqueue(x.db, { discussionId: x.id, target: 'analyst', text: 'Späte Anweisung', idempotencyKey: 'iv-w6-late1', actor: 'owner' });
+  nbUpdate(x.db, x.id, [item({ title: 'Spätere Hypothese' })]);
+  const { reportMarkdown, reportJson } = await import('../src/exports.ts');
+  const old = reportMarkdown(x.db, x.id, v1);
+  assert.ok(old.includes('Erste Hypothese'));
+  for (const later of ['Spätes Ziel', 'Späte Anweisung', 'Spätere Hypothese']) assert.ok(!old.includes(later), `older report must not contain "${later}"`);
+  const oldJson = JSON.parse(reportJson(x.db, x.id, v1));
+  assert.equal(oldJson.brief.version, 1); assert.equal(oldJson.provenance.discussion_ideas.length, 1);
+  const cur = reportMarkdown(x.db, x.id, { ...row(new Date(Date.now() + 1000).toISOString()), version: 2 });
+  for (const later of ['Spätes Ziel', 'Späte Anweisung', 'Spätere Hypothese']) assert.ok(cur.includes(later), later);
+});
+
+test('F-033/F-039: instructions no agent claimed before the run ended become "not_delivered" with an event (not "queued" forever)', async () => {
+  const x = setup({ cfg: (c) => { c.mode = 'manual'; } });
+  await start(x);
+  const { intervention: iv } = enqueue(x.db, { discussionId: x.id, target: 'both', text: 'Zu spät', idempotencyKey: 'iv-w6-late2', actor: 'owner' });
+  x.db.prepare("UPDATE delivery SET state = 'delivered' WHERE intervention_id = ? AND role = 'analyst'").run(iv.id); // one recipient already had it
+  const { intervention: iv2 } = enqueue(x.db, { discussionId: x.id, target: 'observer', text: 'Auch zu spät', idempotencyKey: 'iv-w6-late3', actor: 'owner' });
+  x.db.prepare("UPDATE discussion SET state = 'FINALIZING' WHERE id = ?").run(x.id);
+  transition(x.db, x.id, 'complete', { actor: 'controller' });
+  const st = (i: string) => (x.db.prepare('SELECT status FROM intervention WHERE id = ?').get(i) as { status: string }).status;
+  assert.equal(st(iv.id), 'partially_delivered'); assert.equal(st(iv2.id), 'not_delivered');
+  assert.equal(ev(x.db, x.id, 'intervention_not_delivered').length, 2);
+  assert.equal((x.db.prepare("SELECT COUNT(*) AS n FROM delivery d JOIN intervention i ON i.id = d.intervention_id WHERE i.discussion_id = ? AND d.state = 'queued'").get(x.id) as { n: number }).n, 0);
 });

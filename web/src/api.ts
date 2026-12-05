@@ -47,5 +47,7 @@ export interface RoleCfg { provider: 'openai' | 'anthropic'; model: string; effo
 export interface Intervention { id: string; target: string; text: string; timing: string; status: string; created_at: string; kind?: string; revision?: number; revises_id?: string | null;
   ref?: { item_id: string; revision: number; action: string; title: string } | null }
 export interface Snapshot { discussion: Discussion; brief: Brief; config: { session: SessionConfig; preset: string | null } | null; config_errors: string[]; interventions: Intervention[]; allowed_actions: string[]; awaiting_next: boolean; revealed: boolean; cursor: number }
-export interface Turn { id: string; epoch: number; round: number; role: Role; kind: string; status: string; started_at: string; ended_at: string | null; output: string | null; error: string | null; active_ms: number; metadata: Record<string, unknown> | null }
+export interface Turn { id: string; epoch: number; round: number; role: Role; kind: string; status: string; started_at: string; ended_at: string | null; output: string | null; error: string | null; active_ms: number; metadata: Record<string, unknown> | null;
+  /** F-013: native session resumed, rebuilt from the recorded transcript in a new session, or the first turn. */
+  continuity?: 'native_resume' | 'reconstructed' | 'new' | null }
 export interface JournalEvent { seq: number; ts: string; actor: string; turnId: string | null; payload: Record<string, unknown>; redacted: number; kind: string }

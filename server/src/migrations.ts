@@ -352,4 +352,20 @@ export const MIGRATIONS: string[] = [
   ) STRICT;
   DROP TABLE capability;
   `,
+  /* v10 — 1.0.0-rc.2: an instruction that no agent claimed before the run ended is "not_delivered" (was left "queued"). */
+  `
+  CREATE TABLE delivery_v10 (
+    intervention_id TEXT NOT NULL REFERENCES intervention(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('analyst','explorer','observer')),
+    state TEXT NOT NULL CHECK (state IN ('queued','claimed','delivered','unknown','withdrawn','not_delivered')),
+    turn_id TEXT,
+    claimed_at TEXT,
+    delivered_at TEXT,
+    PRIMARY KEY (intervention_id, role)
+  ) STRICT;
+  INSERT INTO delivery_v10 SELECT intervention_id, role, state, turn_id, claimed_at, delivered_at FROM delivery;
+  DROP TABLE delivery;
+  ALTER TABLE delivery_v10 RENAME TO delivery;
+  CREATE INDEX delivery_by_role ON delivery(role, state);
+  `,
 ];

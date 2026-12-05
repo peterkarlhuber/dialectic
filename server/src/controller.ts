@@ -13,7 +13,7 @@ import { claimForTurn, markDelivered, markUnknown, releaseClaims, recoverClaims,
 import { initialPrompt, debatePrompt, languageLine, transcript, type CommittedTurn } from './context.ts';
 import { Workspaces } from './workspace.ts';
 import { specErrors } from './validate.ts';
-import { registerSources, recordArtifacts } from './knowledge.ts';
+import { registerSources, recordArtifacts, artifactsForPrompt } from './knowledge.ts';
 import { indexDoc } from './search.ts';
 import { extractJson } from '../../poc/src/schema.ts';
 import { mayStartDebateTurn, debateTurnDeadlineMs, mayFinalize } from '../../poc/src/budget.ts';
@@ -329,7 +329,7 @@ export class Controller {
         .run(turnId, d.id, d.epoch, o.round, role, o.kind, session.id, now());
       if (o.claimInterventions) claimed = claimForTurn(this.db, d.id, role, turnId);
       appendEvent(this.db, d.id, 'turn_started', role, { turn_id: turnId, round: o.round, kind: o.kind, provider: rc.provider, model: rc.model,
-        effort: o.effortOverride ?? rc.effort, continuity: resumeRef ? 'native_resume' : session.native_ref ? 'reconstructed' : 'new', interventions: claimed.map((i) => i.id) }, turnId);
+        effort: o.effortOverride ?? rc.effort, continuity: resumeRef ? 'native_resume' : this.db.prepare("SELECT 1 FROM turn WHERE session_id = ? AND id <> ? AND status IN ('complete','partial')").get(session.id, turnId) ? 'reconstructed' : 'new', interventions: claimed.map((i) => i.id) }, turnId);
     });
     const promptVersion = getPrompt(this.db, role, Number(rc.prompt_version));
     const systemPrompt = composePrompt(promptVersion.text, cfg.session.profile as Profile, role);
@@ -546,7 +546,7 @@ export class Controller {
         const transcriptPath = canResume ? undefined : this.ws.writeContext(d.id, d.epoch, role, 'transcript.md', transcript(brief, committed, marker));
         return debatePrompt({ role, round, brief, inputs, language: lang, marker, resumed: canResume, newPeerTurns: canResume ? newPeer : newPeer.slice(-2), interventions: claimed, transcriptPath,
           peerInterventions: targetedDelivered(this.db, (canResume ? newPeer : newPeer.slice(-2)).map((x) => x.id)), briefChanged: d.brief_version !== lastBriefSeen,
-          continuityNotice: change?.notice });
+          continuityNotice: change?.notice, artifacts: artifactsForPrompt(this.db, d.id) });
       } }));
     if (t.status !== 'complete') { this.afterFailure(d.id, t); return true; }
     return this.afterDebateTurn(d, cfg, role, round, t.id);

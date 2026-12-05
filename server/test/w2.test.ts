@@ -218,3 +218,11 @@ test('AT-070/071/072: setup checks classify verified/fail/unknown from real comm
   assert.equal(down.find((x) => x.id === 'docker')!.status, 'fail');
   assert.equal(down.find((x) => x.id === 'codex_auth')!.status, 'unknown', 'not checked ≠ ready');
 });
+
+test('F-001: a typed multi-line prompt sent as multipart is stored exactly as typed (no CRLF from form encoding)', async () => {
+  const { multipart } = await ctx();
+  const typed = '  Zeile eins\nZeile zwei\n\n  eingerückt  \n';
+  const r = await multipart('/api/discussions', { prompt: typed }, [{ name: 'daten.csv', data: Buffer.from('a\n') }]);
+  assert.equal(r.statusCode, 201, r.body);
+  assert.equal(r.json().brief.original_prompt, typed);
+});

@@ -24,17 +24,37 @@ export interface Provenance { statement: string; user_input: Array<{ kind: strin
   /** F-052: unresolved conflicting positions, each with its references (app-generated, independent of Observer prose). */
   disagreements: Array<{ id: string; title: string; positions: Array<{ actor: string; statement: string; refs: string[] }> }> }
 
-export function provenance(db: Db, discussionId: string): Provenance {
+/** Point in time a report covers: its event watermark and creation time. Older report versions are exported with the
+ *  brief, owner input, sources and notebook as they were then, not as they are now. */
+export interface AsOf { watermark: number; created_at: string }
+const LATER = '9999';
+
+/** Notebook version a report was based on: the newest one committed at or before the report's watermark and time. */
+export function notebookAsOf(db: Db, discussionId: string, at?: AsOf): ReturnType<typeof latestNotebook> {
+  if (!at) return latestNotebook(db, discussionId);
+  const v = db.prepare('SELECT MAX(version) AS v FROM notebook_version WHERE discussion_id = ? AND through_seq <= ? AND created_at <= ?').get(discussionId, at.watermark, at.created_at) as { v: number | null };
+  return latestNotebook(db, discussionId, v.v ?? 0);
+}
+
+/** Brief version that was current when the report was created. */
+export function briefAsOf(db: Db, discussionId: string, at?: AsOf): ReturnType<typeof getBrief> {
+  if (!at) return getBrief(db, discussionId);
+  const v = db.prepare('SELECT MAX(version) AS v FROM brief WHERE discussion_id = ? AND created_at <= ?').get(discussionId, at.created_at) as { v: number | null };
+  return getBrief(db, discussionId, v.v ?? 1);
+}
+
+export function provenance(db: Db, discussionId: string, at?: AsOf): Provenance {
+  const until = at?.created_at ?? LATER;
   const b1 = getBrief(db, discussionId, 1);
-  const briefs = db.prepare('SELECT version, objective, constraints, author, created_at FROM brief WHERE discussion_id = ? AND version > 1 ORDER BY version').all(discussionId) as Array<{ version: number; objective: string | null; constraints: string | null; author: string; created_at: string }>;
-  const iv = db.prepare("SELECT id, target, text, created_at FROM intervention WHERE discussion_id = ? AND status NOT IN ('withdrawn','superseded') ORDER BY created_at").all(discussionId) as Array<{ id: string; target: string; text: string; created_at: string }>;
-  const nb = latestNotebook(db, discussionId);
+  const briefs = db.prepare('SELECT version, objective, constraints, author, created_at FROM brief WHERE discussion_id = ? AND version > 1 AND created_at <= ? ORDER BY version').all(discussionId, until) as Array<{ version: number; objective: string | null; constraints: string | null; author: string; created_at: string }>;
+  const iv = db.prepare("SELECT id, target, text, created_at FROM intervention WHERE discussion_id = ? AND status NOT IN ('withdrawn','superseded') AND created_at <= ? ORDER BY created_at").all(discussionId, until) as Array<{ id: string; target: string; text: string; created_at: string }>;
+  const nb = notebookAsOf(db, discussionId, at);
   return {
     statement: 'App-generated from recorded data. "Owner input" is what you entered; "sources" are web resources the agents named or fetched (retrieved ≠ validated); "discussion ideas" are notebook items developed in this discussion. No automatic originality, novelty or validity claim is made.',
     user_input: [{ kind: 'brief', id: 'brief-v1', text: b1.original_prompt || '(file-only brief)', at: b1.created_at },
       ...briefs.map((b) => ({ kind: 'direction', id: `brief-v${b.version}`, text: [b.objective && `Objective: ${b.objective}`, b.constraints && `Constraints: ${b.constraints}`].filter(Boolean).join('\n') || '(files added)', at: b.created_at })),
       ...iv.map((i) => ({ kind: `intervention → ${i.target}`, id: i.id, text: i.text, at: i.created_at }))],
-    sources: listSources(db, discussionId).map((s) => ({ id: s.id, url: s.url, access_state: s.access_state, claim_check_state: s.claim_check_state, origin: s.role ? `${s.role}${s.round ? ` r${s.round}` : ''}` : null })),
+    sources: listSources(db, discussionId).filter((x) => x.created_at <= until).map((s) => ({ id: s.id, url: s.url, access_state: s.access_state, claim_check_state: s.claim_check_state, origin: s.role ? `${s.role}${s.round ? ` r${s.round}` : ''}` : null })),
     discussion_ideas: nb.items.map((i) => ({ id: i.id, type: i.type, title: i.title, lifecycle: i.lifecycle, evidence_status: i.evidence_status, actors: [...new Set(i.positions.map((p) => p.actor))] })),
     disagreements: nb.items.filter(isDisagreement).map((i) => ({ id: i.id, title: i.title, positions: i.positions.map((p) => ({ actor: p.actor, statement: p.statement, refs: p.refs.map((r) => `${r.kind}:${r.id}`) })) })),
   };
@@ -168,10 +188,16 @@ const seg = (s: string) => { const x = s.normalize('NFC').replace(/[\x00-\x1f<>:
 /** Safe relative path inside the package: every segment sanitized, never absolute, never "..". */
 export function safePath(...parts: string[]): string { return parts.flatMap((p) => p.split('/')).filter((p) => p && p !== '.' && p !== '..').map(seg).join('/'); }
 
+/** UTF-8 text without NUL bytes (binary files are never rewritten). */
+const isText = (b: Buffer) => !b.includes(0) && Buffer.from(b.toString('utf8'), 'utf8').equals(b);
+
 export async function researchPackage(db: Db, store: BlobStore, discussionId: string, r: ReportRow, files: { md: string; json: string; pdf: Buffer; docx: Buffer }, o: PackageOptions): Promise<Buffer> {
   const JSZip = require('jszip') as typeof import('jszip');
   const d = getDiscussion(db, discussionId); const date = new Date(r.created_at);
+  // Everything in the package is as of this report version (an older version is not mixed with later material).
+  const at: AsOf = { watermark: r.watermark, created_at: r.created_at };
   const entries = new Map<string, Buffer>(); const renamed: Array<{ path: string; original: string }> = [];
+  const redacted: Array<{ path: string; original_sha256: string }> = [];
   const add = (p: string, data: Buffer | string) => {
     let path = safePath(p);
     if (entries.has(path)) { // sanitizing/truncation can map two names to one path: keep both, record the original
@@ -182,22 +208,28 @@ export async function researchPackage(db: Db, store: BlobStore, discussionId: st
     entries.set(path, Buffer.isBuffer(data) ? data : Buffer.from(redact(data), 'utf8'));
   };
   // Bounded memory: refuse before reading blobs when the selected files would exceed the package limit.
-  const arts = o.artifacts ? listArtifacts(db, d.id) : []; const atts = o.inputs ? getBrief(db, d.id).attachments : [];
+  const arts = o.artifacts ? listArtifacts(db, d.id).filter((a) => a.created_at <= r.created_at) : []; const atts = o.inputs ? briefAsOf(db, d.id, at).attachments : [];
   const fileBytes = arts.reduce((n, a) => n + a.bytes, 0) + atts.reduce((n, a) => n + a.bytes, 0);
   if (fileBytes > PACKAGE_MAX_FILE_BYTES) throw new AppError(413, 'package_too_large', `selected artifacts and input files total ${Math.round(fileBytes / 1048576)} MB (limit ${PACKAGE_MAX_FILE_BYTES / 1048576} MB); export without artifacts or inputs, or download artifacts individually`);
   add('report/report.md', files.md); add('report/report.json', files.json); add('report/report.pdf', files.pdf); add('report/report.docx', files.docx);
   if (o.transcript !== false) {
-    const turns = db.prepare("SELECT id, role, round, kind, status, output, metadata_json, ended_at FROM turn WHERE discussion_id = ? AND epoch <= ? AND role IN ('analyst','explorer') AND status IN ('complete','partial') AND kind IN ('initial','debate') ORDER BY started_at, rowid").all(d.id, d.epoch) as never[];
-    add('transcript.md', transcript(getBrief(db, d.id), turns, 'DLX-EXPORT'));
+    const turns = db.prepare("SELECT id, role, round, kind, status, output, metadata_json, ended_at FROM turn WHERE discussion_id = ? AND epoch <= ? AND role IN ('analyst','explorer') AND status IN ('complete','partial') AND kind IN ('initial','debate') AND ended_at <= ? ORDER BY started_at, rowid").all(d.id, r.epoch, r.created_at) as never[];
+    add('transcript.md', transcript(briefAsOf(db, d.id, at), turns, 'DLX-EXPORT'));
   }
-  if (o.notebook !== false) add('notebook.json', JSON.stringify(latestNotebook(db, d.id), null, 2));
-  if (o.sources !== false) add('sources.json', JSON.stringify(listSources(db, d.id), null, 2));
-  if (o.reviews !== false) add('reviews.json', JSON.stringify(listFindings(db, d.id), null, 2));
-  for (const a of arts) add(`artifacts/${a.role}/v${a.version}/${a.name}`, store.get(a.blob_hash));
+  if (o.notebook !== false) add('notebook.json', JSON.stringify(notebookAsOf(db, d.id, at), null, 2));
+  if (o.sources !== false) add('sources.json', JSON.stringify(listSources(db, d.id).filter((x) => x.created_at <= r.created_at), null, 2));
+  if (o.reviews !== false) add('reviews.json', JSON.stringify(listFindings(db, d.id).filter((f) => (f as { created_at?: string }).created_at! <= r.created_at), null, 2));
+  for (const a of arts) {
+    // Agent-written text files are secret-scanned like every other exported text; the original hash stays in the manifest.
+    const bytes = store.get(a.blob_hash); const path = `artifacts/${a.role}/v${a.version}/${a.name}`;
+    const text = isText(bytes) ? bytes.toString('utf8') : null; const clean = text === null ? null : redact(text);
+    if (clean !== null && clean !== text) { add(path, Buffer.from(clean, 'utf8')); redacted.push({ path: safePath(path), original_sha256: a.blob_hash }); }
+    else add(path, bytes);
+  }
   for (const a of atts) add(`inputs/${a.name}`, store.get(a.blob_hash));
   const manifest = { format: 'levuvo-dialectic-package', format_version: 1, discussion_id: d.id, report_version: r.version, report_status: r.status, report_sha256: r.draft_hash, created_at: r.created_at,
-    options: o, renamed, files: [...entries].sort(([a], [b]) => a.localeCompare(b)).map(([path, b]) => ({ path, bytes: b.length, sha256: createHash('sha256').update(b).digest('hex') })),
-    note: 'No credentials or authentication material are included. Verify files with the SHA-256 values above.' };
+    options: o, renamed, redacted, files: [...entries].sort(([a], [b]) => a.localeCompare(b)).map(([path, b]) => ({ path, bytes: b.length, sha256: createHash('sha256').update(b).digest('hex') })),
+    note: 'No credentials or authentication material are included. Agent-written text artifacts are secret-scanned; files listed under "redacted" differ from the original (original_sha256). Input files are included unchanged. Verify files with the SHA-256 values above.' };
   const z = new JSZip();
   for (const [p, b] of [...entries].sort(([a], [b]) => a.localeCompare(b))) z.file(p, b, { date, createFolders: false });
   z.file('manifest.json', JSON.stringify(manifest, null, 2), { date, createFolders: false });

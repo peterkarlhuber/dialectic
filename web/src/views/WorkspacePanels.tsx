@@ -96,7 +96,7 @@ export function InterventionCard({ id, i, onChange, onError }: { id: string; i: 
   const submit = async () => {
     try { await post(`/api/discussions/${id}/interventions`, { text, target: i.target, idempotency_key: idempotencyKey(), revises_id: i.id }); setEdit(false); onChange(); } catch (e) { onError(e); }
   };
-  return <article className="msg role-bar-owner"><header><RoleTag role="owner" /><small className="muted">to {i.target} · {i.timing === 'pause_first' ? 'pause first' : 'next turn'}{i.revision && i.revision > 1 ? ` · revision ${i.revision}` : ''}</small><span className="chip">{i.status}</span></header>
+  return <article className="msg role-bar-owner"><header><RoleTag role="owner" /><small className="muted">to {i.target} · {i.timing === 'pause_first' ? 'pause first' : 'next turn'}{i.revision && i.revision > 1 ? ` · revision ${i.revision}` : ''}</small><span className={`chip${i.status === 'not_delivered' || i.status === 'unknown' ? ' warn' : ''}`} title={i.status === 'not_delivered' ? 'The discussion ended before an agent took this instruction; it was not sent.' : undefined}>{i.status.replace(/_/g, ' ')}</span></header>
     {i.kind === 'notebook' && i.ref && <p><small className="muted">{i.ref.action} on {i.ref.item_id} (revision {i.ref.revision}): {i.ref.title}</small></p>}
     {!edit ? <div className="body" style={{ whiteSpace: 'pre-wrap' }}>{i.text}</div> : <><label htmlFor={`ed-${i.id}`} className="sr-only">Revised text</label><textarea id={`ed-${i.id}`} value={text} onChange={(e) => setText(e.target.value)} /></>}
     <div className="row">

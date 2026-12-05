@@ -30,7 +30,7 @@ function useDiscussionStream(id: string, cursor: number | undefined, onChange: (
       es.onmessage = () => {};
       const handler = (ev: MessageEvent) => { if (ev.lastEventId) after = Number(ev.lastEventId); let data: Record<string, unknown> = {}; try { data = JSON.parse(ev.data); } catch { /* ignore */ } cb.current(ev.type, data); };
       for (const k of ['state_changed', 'turn_started', 'turn_completed', 'turn_partial', 'turn_failed', 'turn_unknown', 'turn_cancelled', 'agent_event', 'reveal', 'round_completed', 'notebook_version', 'notebook_stale',
-        'notebook_rejected', 'intervention_queued', 'intervention_claimed', 'intervention_delivered', 'intervention_unknown', 'intervention_withdrawn', 'config_changed', 'report_created', 'limit_reached',
+        'notebook_rejected', 'intervention_queued', 'intervention_claimed', 'intervention_delivered', 'intervention_unknown', 'intervention_withdrawn', 'intervention_not_delivered', 'config_changed', 'report_created', 'limit_reached',
         'brief_revised', 'controller_error', 'next_authorized', 'pause_first_triggered', 'notebook_refresh_requested', 'notebook_job_finished', 'turn_unknown_acknowledged']) es.addEventListener(k, handler);
       es.addEventListener('reset', (ev) => { es?.close(); es = null; cb.current('reset', JSON.parse((ev as MessageEvent).data)); });
     };
@@ -70,6 +70,7 @@ function TurnCard({ id, t, live, onBranch }: { id: string; t: Turn; live: AgentE
   return <article className={`msg role-bar-${t.role}`} aria-label={`${t.role} ${label}`} id={`turn-${t.id}`} tabIndex={-1}>
     <header><RoleTag role={t.role} provider={PROVIDER_LABEL[t.role]} /><small className="muted">{label} · {t.ended_at ? new Date(t.ended_at).toLocaleTimeString() : 'running'} · {fmtMs(t.active_ms)}</small>
       {t.status !== 'complete' && <span className={`chip ${t.status === 'running' ? '' : 'warn'}`}>{t.status === 'running' ? 'working…' : t.status}</span>}
+      {t.continuity === 'reconstructed' && <span className="chip warn" title="The native agent session could not be resumed (or the model changed). This turn ran in a new session whose context was rebuilt from the recorded transcript; provider-side memory of earlier turns was not available.">context rebuilt</span>}
       {meta?.recommendation && <span className="chip">recommends: {meta.recommendation}</span>}{meta?.metadata_invalid && <span className="chip warn" title="Structured metadata missing or invalid; defaulted to continue">metadata invalid</span>}</header>
     {t.kind === 'notebook' || t.kind === 'final' || t.kind === 'revision' || t.kind === 'report_revision' ? <p className="muted">{t.status === 'complete' ? (t.kind === 'notebook' ? 'Notebook updated (see sidebar).' : 'Report version created — open it from the report link above.') : t.error}</p>
       : t.kind === 'review' && t.output ? <ReviewSummary text={t.output} />

@@ -146,13 +146,20 @@ test('AT-057/T-EXPORT: ZIP research package with SHA-256 manifest, no path escap
   // An artifact whose recorded name tries to escape (defence in depth: the package sanitizes paths itself).
   const h = x.store.put(x.db, Buffer.from('payload'), 'text/plain');
   x.db.prepare("INSERT INTO artifact (id, discussion_id, turn_id, role, name, version, parent_version, blob_hash, created_at) VALUES ('A99', ?, NULL, 'explorer', '../../etc/passwd', 1, NULL, ?, '2026-01-01')").run(x.id, h);
+  // F-057: an agent-written text file containing a credential is redacted in the package (original hash kept); binary stays byte-exact.
+  const leak = x.store.put(x.db, Buffer.from('config\nOPENAI_API_KEY=sk-proj-AAAAAAAAAAAAAAAAAAAAAAAA\n'), 'text/plain'); // secret-scan: allow-fake
+  const bin = x.store.put(x.db, Buffer.from([0, 1, 2, 255, 0]), 'application/octet-stream');
+  x.db.prepare("INSERT INTO artifact (id, discussion_id, turn_id, role, name, version, parent_version, blob_hash, created_at) VALUES ('A98', ?, NULL, 'analyst', 'env.txt', 1, NULL, ?, '2026-01-01'), ('A97', ?, NULL, 'analyst', 'data.bin', 1, NULL, ?, '2026-01-01')").run(x.id, leak, x.id, bin);
   const e = await createExport(x.db, x.store, x.id, { format: 'zip', include: { artifacts: true } });
   const JSZip = require('jszip') as typeof import('jszip');
   const z = await JSZip.loadAsync(x.store.get(e.sha256));
   const names = Object.keys(z.files);
   assert.ok(names.every((n) => !n.startsWith('/') && !n.split('/').includes('..')), names.join(','));
   assert.ok(names.includes('artifacts/explorer/v1/etc/passwd'));
-  const manifest = JSON.parse(await z.file('manifest.json')!.async('string')) as { files: Array<{ path: string; sha256: string; bytes: number }>; report_status: string };
+  const manifest = JSON.parse(await z.file('manifest.json')!.async('string')) as { files: Array<{ path: string; sha256: string; bytes: number }>; report_status: string; redacted: Array<{ path: string; original_sha256: string }> };
+  assert.deepEqual(manifest.redacted, [{ path: 'artifacts/analyst/v1/env.txt', original_sha256: leak }]);
+  assert.match(await z.file('artifacts/analyst/v1/env.txt')!.async('string'), /OPENAI_API_KEY=\[REDACTED\]/);
+  assert.deepEqual(await z.file('artifacts/analyst/v1/data.bin')!.async('nodebuffer'), Buffer.from([0, 1, 2, 255, 0]));
   for (const f of manifest.files) {
     const b = await z.file(f.path)!.async('nodebuffer');
     assert.equal(createHash('sha256').update(b).digest('hex'), f.sha256, f.path); assert.equal(b.length, f.bytes);

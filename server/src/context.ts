@@ -71,7 +71,7 @@ export function initialPrompt(o: { role: AgentRole; brief: Brief; inputs: Array<
 }
 
 export function debatePrompt(o: { role: AgentRole; round: number; brief: Brief; inputs: Array<{ name: string; path: string; extraction: string }>; language: string; marker: string;
-  resumed: boolean; newPeerTurns: CommittedTurn[]; interventions: Intervention[]; peerInterventions?: Intervention[]; transcriptPath?: string; briefChanged: boolean; continuityNotice?: string }): string {
+  resumed: boolean; newPeerTurns: CommittedTurn[]; interventions: Intervention[]; peerInterventions?: Intervention[]; transcriptPath?: string; briefChanged: boolean; continuityNotice?: string; artifacts?: string }): string {
   const parts = [`# Levuvo Dialectic — ${ROLE_NAME[o.role]}, round ${o.round}`, o.language];
   if (o.continuityNotice) parts.push(o.continuityNotice);
   if (o.briefChanged) parts.push('## The owner revised the direction (new brief version). The original prompt is unchanged; follow the current objective and constraints, and use any new files below.');
@@ -86,7 +86,10 @@ export function debatePrompt(o: { role: AgentRole; round: number; brief: Brief; 
     for (const i of o.peerInterventions) parts.push(fence(`INTERVENTION ${i.id} (target ${i.target})`, i.text, o.marker));
   }
   const iv = interventionsBlock(o.interventions, o.marker); if (iv) parts.push(iv);
-  parts.push('Peer files published so far are read-only under /published/<role>/.', '## Task',
+  parts.push('Peer files published so far are read-only under /published/<role>/ (latest copy of each file).');
+  // F-012: origin and version of every recorded file, so a claim can name exactly which version it relies on.
+  if (o.artifacts) parts.push('Recorded file versions (id, author/name, version, origin round, sha256 prefix; cite as artifact IDs):', o.artifacts);
+  parts.push('## Task',
     'Continue the debate: verify or refute the peer\'s claims, correct your own errors explicitly, add new evidence or calculations, preserve real disagreement, avoid repetition. Address every owner intervention above.', STRUCTURE);
   return parts.join('\n\n');
 }

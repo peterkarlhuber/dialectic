@@ -263,10 +263,20 @@ test('T-LIBRARY API: library query, tags, favorite, delete with confirmation, re
   assert.equal((await app.inject({ method: 'POST', url: `/api/discussions/${id}/reopen`, headers: M, payload: { expected_version: v, add_rounds: 1, add_minutes: 10 } })).json().error, 'invalid_state');
   const pv = (await app.inject({ method: 'POST', url: `/api/discussions/${id}/branches/preview`, headers: M, payload: { origin: { type: 'discussion' }, context: 'complete' } })).json();
   assert.match(pv.markdown, /immutable snapshot/);
+  // F-066: the branch freezes exactly the previewed context; a parent change after the preview is refused, not silently used.
+  const branch = (sha: string) => app.inject({ method: 'POST', url: `/api/discussions/${id}/branches`, headers: M, payload: { origin: { type: 'discussion' }, context: 'complete', expected_context_sha256: sha } });
+  x.db.prepare('UPDATE discussion SET title = ? WHERE id = ?').run('API library test (renamed)', id);
+  const stale = await branch(pv.context_sha256);
+  assert.equal(stale.statusCode, 409); assert.equal(stale.json().error, 'context_changed');
+  const pv2 = (await app.inject({ method: 'POST', url: `/api/discussions/${id}/branches/preview`, headers: M, payload: { origin: { type: 'discussion' }, context: 'complete' } })).json();
+  const made = await branch(pv2.context_sha256);
+  assert.equal(made.statusCode, 201, made.body);
+  const ctxFile = x.db.prepare("SELECT blob_hash FROM attachment WHERE discussion_id = ? AND name = 'branch-context.md'").get(made.json().discussion.id) as { blob_hash: string };
+  assert.equal(x.store.get(ctxFile.blob_hash).toString('utf8'), pv2.markdown, 'stored context is byte-identical to the preview');
   const bk = await app.inject({ method: 'POST', url: '/api/backup', headers: M });
   assert.equal(bk.statusCode, 201); assert.ok(!JSON.stringify(bk.json()).includes(x.base), 'no filesystem paths in DTO');
   assert.equal((await app.inject({ url: '/api/backups', headers: H })).json().backups.length, 1);
-  assert.equal((await app.inject({ url: '/api/library/map', headers: H })).json().nodes.length, 1);
+  assert.equal((await app.inject({ url: '/api/library/map', headers: H })).json().nodes.length, 2);
   const prev = (await app.inject({ url: `/api/discussions/${id}/delete-preview`, headers: H })).json();
   assert.equal((await app.inject({ method: 'DELETE', url: `/api/discussions/${id}`, headers: M })).statusCode, 400, 'confirmation required');
   assert.equal((await app.inject({ method: 'DELETE', url: `/api/discussions/${id}?confirm=${prev.confirm_token}`, headers: M })).statusCode, 200);
