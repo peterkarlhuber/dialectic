@@ -23,7 +23,7 @@ export interface EvidenceRecord {
 export function gitInfo(): { commit: string; dirty: boolean } {
   try {
     const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();
-    const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: REPO, encoding: 'utf8' }).trim().length > 0;
+    const dirty = execFileSync('git', ['status', '--porcelain', '--', '.', ':!evidence'], { cwd: REPO, encoding: 'utf8' }).trim().length > 0;
     return { commit, dirty };
   } catch { return { commit: 'unknown', dirty: true }; }
 }
