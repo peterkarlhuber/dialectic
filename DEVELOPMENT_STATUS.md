@@ -4,13 +4,13 @@ _Last updated: 2026-12-05 (session: Claude Code Web, Opus 5.5). Update this file
 
 | Item | Value |
 |---|---|
-| Current phase | **V0.3 code complete (unreleased)** — Phase 0 live gates still pending owner |
-| Current release version | none released; code at 0.3.0-dev (no release before live gates pass) |
-| Last completed work packages | P0-A..C (offline parts), W1–W6 (server, brief/config, controller, observer/report/export, web UI, deploy, guides, Living Knowledge, reviewed synthesis + document exports) |
-| In progress | next: W8 (V0.4 library, archive, delete, reopen, branches, map, backup/restore). Live gates waiting for owner (deferred by owner) |
+| Current phase | **V0.4 code complete (unreleased)** — Phase 0 live gates still pending owner |
+| Current release version | none released; code at 0.4.0-dev (no release before live gates pass) |
+| Last completed work packages | P0-A..C (offline parts), W1–W8 (server, brief/config, controller, observer/report/export, web UI, deploy, guides, Living Knowledge, reviewed synthesis + document exports, connected discovery) |
+| In progress | next: W9 (V1.0 hardening, remaining V0.1 setup/status items, scans, docs). Live gates waiting for owner (deferred by owner) |
 | Last stable commit | see `git log` on branch `claude/project-thread-xrwafd` (evidence JSON records the exact SHA) |
-| Requirements implemented / verified | 0 / 84 VERIFIED; 64 IMPLEMENTED, 9 IN_PROGRESS, 11 NOT_STARTED (see REQUIREMENTS_TRACEABILITY.json) |
-| Failing tests | none (`npm test` 115/115, `npm run test:ui` 1/1 T-UX, `npm run typecheck` clean; all offline / fake provider) |
+| Requirements implemented / verified | 0 / 84 VERIFIED; 76 IMPLEMENTED, 8 IN_PROGRESS, 0 NOT_STARTED (see REQUIREMENTS_TRACEABILITY.json) |
+| Failing tests | none (`npm test` 121/121, `npm run test:ui` 1/1 T-UX, `npm run typecheck` clean; all offline / fake provider) |
 
 ## PoC gate status (details: `evidence/poc/REPORT.md`)
 * Live (real provider): **NOT_RUN** for P01–P10, P12, P14 (owner credentials + authorization required). P11 executed
@@ -70,9 +70,20 @@ revisions as jobs, provenance appendix, PDF/DOCX (formulas as disclosed LaTeX so
 SHA-256 manifest. Final reserve minimum relaxed to 1 min per planned final turn so the spec's quick preset (5 min,
 4 turns) is valid.
 
+## V0.4 code (W8) — 2026-12-05
+FTS5 library search (migration v8: search_index, favorites, tags, manifests, branches) over brief versions, committed
+messages, notebook items and reports, kept in the same transaction as the source rows and backfilled at start;
+favorites/tags/filters/sort with a saved default view; archive/restore; controlled deletion (preview + versioned
+confirm token, no cascade to branches, index/workspace/blob cleanup serialized with backups); reopen with explicit
+added rounds/minutes into a new epoch (fresh native sessions, full transcript and workspace files carried over,
+continuity notice, reports kept); branches from discussion/item/message with minimal/relevant/complete/custom context,
+preview before launch, immutable snapshot (sha256 manifest + child-owned copies); discovery map tree; consistent
+backup (VACUUM INTO + referenced blobs + manifest, credentials excluded) via UI/CLI and offline verified restore into
+empty staging (`npm run server -- restore <backup> <staging>`). FakeRunner tests only.
+
 ## Next concrete tasks
-1. W8 (V0.4): FTS5 library, archive, delete,
-   reopen, branches, map, backup/restore. W9 (V1.0): hardening, scans, docs.
+1. W9 (V1.0): hardening, remaining IN_PROGRESS V0.1 items (F-003, F-004, F-019, F-070–F-072, F-081, F-083),
+   dependency/secret scans, docs.
 2. Owner (later): live gates, deployment on target, real-provider E2E; replace synthetic Codex fixtures (P07).
 
 ## Key decisions

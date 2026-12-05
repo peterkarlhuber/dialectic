@@ -146,7 +146,7 @@ export async function researchPackage(db: Db, store: BlobStore, discussionId: st
   const add = (p: string, data: Buffer | string) => { const path = safePath(p); if (entries.has(path)) return; entries.set(path, Buffer.isBuffer(data) ? data : Buffer.from(redact(data), 'utf8')); };
   add('report/report.md', files.md); add('report/report.json', files.json); add('report/report.pdf', files.pdf); add('report/report.docx', files.docx);
   if (o.transcript !== false) {
-    const turns = db.prepare("SELECT id, role, round, kind, status, output, metadata_json, ended_at FROM turn WHERE discussion_id = ? AND epoch = ? AND role IN ('analyst','explorer') AND status IN ('complete','partial') AND kind IN ('initial','debate') ORDER BY started_at, rowid").all(d.id, d.epoch) as never[];
+    const turns = db.prepare("SELECT id, role, round, kind, status, output, metadata_json, ended_at FROM turn WHERE discussion_id = ? AND epoch <= ? AND role IN ('analyst','explorer') AND status IN ('complete','partial') AND kind IN ('initial','debate') ORDER BY started_at, rowid").all(d.id, d.epoch) as never[];
     add('transcript.md', transcript(getBrief(db, d.id), turns, 'DLX-EXPORT'));
   }
   if (o.notebook !== false) add('notebook.json', JSON.stringify(latestNotebook(db, d.id), null, 2));

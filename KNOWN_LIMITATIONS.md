@@ -1,8 +1,7 @@
-# Known limitations (current: V0.3 code, unreleased)
+# Known limitations (current: V0.4 code, unreleased)
 
 * **V0.1 code exists but is unreleased and unverified with real providers.** All controller/UI tests use a fake
   provider. No requirement is VERIFIED; V0.1 must not be released before the live gates pass on the target host.
-* **Library in V0.1 is a title list/search**; full-text search, archive, delete, reopen, branches arrive in V0.4.
 * **One active discussion at a time** (parallel provider sessions unverified, P12).
 * **No real provider pass yet.** All live gates that need a signed-in subscription are NOT_RUN: the development
   environment has no owner credentials, and paid/quota-consuming calls need owner authorization.
@@ -27,3 +26,11 @@
 * **PDF/DOCX show formulas as LaTeX source** (disclosed in the document); typeset math only in the HTML reader.
 * **Reviewers resume their debate sessions** (documented context) instead of fresh review sessions; they never see
   each other's review, but they do remember their own debate positions.
+* **Reopen** starts fresh native agent sessions (new epoch) with the full transcript and copied workspace files;
+  provider-side conversation memory from the earlier epoch is not resumed.
+* **Backups** exclude the owner passphrase: after a restore a new passphrase must be set. Backups are written
+  unencrypted to a private (0700) directory on the server; encrypt them when moving them off the host.
+* **Restore** is an offline server command (staging + manual swap), not a one-click UI action, so a live data
+  directory is never overwritten by the running app.
+* **Full-text search** uses SQLite FTS5 `unicode61` tokenization (diacritics folded, no stemming, no CJK
+  segmentation); text over 500 KB per record is indexed only up to that size.

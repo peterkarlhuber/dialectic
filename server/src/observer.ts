@@ -10,6 +10,7 @@ import { getBrief } from './brief.ts';
 import { getPreferences } from './preferences.ts';
 import { languageLine, fence, transcript, briefBlock, interventionsBlock } from './context.ts';
 import { finalize, runReportRevision } from './synthesis.ts';
+import { indexDoc } from './search.ts';
 import { deriveClaimChecks, sourcesForPrompt, artifactsForPrompt } from './knowledge.ts';
 import { debateTurnDeadlineMs } from '../../poc/src/budget.ts';
 import { specErrors } from './validate.ts';
@@ -39,11 +40,11 @@ export function refErrors(db: Db, discussionId: string, refs: Ref[], throughSeq:
   const errs: string[] = [];
   for (const r of refs) {
     if (r.kind === 'message') {
-      // Same epoch as the discussion, and committed at or before the frozen watermark.
-      const t = db.prepare(`SELECT 1 FROM turn t JOIN discussion d ON d.id = t.discussion_id AND d.epoch = t.epoch
+      // Current or an earlier epoch (reopen keeps history), and committed at or before the frozen watermark.
+      const t = db.prepare(`SELECT 1 FROM turn t JOIN discussion d ON d.id = t.discussion_id AND t.epoch <= d.epoch
         WHERE t.discussion_id = ? AND t.id = ? AND t.status IN ('complete','partial')
           AND EXISTS (SELECT 1 FROM event e WHERE e.discussion_id = t.discussion_id AND e.turn_id = t.id AND e.kind IN ('turn_completed','turn_partial') AND e.seq <= ?)`).get(discussionId, r.id, throughSeq);
-      if (!t) errs.push(`message ${r.id} is not a committed turn of this discussion (current epoch, within the watermark)`);
+      if (!t) errs.push(`message ${r.id} is not a committed turn of this discussion (within the watermark)`);
     } else if (r.kind === 'event') {
       const n = Number(r.id);
       if (!Number.isInteger(n) || n < 1 || n > throughSeq || !db.prepare('SELECT 1 FROM event WHERE discussion_id = ? AND seq = ?').get(discussionId, n)) errs.push(`event ${r.id} is outside the watermark`);
@@ -101,6 +102,7 @@ export function applyNotebookUpdate(db: Db, discussionId: string, u: NotebookUpd
       if (!prev) db.prepare('INSERT INTO knowledge_item (id, discussion_id, type, created_seq, created_version) VALUES (?, ?, ?, ?, ?)').run(id, discussionId, c.type, u.through_seq, version);
       db.prepare('INSERT INTO knowledge_revision (discussion_id, item_id, revision, notebook_version, title, body, evidence_status, lifecycle, positions_json, refs_json, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(discussionId, id, revision, version, c.title, c.body, c.evidence_status, c.lifecycle, JSON.stringify(c.positions), JSON.stringify(c.refs), c.reason);
+      indexDoc(db, discussionId, 'knowledge', id, `${id} ${c.title}`, c.body);
       items.set(id, { id, type: c.type, revision, title: c.title, body: c.body, lifecycle: c.lifecycle, evidence_status: c.evidence_status, positions: c.positions, refs: c.refs, reason: c.reason,
         created_version: prev?.created_version ?? version, updated_version: version });
     });
@@ -169,6 +171,7 @@ export function storeReport(db: Db, d: DiscussionRow, r: { status: string; water
     const id = randomUUID(); const hash = createHash('sha256').update(r.markdown).digest('hex');
     db.prepare('INSERT INTO report (id, discussion_id, epoch, version, status, watermark, draft_hash, markdown, summary, meta_json, turn_id, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(id, d.id, d.epoch, v, r.status, r.watermark, hash, r.markdown, r.summary, JSON.stringify(r.meta), r.turnId, r.reason, now());
+    indexDoc(db, d.id, 'report', `v${v}`, `Report v${v}`, `${r.summary}\n${r.markdown}`);
     appendEvent(db, d.id, 'report_created', 'observer', { report_id: id, version: v, status: r.status, draft_hash: hash, watermark: r.watermark }, r.turnId);
     return getReport(db, d.id, v);
   });

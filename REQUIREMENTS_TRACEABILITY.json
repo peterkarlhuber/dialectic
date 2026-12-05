@@ -12,9 +12,8 @@
   ],
   "rule": "VERIFIED only when the acceptance test was executed and passed with recorded evidence; real-provider behaviour requires real-provider evidence.",
   "summary": {
-    "IMPLEMENTED": 64,
-    "IN_PROGRESS": 9,
-    "NOT_STARTED": 11
+    "IMPLEMENTED": 76,
+    "IN_PROGRESS": 8
   },
   "requirements": [
     {
@@ -1380,16 +1379,19 @@
       "test_ids": [
         "AT-058"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
-        "web/src/views/Library.tsx"
+        "web/src/views/Library.tsx",
+        "server/src/library.ts",
+        "server/src/routes-library.ts",
+        "server/test/w8.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": "V0.1 list/search by title; FTS5 library, organization in V0.4."
+      "notes": "AT-058 library with state/title/profile/date, favorites, tags, branch/archive markers; persists across restart (SQLite). FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
     },
     {
       "id": "F-059",
@@ -1402,14 +1404,18 @@
       "test_ids": [
         "AT-059"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/search.ts",
+        "server/src/migrations.ts",
+        "server/test/w8.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-059 FTS5 (unicode61, diacritics folded) over brief versions, committed messages, notebook items, reports; safe query quoting; deletion removes index rows; backfill on start. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
     },
     {
       "id": "F-060",
@@ -1422,14 +1428,18 @@
       "test_ids": [
         "AT-060"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/library.ts",
+        "web/src/views/Library.tsx",
+        "server/test/w8.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-060 favorites first, tags (case-insensitive), tag/profile/state/favorite/archive filters + sort combinable; default view persisted. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
     },
     {
       "id": "F-061",
@@ -1442,14 +1452,17 @@
       "test_ids": [
         "AT-061"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/library.ts",
+        "server/test/w8.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-061 archive excluded by default, archive view, restore with version check, no data loss; refused while active. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
     },
     {
       "id": "F-062",
@@ -1462,14 +1475,18 @@
       "test_ids": [
         "AT-062"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/library.ts",
+        "web/src/views/Discovery.tsx",
+        "server/test/w8.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-062 preview lists branches/files/reports, versioned confirm token + typed title in UI; no cascade to children (snapshot copies kept); FTS rows, workspaces and unreferenced blobs removed; GC serialized with backups. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
     },
     {
       "id": "F-063",
@@ -1482,14 +1499,19 @@
       "test_ids": [
         "AT-063"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/library.ts",
+        "server/src/controller.ts",
+        "server/src/workspace.ts",
+        "server/test/w8.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-063 explicit added rounds/minutes; new epoch with fresh native sessions, full transcript and workspace files carried over, continuity notice; previous reports and round count preserved; new final report. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
     },
     {
       "id": "F-064",
@@ -1502,14 +1524,17 @@
       "test_ids": [
         "AT-064"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/library.ts",
+        "server/test/w8.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-064 branch = new DRAFT with own IDs, sessions, notebook, reports; parent config copied. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
     },
     {
       "id": "F-065",
@@ -1522,14 +1547,19 @@
       "test_ids": [
         "AT-065"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/library.ts",
+        "web/src/views/Notebook.tsx",
+        "web/src/views/Workspace.tsx",
+        "server/test/w8.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-065 branch from any notebook item (any type incl. rejected) or message; origin revision retained. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
     },
     {
       "id": "F-066",
@@ -1542,14 +1572,18 @@
       "test_ids": [
         "AT-066"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/library.ts",
+        "web/src/views/Discovery.tsx",
+        "server/test/w8.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-066 minimal/relevant/complete/custom presets; preview required before launch in UI. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
     },
     {
       "id": "F-067",
@@ -1562,14 +1596,17 @@
       "test_ids": [
         "AT-067"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/library.ts",
+        "server/test/w8.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-067 snapshot JSON + sha256 manifest, branch-context.md and selected files copied as child-owned attachments; unaffected by parent edits and deletion. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
     },
     {
       "id": "F-068",
@@ -1582,14 +1619,18 @@
       "test_ids": [
         "AT-068"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/library.ts",
+        "web/src/views/Library.tsx",
+        "server/test/w8.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-068 accessible tree (role=tree) of parent-child links from SQLite, parent deleted shown explicitly. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
     },
     {
       "id": "F-069",
@@ -1602,14 +1643,19 @@
       "test_ids": [
         "AT-069"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/backup.ts",
+        "server/src/main.ts",
+        "web/src/views/Settings.tsx",
+        "server/test/w8.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-069 VACUUM INTO + referenced blobs with sha256 manifest, schema version, row counts; owner credential and sessions removed; restore CLI into empty staging with checksum/integrity/schema/count verification and refusal; FTS rebuilt. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
     },
     {
       "id": "F-070",

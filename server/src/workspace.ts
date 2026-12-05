@@ -35,6 +35,29 @@ export class Workspaces {
     return out;
   }
 
+  /** Every on-disk directory belonging to a discussion (for deletion). */
+  discussionDirs(id: string): string[] { return [this.base(id)]; }
+
+  /** Copy role workspaces from one epoch into the next (reopen keeps agent files; sessions start fresh). */
+  copyEpoch(id: string, from: number, to: number): void {
+    for (const role of ['analyst', 'explorer', 'observer'] as AgentRole[]) {
+      const src = this.role(id, from, role); const dst = this.role(id, to, role);
+      if (!existsSync(src) || existsSync(dst)) continue;
+      mkdirSync(dst, { recursive: true });
+      const walk = (s: string, d: string, depth: number) => {
+        if (depth > 12) return;
+        for (const name of readdirSync(s)) {
+          if (CONTROL_FILES.includes(name)) continue;
+          const sp = join(s, name), dp = join(d, name); const st = lstatSync(sp);
+          if (st.isSymbolicLink()) continue;
+          if (st.isDirectory()) { mkdirSync(dp, { recursive: true }); walk(sp, dp, depth + 1); continue; }
+          if (st.isFile()) { try { copyFileSync(sp, dp); } catch { /* unreadable agent file skipped */ } }
+        }
+      };
+      walk(src, dst, 0);
+    }
+  }
+
   publishedRole(id: string, epoch: number, role: AgentRole): string { return join(this.published(id, epoch), role); }
 
   /** Publish a role's workspace as a read-only snapshot for the peer (after reveal). Symlinks and CLI control files are skipped. */

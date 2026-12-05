@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { type Db, tx, now, AppError } from './db.ts';
 import { appendEvent } from './events.ts';
+import { indexDoc } from './search.ts';
 
 export const STATES = ['DRAFT', 'PREFLIGHT', 'INITIAL', 'REVEAL', 'DEBATE', 'PAUSING', 'PAUSED', 'INTERRUPTING', 'FINALIZING', 'COMPLETED', 'BLOCKED', 'FAILED'] as const;
 export type State = typeof STATES[number];
@@ -37,6 +38,7 @@ export function createDiscussion(db: Db, o: { title?: string; profile?: string; 
     db.prepare('INSERT INTO discussion (id, title, profile, state, created_at, updated_at, brief_version) VALUES (?, ?, ?, ?, ?, ?, 1)')
       .run(id, o.title ?? '', o.profile ?? 'auto', 'DRAFT', t, t);
     db.prepare('INSERT INTO brief (discussion_id, version, original_prompt, author, created_at) VALUES (?, 1, ?, ?, ?)').run(id, o.prompt, o.actor, t);
+    indexDoc(db, id, 'brief', 'v1', 'Brief v1', o.prompt);
     appendEvent(db, id, 'discussion_created', o.actor, { brief_version: 1 });
     return getDiscussion(db, id);
   });
