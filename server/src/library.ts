@@ -119,7 +119,10 @@ export function gcBlobs(db: Db, store: BlobStore, candidates: string[], gcLock: 
   gcLock.held = true;
   try {
     let n = 0;
-    for (const h of candidates) {
+    // Also sweep any blob no row references (e.g. left over when an earlier clean-up was postponed by a backup).
+    const orphans = (db.prepare(`SELECT hash FROM file_blob f WHERE NOT EXISTS (SELECT 1 FROM attachment WHERE blob_hash = f.hash)
+      AND NOT EXISTS (SELECT 1 FROM artifact WHERE blob_hash = f.hash) AND NOT EXISTS (SELECT 1 FROM export_job WHERE blob_hash = f.hash)`).all() as Array<{ hash: string }>).map((r) => r.hash);
+    for (const h of new Set([...candidates, ...orphans])) {
       const used = db.prepare('SELECT 1 FROM attachment WHERE blob_hash = ? UNION ALL SELECT 1 FROM artifact WHERE blob_hash = ? UNION ALL SELECT 1 FROM export_job WHERE blob_hash = ? LIMIT 1').get(h, h, h);
       if (used) continue;
       db.prepare('DELETE FROM file_blob WHERE hash = ?').run(h);

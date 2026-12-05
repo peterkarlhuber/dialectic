@@ -133,6 +133,21 @@ test('AT-063: reopen needs explicit limits, keeps reports and rounds, runs a new
   assert.equal(code(() => reopen(x.db, dr, { add_rounds: 1, add_minutes: 10, expected_version: getDiscussion(x.db, dr).version })), 'invalid_state');
 });
 
+test('review fix H1: a reopened discussion with independent review finishes, findings of both epochs are kept apart', async () => {
+  const x = env();
+  const id = discussion(x, 'Reviewed twice', { cfg: (c) => { c.final_review = true; } });
+  const d0 = await run(x, id);
+  assert.equal(d0.state, 'COMPLETED', d0.block_reason ?? '');
+  reopen(x.db, id, { add_rounds: 1, add_minutes: 10, expected_version: d0.version });
+  x.c.kick(id); await x.c.settled();
+  const d1 = getDiscussion(x.db, id);
+  assert.equal(d1.state, 'COMPLETED', d1.block_reason ?? '');
+  const f = x.db.prepare('SELECT id, disposition FROM review_finding WHERE discussion_id = ? ORDER BY created_at, id').all(id) as Array<{ id: string; disposition: string }>;
+  assert.deepEqual(f.map((r) => r.id), ['RA1', 'RE1', 'E2-RA1', 'E2-RE1']);
+  assert.ok(f.every((r) => r.disposition === 'applied'), 'each epoch disposed separately');
+  assert.equal(listReports(x.db, id)[0]!.status, 'reviewed');
+});
+
 test('AT-064..067/068: branches from item and message with previewed context; immutable snapshot survives parent edits and deletion', async () => {
   const x = env();
   const parent = discussion(x, 'Parent research', { files: [{ name: 'data.csv', data: Buffer.from('a,b\n1,2\n') }] });
@@ -188,12 +203,12 @@ test('AT-069: backup is consistent under concurrent writes, excludes secrets; re
   // Concurrent writer on a second connection (another process in production): its uncommitted work is not in the backup.
   const other = new DatabaseSync(join(x.db.location()!));
   other.exec('BEGIN IMMEDIATE'); other.prepare("UPDATE discussion SET title = 'uncommitted' WHERE id = ?").run(id);
-  const b = createBackup(x.db, x.store, root, { held: false });
+  const b = await createBackup(x.db, x.store, root, { held: false });
   other.exec('COMMIT'); other.close();
   assert.equal(b.manifest.schema_version, b.manifest.app_schema_version);
   assert.ok(b.manifest.blobs.length >= 1);
   const lock = { held: true };
-  assert.equal(code(() => createBackup(x.db, x.store, root, lock)), 'busy', 'serialized with file cleanup');
+  await assert.rejects(createBackup(x.db, x.store, root, lock), /already running/, 'serialized with file cleanup');
   // GC cannot run while a backup holds the lock.
   const att = getBrief(x.db, id).attachments[0]!.blob_hash;
   assert.equal(deleteDiscussion(x.db, x.store, x.ws, id, deletePreview(x.db, id).confirm_token, lock).blobs_removed, 0);
@@ -216,7 +231,7 @@ test('AT-069: backup is consistent under concurrent writes, excludes secrets; re
   chmodSync(tp, 0o600); writeFileSync(tp, 'tampered');
   assert.equal(code(() => restoreBackup(join(root, b.name), bad)), 'checksum_mismatch');
   assert.deepEqual(readdirSync(bad), [], 'partial restore removed');
-  const b2 = createBackup(x.db, x.store, root, { held: false });
+  const b2 = await createBackup(x.db, x.store, root, { held: false });
   const mp = join(root, b2.name, 'manifest.json'); const m = JSON.parse(readFileSync(mp, 'utf8'));
   m.schema_version = 999; writeFileSync(mp, JSON.stringify(m));
   assert.equal(code(() => restoreBackup(join(root, b2.name), join(x.base, 's2'))), 'schema_too_new');

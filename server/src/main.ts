@@ -16,6 +16,7 @@ import { Workspaces } from './workspace.ts';
 import { observerHooks } from './observer.ts';
 import { ensureIndexed } from './search.ts';
 import { createBackup, restoreBackup } from './backup.ts';
+import { recordRecovery } from './status.ts';
 
 export function runnerEnv(env: NodeJS.ProcessEnv, dataDir: string): RunnerEnv {
   return {
@@ -77,7 +78,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   }
   const backupRoot = process.env.DLX_BACKUP_DIR ?? join(env.dataDir, 'backups');
   if (argv[0] === 'backup') {
-    const b = createBackup(db, new BlobStore(join(env.dataDir, 'blobs')), backupRoot, { held: false });
+    const b = await createBackup(db, new BlobStore(join(env.dataDir, 'blobs')), backupRoot, { held: false });
     db.close();
     process.stdout.write(`backup ${b.name}: ${b.manifest.counts.discussion} discussion(s), ${b.manifest.blobs.length} file(s), schema v${b.manifest.schema_version}\n`);
     return;
@@ -90,8 +91,9 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   const n = ensureIndexed(db);
   if (n) process.stdout.write(`search index built for ${n} discussion(s)\n`);
   const rec = controller.recover();
+  recordRecovery(db, rec);
   if (rec.unknownTurns || rec.reaped) process.stdout.write(`recovery: ${rec.unknownTurns} turn(s) marked UNKNOWN, ${rec.reaped} runner container(s) removed\n`);
-  const app = buildApp(db, env, { store, runnerEnv: rEnv, controller, webRoot: process.env.DLX_WEB_ROOT ?? join(REPO, 'dist', 'web'), backupRoot, gcLock: { held: false } });
+  const app = buildApp(db, env, { store, runnerEnv: rEnv, controller, webRoot: process.env.DLX_WEB_ROOT ?? join(REPO, 'dist', 'web'), backupRoot, gcLock: { held: false }, dataDir: env.dataDir, dbPath: join(env.dataDir, 'dialectic.sqlite') });
   await app.listen({ port: env.port, host: env.bind });
   process.stdout.write(`dialectic listening on ${env.bind}:${env.port}\n`);
   const stop = async () => { await app.close(); db.close(); process.exit(0); };

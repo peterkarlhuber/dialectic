@@ -78,3 +78,23 @@ controller (ADR-0001); runners never get it.
   pages); provider auth is in separate volumes. Backup directories are 0700, files 0600/0400, and no filesystem path is
   returned by the API. **Restore** is an offline CLI that only writes into an empty staging directory, verifies every
   checksum, SQLite integrity, schema version, row counts and blob references, and removes partial output on failure.
+
+## V1.0 (W9) independent review of V0.2–V0.4 code — 2026-12-05
+| # | Severity | Finding | Fix (regression test) |
+|---|---|---|---|
+| R1 | High | Reopened discussion with final review could never finish: review finding IDs (`RA1`…) collided with the first epoch's (primary key), dispositions could overwrite old findings | Epoch-prefixed IDs from epoch 2 (`E2-RA1`), disposition update scoped to the draft report (w8 "review fix H1") |
+| R2 | High | Agent-made unreadable directory (e.g. `mktemp -d`, 0700) made `publish` throw after a committed turn; resume re-sent the same turn to the provider (duplicate subscription call) | Committed slot (`done`) never calls the provider again, only redoes publish/snapshot/advance (`turn_post_commit_resumed`); unreadable entries are skipped and journalled (`publish_incomplete`) (w9 "review fix H2") |
+| R3 | Medium | Reopen copy could be half-finished and then treated as done | Copy into `.copying` and rename on success; skipped entries journalled and named in the agents' continuity notice |
+| R4 | Medium | ZIP package loaded all artifact versions into memory (OOM risk) | Selected artifacts + inputs capped at 300 MB before any blob is read (413 with guidance) |
+| R5 | Low | Package paths could collide after sanitizing; second file silently dropped | Collision suffix `~2`, original name recorded in `manifest.renamed` (w9 "review fix L1/L2") |
+| R6 | Low | Restore trusted `manifest.database.file`; no foreign-key check | Fixed file name enforced; `PRAGMA foreign_key_check`; documented that manifest checksums detect corruption, not forgery |
+| R7 | Low | Synchronous backup stalled the server; GC lock never effective | Blob copy/hash asynchronous with the lock held across awaits; GC additionally sweeps unreferenced blobs |
+| R8 | Low | Export finishing after the discussion was deleted left an orphan blob | Existence check, blob store and row insert in one synchronous transaction; orphan sweep as backstop |
+
+Checked without findings: cross-discussion access, SQL/FTS injection, XSS in new views and downloads, symlink handling,
+secrets in backups/status, delete safety.
+
+## V1.0 scans — 2026-12-05
+* Dependencies: `npm audit` → 0 vulnerabilities (info/low/moderate/high/critical all 0).
+* Secrets: `npm run scan:secrets` (tracked + untracked files; forbidden file types) → no findings; Git history checked
+  for key patterns and database/credential files → only deliberate fake test values (marked `secret-scan: allow-fake`).

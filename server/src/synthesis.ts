@@ -156,7 +156,7 @@ export async function finalize(c: Controller, d: DiscussionRow, cfg: StoredConfi
         return;
       }
       (rv.findings ?? []).forEach((f, i) => db.prepare(`INSERT INTO review_finding (id, discussion_id, report_id, turn_id, reviewer, draft_hash, code, severity, description, recommendation, refs_json, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(`R${role === 'analyst' ? 'A' : 'E'}${i + 1}`, d.id, base!.id, t.id, role, base!.draft_hash, f.code, f.severity, f.description, f.recommendation, JSON.stringify(f.refs), now()));
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(`${d.epoch > 1 ? `E${d.epoch}-` : ''}R${role === 'analyst' ? 'A' : 'E'}${i + 1}`, d.id, base!.id, t.id, role, base!.draft_hash, f.code, f.severity, f.description, f.recommendation, JSON.stringify(f.refs), now()));
       db.prepare("UPDATE turn SET metadata_json = json_set(metadata_json, '$.review_ok', json('true')) WHERE id = ?").run(t.id);
       appendEvent(db, d.id, 'review_recorded', role, { turn_id: t.id, draft_hash: base!.draft_hash, findings: (rv.findings ?? []).length }, t.id);
       valid.push(role);
@@ -185,7 +185,7 @@ export async function finalize(c: Controller, d: DiscussionRow, cfg: StoredConfi
   tx(db, () => {
     const rev = store(c, d, res.r, { status, watermark: base!.watermark, stage: 'revised', turnId: res.turn.id, reason: `single revision after ${valid.length} independent review(s)`, notes: res.notes,
       extra: { reviewed_draft_hash: base!.draft_hash, reviewers: valid, draft_version: base!.version } });
-    for (const x of res.r.review_dispositions) db.prepare('UPDATE review_finding SET disposition = ?, disposition_reason = ?, disposition_report_id = ? WHERE discussion_id = ? AND id = ?').run(x.status, x.reason, rev.id, d.id, x.finding_id);
+    for (const x of res.r.review_dispositions) db.prepare('UPDATE review_finding SET disposition = ?, disposition_reason = ?, disposition_report_id = ? WHERE discussion_id = ? AND id = ? AND report_id = ?').run(x.status, x.reason, rev.id, d.id, x.finding_id, base!.id);
   });
   return true;
 }

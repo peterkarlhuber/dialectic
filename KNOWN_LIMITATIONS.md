@@ -1,4 +1,4 @@
-# Known limitations (current: V0.4 code, unreleased)
+# Known limitations (current: V1.0 code complete, unreleased — owner live gates pending)
 
 * **V0.1 code exists but is unreleased and unverified with real providers.** All controller/UI tests use a fake
   provider. No requirement is VERIFIED; V0.1 must not be released before the live gates pass on the target host.
@@ -34,3 +34,9 @@
   directory is never overwritten by the running app.
 * **Full-text search** uses SQLite FTS5 `unicode61` tokenization (diacritics folded, no stemming, no CJK
   segmentation); text over 500 KB per record is indexed only up to that size.
+* **Research package** with artifacts/inputs is limited to 300 MB of selected files; larger sets must be downloaded
+  individually from the Files tab.
+* **Backup manifest checksums are not signed**: they detect corruption and accidental edits, not deliberate forgery by
+  someone with write access to the backup directory.
+* **Quota**: remaining subscription quota is never shown as a number (neither CLI reports it); the status page shows
+  "unknown" and the last usage-limit error.

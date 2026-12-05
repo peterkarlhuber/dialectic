@@ -12,8 +12,7 @@
   ],
   "rule": "VERIFIED only when the acceptance test was executed and passed with recorded evidence; real-provider behaviour requires real-provider evidence.",
   "summary": {
-    "IMPLEMENTED": 76,
-    "IN_PROGRESS": 8
+    "IMPLEMENTED": 84
   },
   "requirements": [
     {
@@ -75,16 +74,18 @@
       "test_ids": [
         "AT-003"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
-        "server/src/prompts.ts"
+        "server/src/prompts.ts",
+        "server/src/state.ts",
+        "server/test/w9.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-003 Auto + six profiles with distinct instructions; Auto asks agents to adapt (no classifier call); profile validated, persisted in discussion and config snapshot, sent in every agent system prompt. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
     },
     {
       "id": "F-004",
@@ -97,16 +98,17 @@
       "test_ids": [
         "AT-004"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
-        "server/src/brief.ts"
+        "server/src/brief.ts",
+        "server/test/w2.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-004 optional objective/language/constraints in the immutable versioned brief; output language independent of UI. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
     },
     {
       "id": "F-005",
@@ -456,9 +458,11 @@
       "test_ids": [
         "AT-019"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
-        "server/src/events.ts"
+        "server/src/events.ts",
+        "server/src/controller.ts",
+        "server/test/w9.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [
@@ -469,7 +473,7 @@
         "Append-only sanitized journal with per-discussion seq; provider-event ingestion pending (W3)."
       ],
       "poc_groundwork": "poc/src/redact.ts + normalized events",
-      "notes": "Lifecycle journal done; provider tool/message events arrive with W3 adapters."
+      "notes": "AT-019 provider events journalled with role, turn and provider-type provenance, sanitized; deltas not stored; reasoning only as reported summary; gap-free append-only sequence. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
     },
     {
       "id": "F-020",
@@ -1668,16 +1672,18 @@
       "test_ids": [
         "AT-070"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
-        "server/src/setup.ts"
+        "server/src/setup.ts",
+        "web/src/views/Setup.tsx",
+        "server/test/w2.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-070 guided checks with actionable messages; never ready unless checked (isolation stays unknown until live P09). FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
     },
     {
       "id": "F-071",
@@ -1690,16 +1696,17 @@
       "test_ids": [
         "AT-071"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
-        "server/src/setup.ts"
+        "server/src/setup.ts",
+        "server/test/w2.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-071 version/auth/Python/workspace/network checks classified verified/unknown/fail from real command output (fake exec in tests). FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
     },
     {
       "id": "F-072",
@@ -1712,16 +1719,17 @@
       "test_ids": [
         "AT-072"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
-        "server/src/setup.ts"
+        "server/src/setup.ts",
+        "server/test/w2.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": "owner login via official CLI flows only; API-key env refused (runner.ts)",
-      "notes": null
+      "notes": "AT-072 only official CLI login on the server; API-key login and billing variables fail the check; no token fields in UI. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
     },
     {
       "id": "F-073",
@@ -1915,10 +1923,12 @@
       "test_ids": [
         "AT-081"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
         "server/src/state.ts",
-        "server/src/main.ts"
+        "server/src/main.ts",
+        "server/src/controller.ts",
+        "server/test/controller.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [
@@ -1929,7 +1939,7 @@
         "Server-side persistent state machine; runner execution pending (W3)."
       ],
       "poc_groundwork": null,
-      "notes": "Server process + state independent of client; controller execution loop in W3."
+      "notes": "AT-081 runs are driven server-side; restart recovery marks in-flight turns UNKNOWN; no client timers. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
     },
     {
       "id": "F-082",
@@ -1972,17 +1982,20 @@
       "test_ids": [
         "AT-083"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
         "web/src/views/Setup.tsx",
-        "server/src/setup.ts"
+        "server/src/setup.ts",
+        "server/src/status.ts",
+        "web/src/views/Status.tsx",
+        "server/test/w9.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": "Setup checks and capability status visible; full system status page in V1.0."
+      "notes": "AT-083 status page: setup/auth checks with next steps, quota shown as unknown with last usage-limit error, blocked/paused discussions, recent errors, last recovery, storage/disk, backups; sanitized, no paths. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
     },
     {
       "id": "F-084",
