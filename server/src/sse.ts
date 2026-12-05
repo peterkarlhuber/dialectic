@@ -13,7 +13,7 @@ export function parseCursor(lastEventId: string | string[] | undefined): number 
   return Number(v);
 }
 
-export function openEventStream(db: Db, discussionId: string, res: ServerResponse, lastEventId: string | string[] | undefined, heartbeatMs = 15_000): () => void {
+export function openEventStream(db: Db, discussionId: string, res: ServerResponse, lastEventId: string | string[] | undefined, heartbeatMs = 15_000, stillAuthorized: () => boolean = () => true): () => void {
   res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no', connection: 'keep-alive' });
   let cursor = 0;
   const parsed = parseCursor(lastEventId);
@@ -42,7 +42,12 @@ export function openEventStream(db: Db, discussionId: string, res: ServerRespons
   };
   const onEvent = (id: string) => { if (id === discussionId) flush(); };
   journalBus.on('event', onEvent);
-  const hb = setInterval(() => res.write(': heartbeat\n\n'), heartbeatMs);
+  // The session is re-checked on every heartbeat: logout, expiry or a password change ends the stream.
+  const hb = setInterval(() => {
+    let ok = false; try { ok = stillAuthorized(); } catch { ok = false; }
+    if (!ok) { res.write('event: reset\ndata: {"reason":"unauthenticated"}\n\n'); close(); res.end(); return; }
+    res.write(': heartbeat\n\n');
+  }, heartbeatMs);
   hb.unref();
   const close = () => { if (closed) return; closed = true; clearInterval(hb); journalBus.off('event', onEvent); };
   res.on('close', close);

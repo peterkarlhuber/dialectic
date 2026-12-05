@@ -34,3 +34,12 @@ These are foundation tests, not acceptance-test passes for any F-requirement.
 | Backup before migration | `npm test` (`server/test/state.test.ts`) | PASS |
 | Full suite | `npm test` | 65/65 PASS; `npm run typecheck` clean |
 Offline only; no provider involved. Manual smoke: `npm run server -- set-password` + login over loopback.
+
+## V0.1 code (W2–W5) — 2026-12-05
+| Suite | Command | Result |
+|---|---|---|
+| Server, controller, observer, export, upload, SSE, security (incl. V0.1 review regressions) | `npm test` | 99/99 PASS |
+| Browser UI T-UX (Playwright/Chromium: full flow on fake server, widths 320/375/768/1440, light+dark, keyboard, axe, reconnect) | `npm run build:web && npm run test:ui` | 1/1 PASS |
+| Typecheck (server + web) | `npm run typecheck` | clean |
+All provider turns in these suites come from the deterministic `FakeRunner`. **These are mock results; no real
+provider end-to-end run has happened.** Live gates P01–P10, P12, P14 remain NOT_RUN.

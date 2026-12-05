@@ -26,6 +26,7 @@ export interface LiveConfig {
   memory: string;
   cpus: string;
   pids: number;
+  configDir?: string;       // host path of poc/config copies (app in a container: must be a host-visible path)
 }
 
 export function defaultLiveConfig(runId: string): LiveConfig {
@@ -59,6 +60,12 @@ const execFileP = promisify(execFile);
 /** Async, non-blocking docker call (used on the kill path). */
 export async function dockerAsync(args: string[]): Promise<number> {
   try { await execFileP('docker', args, { timeout: 30_000 }); return 0; } catch { return 1; }
+}
+
+/** Async docker call with output (never blocks the event loop of the app server). */
+export async function dockerOut(args: string[], timeoutMs = 120_000): Promise<{ code: number; out: string; err: string }> {
+  try { const r = await execFileP('docker', args, { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024 }); return { code: 0, out: r.stdout, err: r.stderr }; }
+  catch (e) { const x = e as { code?: number; stdout?: string; stderr?: string; message?: string }; return { code: typeof x.code === 'number' ? x.code : -1, out: x.stdout ?? '', err: x.stderr ?? x.message ?? '' }; }
 }
 
 /** Bind mount without the ':'-sensitive -v syntax; rejects paths with commas/newlines. */
@@ -101,6 +108,15 @@ export function prepareDirs(cfg: LiveConfig, dirs: string[]): void {
   if (r.code !== 0) throw new Error(`prepareDirs failed: ${r.err}`);
 }
 
+/** Non-blocking variant of prepareDirs (app server). */
+export async function prepareDirsAsync(cfg: LiveConfig, dirs: string[]): Promise<void> {
+  for (const d of dirs) mkdirSync(d, { recursive: true });
+  const mounts = dirs.flatMap((d, i) => bind(d, `/d${i}`));
+  const r = await dockerOut(['run', '--rm', '--user', '0', '--network', 'none', ...mounts, '--entrypoint', 'sh', cfg.image, '-c',
+    `chown -R 10001:10001 ${dirs.map((_, i) => `/d${i}`).join(' ')}`]);
+  if (r.code !== 0) throw new Error(`prepareDirs failed: ${r.err}`);
+}
+
 export interface TurnSpec {
   label: string;
   provider: Provider;
@@ -118,6 +134,8 @@ export interface TurnSpec {
   tools?: string;
   deadlineMs?: number;
   signal?: AbortSignal;
+  onEvent?: (e: NormalizedEvent) => void;
+  webSearch?: boolean;               // codex: false disables the provider web tool for this turn   // streaming hook (app controller); called for every normalized event
 }
 
 export interface TurnOutcome {
@@ -129,7 +147,7 @@ export interface TurnOutcome {
 export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome> {
   const name = `dlx-${t.label.replace(/[^a-z0-9-]/gi, '-').toLowerCase()}-${randomUUID().slice(0, 8)}`;
   // Strip agent-plantable CLI control files from the workspace before every turn (review finding #8).
-  const strip = docker(['run', '--rm', '--user', '0', '--network', 'none', ...bind(t.workspace, '/w'), '--entrypoint', 'sh', cfg.image, '-c',
+  const strip = await dockerOut(['run', '--rm', '--user', '0', '--network', 'none', ...bind(t.workspace, '/w'), '--entrypoint', 'sh', cfg.image, '-c',
     `cd /w && rm -rf ${CONTROL_FILES.map((f) => `'${f}'`).join(' ')}`]);
   if (strip.code !== 0) throw new Error(`workspace preparation failed: ${strip.err}`);
   const volName = t.authVolumeOverride ?? cfg.authVolume[t.provider];
@@ -143,15 +161,15 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
   if (t.provider === 'codex') {
     cli = 'codex';
     env.CODEX_HOME = '/auth/codex';
-    mounts.push(...bind(join(REPO, 'poc', 'config', 'codex.dialectic.config.toml'), '/auth/codex/dialectic.config.toml', true));
+    mounts.push(...bind(join(cfg.configDir ?? join(REPO, 'poc', 'config'), 'codex.dialectic.config.toml'), '/auth/codex/dialectic.config.toml', true));
     const req: CodexTurnRequest = { workspace: '/work', prompt: t.prompt, model: t.model ?? cfg.models.codex, effort: t.effort ?? cfg.efforts.codex,
-      resumeSessionId: t.resumeSessionId };
+      resumeSessionId: t.resumeSessionId, webSearch: t.webSearch };
     if (t.outputSchemaHostPath) { mounts.push(...bind(t.outputSchemaHostPath, '/etc/dialectic/output.schema.json', true)); req.outputSchemaPath = '/etc/dialectic/output.schema.json'; }
     cliArgs = codexArgs(req);
   } else {
     cli = 'claude';
     env.CLAUDE_CONFIG_DIR = '/auth/claude';
-    mounts.push(...bind(join(REPO, 'poc', 'config', 'claude.settings.json'), '/etc/dialectic/claude.settings.json', true));
+    mounts.push(...bind(join(cfg.configDir ?? join(REPO, 'poc', 'config'), 'claude.settings.json'), '/etc/dialectic/claude.settings.json', true));
     const req: ClaudeTurnRequest = { prompt: t.prompt, settingsPath: '/etc/dialectic/claude.settings.json', model: t.model ?? cfg.models.claude,
       effort: t.effort ?? cfg.efforts.claude, sessionId: t.sessionId, resumeSessionId: t.resumeSessionId, jsonSchema: t.jsonSchema,
       appendSystemPrompt: t.systemPrompt, tools: t.tools, addDirs: [t.inputs ? '/inputs' : '', t.published ? '/published' : ''].filter(Boolean) };
@@ -181,6 +199,7 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
     onStop: () => { void dockerAsync(['kill', name]); },
     onStdoutLine: (line) => { for (const e of parse(line)) {
       events.push(e); appendFileSync(rawPath, JSON.stringify({ at: Date.now(), ...e }) + '\n');
+      try { t.onEvent?.(e); } catch { /* observer hook must not break the turn */ }
       if (e.kind === 'init' && (e.data?.apiKeySource !== 'none' || e.data?.permissionMode !== 'dontAsk' || e.data?.sandbox_enabled !== true)) {
         policyViolation = `runner policy violated at init: apiKeySource=${String(e.data?.apiKeySource)} permissionMode=${String(e.data?.permissionMode)} sandbox=${String(e.data?.sandbox_enabled)}`;
         guard.abort();
@@ -190,7 +209,7 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
     });
   } finally {
     // Guarantee: no runner container survives its turn (deadline before create, client crash, …).
-    for (let i = 0; i < 5; i++) { await dockerAsync(['rm', '-f', name]); if (containerGone(name)) break; await new Promise((r) => setTimeout(r, 2_000)); }
+    for (let i = 0; i < 5; i++) { await dockerAsync(['rm', '-f', name]); if (await containerGoneAsync(name)) break; await new Promise((r) => setTimeout(r, 2_000)); }
   }
   const result = t.provider === 'codex' ? codexResult(events, proc) : claudeResult(events, proc, !!t.jsonSchema);
   if (policyViolation) Object.assign(result, { status: 'failed', reason: 'auth', detail: policyViolation });
@@ -202,5 +221,10 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
 
 export function containerGone(name: string): boolean {
   const r = docker(['ps', '-a', '--filter', `name=^/${name}$`, '--format', '{{.Names}}']);
+  return r.code === 0 && r.out.trim() === '';
+}
+
+export async function containerGoneAsync(name: string): Promise<boolean> {
+  const r = await dockerOut(['ps', '-a', '--filter', `name=^/${name}$`, '--format', '{{.Names}}'], 30_000);
   return r.code === 0 && r.out.trim() === '';
 }

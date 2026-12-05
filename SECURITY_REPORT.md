@@ -1,6 +1,6 @@
 # Security report
 
-Scope: Phase 0 PoC harness (`poc/`), runner image and policies. No application exists yet.
+Scope: Phase 0 PoC harness (`poc/`), runner image and policies; since W1–W5 also the V0.1 server, web UI and deployment.
 Date: 2026-12-05. Evidence: `evidence/poc/` (JSON records with commit, host, versions).
 
 ## Controls implemented (technical, not prompt-based)
@@ -39,3 +39,29 @@ A separate review agent examined runner, adapters, proxy, policies and image. Fi
 * **Live P09** on the target host (decisive for Claude in-process tools Read/WebFetch). FAIL ⇒ every live release blocked.
 * AppArmor (Ubuntu userns restriction) and kernel version on the target host.
 * Residual: Docker embedded DNS inside the internal network (trusted CLI process only).
+
+## V0.1 review (2026-12-05) — server, web, deploy
+An independent review agent examined the V0.1 code; findings 1–3 were confirmed with scripts. All fixed with tests.
+
+| # | Severity | Finding | Fix / test |
+|---|---|---|---|
+| 1 | Critical | `/%61pi/...` skipped auth (hook checked raw URL, router decodes) → all GET routes readable | Auth decided on matched route **and** decoded/normalized path (`isApiPath`); test with `%61pi`, `%2561pi`, case, `//`, `%2F`, dot segments, HEAD |
+| 2 | High | Submitted turn that failed/timed out/was cancelled could be re-sent by plain resume | `submitted` recorded; such slots need explicit acknowledgement (`needsAck`); UI button "Acknowledge and resume" |
+| 3 | High | Sequential mode marked interventions delivered without sending them | No intervention claim in sequential round 1; delivered in round 2 (test) |
+| 4 | Medium | BLOCKED from PREFLIGHT / interrupted FINALIZING had no resume point | PREFLIGHT and FINALIZING are resume states (test) |
+| 5 | Medium | Notebook job stuck "running" after crash | `recover()` fails running jobs with event (test) |
+| 6 | Medium | Manual refresh while PAUSED could run beside another discussion | `busyGate` counts queued/running jobs; refresh in PAUSED checks it (test) |
+| 7 | Medium | Healthcheck failed with identity binding / ts.net-only hosts | Loopback `/api/health` without Tailscale header exempt (returns no data) (test) |
+| 8 | Low | No `.dockerignore` (secrets/data into build context) | Added |
+| 9 | Low | SSE outlived logout/expiry/password change | Session re-checked each heartbeat (read-only), stream reset (test) |
+| 10 | Low | Withdrawn interventions sent to final report | Excluded |
+| 11 | Low | Notebook/report message refs not epoch/watermark-checked | Current epoch + completion seq ≤ watermark required |
+| 12 | Low | One login limiter for all clients behind Serve | Per Tailscale identity + global ceiling (test) |
+| 13 | Low | Synchronous docker calls blocked the server | Async `dockerOut`, `prepareDirsAsync`, `containerGoneAsync` |
+
+Checked OK by the review: Markdown sanitizing + CSP, download headers, upload/ZIP validation, runner mounts, initial
+isolation, publish step, interrupt registration, atomic observer updates, compose (loopback, no public ports, socket
+only in app).
+
+Residual: the app container holds the Docker socket (root-equivalent on the host) — by design as the trusted
+controller (ADR-0001); runners never get it.

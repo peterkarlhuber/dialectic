@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { buildApp, type AppConfig } from '../src/app.ts';
 import { setOwnerPassword } from '../src/auth.ts';
 import { appendEvent } from '../src/events.ts';
-import { tempDb } from './helpers.ts';
+import { tempDb, testDeps, seedVerified } from './helpers.ts';
 
 const HOST = 'dialectic.test';
 const ORIGIN = 'https://dialectic.test';
@@ -15,9 +15,9 @@ const PW = 'correct horse battery staple';
 const cfg = (o: Partial<AppConfig> = {}): AppConfig => ({ allowedHosts: [HOST], allowedOrigins: [ORIGIN], secureCookie: true, ...o });
 
 function setup(o: Partial<AppConfig> = {}, password = true) {
-  const { db } = tempDb();
+  const { db, path } = tempDb();
   if (password) setOwnerPassword(db, PW);
-  return { db, app: buildApp(db, cfg(o)) };
+  return { db, app: buildApp(db, cfg(o), testDeps(path)) };
 }
 
 async function login(app: ReturnType<typeof buildApp>) {
@@ -28,7 +28,7 @@ async function login(app: ReturnType<typeof buildApp>) {
 }
 
 function client(app: ReturnType<typeof buildApp>, s: { cookie: string; csrf: string }) {
-  return (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: unknown, extra: Record<string, string> = {}) =>
+  return (method: 'GET' | 'POST' | 'DELETE' | 'PUT' | 'PATCH', url: string, payload?: unknown, extra: Record<string, string> = {}) =>
     app.inject({ method, url, payload: payload as object | undefined, headers: { host: HOST, origin: ORIGIN, cookie: s.cookie, 'x-csrf-token': s.csrf, ...extra } });
 }
 
@@ -88,7 +88,7 @@ test('password change revokes existing sessions', async () => {
 
 test('Host allowlist blocks DNS-rebinding hosts', async () => {
   const { app } = setup();
-  const r = await app.inject({ url: '/api/health', headers: { host: 'evil.example' } });
+  const r = await app.inject({ url: '/api/session', headers: { host: 'evil.example' } });
   assert.equal(r.statusCode, 403);
   assert.equal(r.json().error, 'host_not_allowed');
 });
@@ -112,10 +112,10 @@ test('mutations require allowed Origin and matching CSRF token', async () => {
 
 test('Tailscale identity binding: required header, must match, loopback ingress only', async () => {
   const { app } = setup({ tailscaleLogin: 'peter@example.com' });
-  assert.equal((await app.inject({ url: '/api/health', headers: { host: HOST } })).json().error, 'identity_not_allowed');
-  assert.equal((await app.inject({ url: '/api/health', headers: { host: HOST, 'tailscale-user-login': 'mallory@example.com' } })).statusCode, 403);
-  assert.equal((await app.inject({ url: '/api/health', headers: { host: HOST, 'tailscale-user-login': 'peter@example.com' } })).statusCode, 200);
-  const remote = await app.inject({ url: '/api/health', remoteAddress: '100.64.0.9', headers: { host: HOST, 'tailscale-user-login': 'peter@example.com' } });
+  assert.equal((await app.inject({ url: '/api/session', headers: { host: HOST } })).json().error, 'identity_not_allowed');
+  assert.equal((await app.inject({ url: '/api/session', headers: { host: HOST, 'tailscale-user-login': 'mallory@example.com' } })).statusCode, 403);
+  assert.equal((await app.inject({ url: '/api/session', headers: { host: HOST, 'tailscale-user-login': 'peter@example.com' } })).statusCode, 200);
+  const remote = await app.inject({ url: '/api/session', remoteAddress: '100.64.0.9', headers: { host: HOST, 'tailscale-user-login': 'peter@example.com' } });
   assert.equal(remote.statusCode, 403);
 });
 
@@ -147,9 +147,17 @@ test('discussions: blank prompt rejected, exact prompt preserved, list/search/sn
 });
 
 test('actions use optimistic concurrency: stale version 409, illegal transition rejected', async () => {
-  const { app } = setup();
+  const { app, db } = setup();
   const c = client(app, await login(app));
-  const d = (await c('POST', '/api/discussions', { prompt: 'p' })).json().discussion;
+  let d = (await c('POST', '/api/discussions', { prompt: 'p' })).json().discussion;
+  const noCfg = await c('POST', `/api/discussions/${d.id}/start`, { expected_version: d.version });
+  assert.equal(noCfg.statusCode, 409); assert.equal(noCfg.json().error, 'config_invalid');
+  seedVerified(db);
+  const draft = (await c('GET', '/api/config/draft?preset=quick')).json();
+  assert.deepEqual(draft.errors, []);
+  const put = await c('PUT', `/api/discussions/${d.id}/config`, { config: draft.config, preset: 'quick', expected_version: d.version });
+  assert.equal(put.statusCode, 200, put.body);
+  d = put.json().discussion;
   const bad = await c('POST', `/api/discussions/${d.id}/pause`, { expected_version: d.version });
   assert.ok(bad.statusCode >= 400 && bad.statusCode < 500 && bad.statusCode !== 401, String(bad.statusCode));
   const ok = await c('POST', `/api/discussions/${d.id}/start`, { expected_version: d.version });
@@ -158,6 +166,11 @@ test('actions use optimistic concurrency: stale version 409, illegal transition 
   const stale = await c('POST', `/api/discussions/${d.id}/end`, { expected_version: d.version });
   assert.equal(stale.statusCode, 409);
   assert.equal((await c('POST', `/api/discussions/${d.id}/preflight_ok_independent`, { expected_version: 2 })).statusCode, 400, 'internal actions are not exposed');
+  // second discussion cannot start while the first is active (V0.1: one active debate)
+  const d2 = (await c('POST', '/api/discussions', { prompt: 'q' })).json().discussion;
+  const put2 = (await c('PUT', `/api/discussions/${d2.id}/config`, { config: draft.config, expected_version: d2.version })).json();
+  const busy = await c('POST', `/api/discussions/${d2.id}/start`, { expected_version: put2.discussion.version });
+  assert.equal(busy.json().error, 'busy');
 });
 
 test('interventions: idempotent create (201 then 200), list with deliveries, withdraw', async () => {
@@ -227,4 +240,34 @@ test('server env: loopback default, public bind refused, defaults for hosts/orig
   assert.throws(() => loadEnv({ DLX_PORT: '99999' }), /TCP port/);
   assert.equal(loadEnv({ DLX_BIND: '100.101.102.103' }).bind, '100.101.102.103');
   assert.equal(loadEnv({ DLX_TAILSCALE_LOGIN: 'a@b.c' }).tailscaleLogin, 'a@b.c');
+});
+
+test('review #1: encoded, case-variant or dot-segment paths cannot reach /api without a session', async () => {
+  const { app } = setup();
+  for (const url of ['/%61pi/preferences', '/%61pi/discussions', '/%2561pi/discussions', '/API/discussions', '/Api/preferences', '//api/discussions', '/api%2Fdiscussions', '/x/../api/discussions', '/%2e%2e/api/discussions']) {
+    for (const method of ['GET', 'HEAD'] as const) {
+      const r = await app.inject({ method, url, headers: { host: HOST } });
+      assert.ok(r.statusCode === 401 || r.statusCode === 404, `${method} ${url} → ${r.statusCode}`);
+      if (method === 'GET') assert.ok(!r.body.includes('"discussions"') && !r.body.includes('"theme"'), `${url} leaked data`);
+    }
+  }
+  const post = await app.inject({ method: 'POST', url: '/%61pi/discussions', headers: { host: HOST, origin: ORIGIN }, payload: { prompt: 'x' } });
+  assert.ok([401, 403, 404, 405].includes(post.statusCode));
+});
+
+test('review #7: loopback health probe works with identity binding and a ts.net-only host list; remote probes do not', async () => {
+  const { app } = setup({ tailscaleLogin: 'peter@example.com', allowedHosts: ['box.tail1234.ts.net'] });
+  assert.equal((await app.inject({ url: '/api/health', headers: { host: '127.0.0.1:8787' } })).statusCode, 200);
+  assert.equal((await app.inject({ url: '/api/health', remoteAddress: '100.64.0.9', headers: { host: '127.0.0.1:8787' } })).statusCode, 403);
+  assert.equal((await app.inject({ url: '/api/session', headers: { host: '127.0.0.1:8787' } })).statusCode, 403);
+});
+
+test('review #12: login limiter is keyed per tailnet identity with a global ceiling', async () => {
+  const { app } = setup();
+  const tryAs = async (who: string) => (await app.inject({ method: 'POST', url: '/api/session', headers: { host: HOST, origin: ORIGIN, 'tailscale-user-login': who }, payload: { password: 'nope nope nope' } })).statusCode;
+  for (let i = 0; i < 5; i++) await tryAs('mallory@example.com');
+  assert.equal(await tryAs('mallory@example.com'), 429);
+  assert.equal(await tryAs('peter@example.com'), 401, 'another identity is not locked out');
+  const r = await app.inject({ method: 'POST', url: '/api/session', headers: { host: HOST, origin: ORIGIN, 'tailscale-user-login': 'peter@example.com' }, payload: { password: PW } });
+  assert.equal(r.statusCode, 200);
 });

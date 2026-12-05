@@ -57,6 +57,14 @@ export function checkSession(db: Db, token: string | undefined): { csrf: string 
   return { csrf: r.csrf };
 }
 
+/** Read-only validity check (does not extend the idle timeout): used by long-lived streams. */
+export function sessionStillValid(db: Db, token: string | undefined): boolean {
+  if (!token || token.length > 200) return false;
+  const r = db.prepare('SELECT last_seen_at, expires_at FROM auth_session WHERE token_hash = ?').get(h(token)) as { last_seen_at: string; expires_at: string } | undefined;
+  const t = Date.now();
+  return !!r && Date.parse(r.expires_at) >= t && Date.parse(r.last_seen_at) + IDLE_MS >= t;
+}
+
 export function deleteSession(db: Db, token: string | undefined): void {
   if (token) db.prepare('DELETE FROM auth_session WHERE token_hash = ?').run(h(token));
 }

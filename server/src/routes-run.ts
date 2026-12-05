@@ -1,0 +1,76 @@
+// W3/W4 routes: manual next, turns, notebook (versions, refresh), reports, exports.
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { type Db } from './db.ts';
+import { getDiscussion } from './state.ts';
+import type { Controller } from './controller.ts';
+import { latestNotebook, listReports, getReport } from './observer.ts';
+import { createExport, getExport, STATUS_LABEL, EXPORT_FORMATS, type ExportFormat } from './exports.ts';
+import type { BlobStore } from './files.ts';
+import { verifyCapability, requireAuthorization } from './probe.ts';
+
+const UUID = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', pattern: UUID } } } as const;
+const verQuery = { type: 'object', additionalProperties: false, properties: { version: { type: 'string', pattern: '^\\d{1,6}$' } } } as const;
+
+export function registerRunRoutes(app: FastifyInstance, db: Db, store: BlobStore, c: Controller): void {
+  app.post('/api/capabilities/verify', { schema: { body: { type: 'object', additionalProperties: false, required: ['provider', 'model', 'effort', 'authorize_live_call'], properties: {
+    provider: { enum: ['openai', 'anthropic'] }, model: { type: 'string', maxLength: 100 }, effort: { type: 'string', maxLength: 20 }, authorize_live_call: { type: 'boolean' } } } } },
+  async (req: FastifyRequest<{ Body: { provider: string; model: string; effort: string; authorize_live_call: boolean } }>) => {
+    requireAuthorization(req.body.authorize_live_call);
+    return { capability: await verifyCapability(db, c.runner, c.ws.root, req.body.provider, req.body.model, req.body.effort) };
+  });
+
+  app.post('/api/discussions/:id/next', { schema: { params: idParam, body: { type: 'object', additionalProperties: false, required: ['expected_version'], properties: { expected_version: { type: 'integer', minimum: 1 } } } } },
+    async (req: FastifyRequest<{ Params: { id: string }; Body: { expected_version: number } }>) => {
+      const d = c.authorizeNext(req.params.id, req.body.expected_version); c.kick(d.id); return { discussion: d };
+    });
+
+  app.get('/api/discussions/:id/turns', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>) => {
+    getDiscussion(db, req.params.id);
+    const rows = db.prepare('SELECT id, epoch, round, role, kind, status, started_at, ended_at, output, metadata_json, error, active_ms FROM turn WHERE discussion_id = ? ORDER BY started_at, rowid').all(req.params.id) as Array<Record<string, unknown>>;
+    return { turns: rows.map(({ metadata_json, ...r }) => ({ ...r, metadata: metadata_json ? JSON.parse(String(metadata_json)) : null })) };
+  });
+
+  app.get('/api/discussions/:id/turns/:tid/events', { schema: { params: { type: 'object', required: ['id', 'tid'], properties: { id: { type: 'string', pattern: UUID }, tid: { type: 'string', pattern: UUID } } } } },
+    async (req: FastifyRequest<{ Params: { id: string; tid: string } }>) => {
+      getDiscussion(db, req.params.id);
+      const rows = db.prepare("SELECT seq, ts, actor, kind, payload_json FROM event WHERE discussion_id = ? AND turn_id = ? AND kind = 'agent_event' ORDER BY seq LIMIT 2000").all(req.params.id, req.params.tid) as Array<{ seq: number; ts: string; actor: string; kind: string; payload_json: string }>;
+      return { events: rows.map((r) => ({ seq: r.seq, ts: r.ts, actor: r.actor, ...JSON.parse(r.payload_json) })) };
+    });
+
+  app.get('/api/discussions/:id/notebook', { schema: { params: idParam, querystring: verQuery } }, async (req: FastifyRequest<{ Params: { id: string }; Querystring: { version?: string } }>) => {
+    getDiscussion(db, req.params.id);
+    const nb = latestNotebook(db, req.params.id, req.query.version ? Number(req.query.version) : undefined);
+    const versions = db.prepare('SELECT version, through_seq, created_at FROM notebook_version WHERE discussion_id = ? ORDER BY version DESC').all(req.params.id);
+    const last = db.prepare("SELECT kind, payload_json FROM event WHERE discussion_id = ? AND kind IN ('notebook_version','notebook_stale','notebook_rejected') ORDER BY seq DESC LIMIT 1").get(req.params.id) as { kind: string; payload_json: string } | undefined;
+    const pending = db.prepare("SELECT 1 FROM job WHERE discussion_id = ? AND kind = 'notebook_refresh' AND state IN ('queued','running')").get(req.params.id);
+    return { notebook: nb, versions, status: pending ? 'pending' : last?.kind === 'notebook_stale' ? 'stale' : last?.kind === 'notebook_rejected' ? 'error' : 'current', last_status: last ? { kind: last.kind, ...JSON.parse(last.payload_json) } : null };
+  });
+
+  app.post('/api/discussions/:id/notebook/refresh', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    const r = c.requestNotebookRefresh(req.params.id); c.kick(req.params.id); return reply.code(202).send(r);
+  });
+
+  app.get('/api/discussions/:id/reports', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>) => {
+    getDiscussion(db, req.params.id);
+    return { reports: listReports(db, req.params.id).map((r) => ({ ...r, status_label: STATUS_LABEL[r.status] ?? r.status })) };
+  });
+  app.get('/api/discussions/:id/reports/:version', { schema: { params: { type: 'object', required: ['id', 'version'], properties: { id: { type: 'string', pattern: UUID }, version: { type: 'string', pattern: '^\\d{1,6}$' } } } } },
+    async (req: FastifyRequest<{ Params: { id: string; version: string } }>) => {
+      const r = getReport(db, req.params.id, Number(req.params.version));
+      return { report: { ...r, meta: JSON.parse(r.meta_json), meta_json: undefined, status_label: STATUS_LABEL[r.status] ?? r.status } };
+    });
+
+  app.get('/api/export-formats', async () => ({ formats: EXPORT_FORMATS }));
+  app.post('/api/discussions/:id/exports', { schema: { params: idParam, body: { type: 'object', additionalProperties: false, required: ['format'], properties: { format: { enum: EXPORT_FORMATS }, report_version: { type: 'integer', minimum: 1 } } } } },
+    async (req: FastifyRequest<{ Params: { id: string }; Body: { format: ExportFormat; report_version?: number } }>, reply) =>
+      reply.code(201).send({ export: createExport(db, store, req.params.id, { format: req.body.format, reportVersion: req.body.report_version }) }));
+  app.get('/api/discussions/:id/exports/:eid/download', { schema: { params: { type: 'object', required: ['id', 'eid'], properties: { id: { type: 'string', pattern: UUID }, eid: { type: 'string', pattern: UUID } } } } },
+    async (req: FastifyRequest<{ Params: { id: string; eid: string } }>, reply) => {
+      const e = getExport(db, req.params.id, req.params.eid);
+      reply.header('content-type', 'application/octet-stream');
+      reply.header('content-disposition', `attachment; filename="${e.filename}"`);
+      reply.header('x-sha256', e.blob_hash);
+      return reply.send(store.get(e.blob_hash));
+    });
+}

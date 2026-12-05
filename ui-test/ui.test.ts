@@ -1,0 +1,66 @@
+// T-UX browser suite against the real app with the TEST-ONLY fake runner (synthetic data, no providers).
+// Requires `npm run build:web` and a Playwright installation (preinstalled in CI images; otherwise SKIPPED).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { startUiServer } from '../server/test/ui-server.ts';
+
+const require = createRequire(import.meta.url);
+let chromium: { launch: () => Promise<any> } | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
+try { chromium = require('playwright').chromium; } catch { try { chromium = require('/opt/node-tools/node_modules/playwright').chromium; } catch { chromium = undefined; } }
+const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+
+test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe), reconnect', { skip: !chromium && 'Playwright not installed (BLOCKED, not PASS)', timeout: 120_000 }, async () => {
+  const srv = await startUiServer(0, 150);
+  const browser = await chromium!.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors: string[] = [];
+    page.on('pageerror', (e: Error) => errors.push(String(e)));
+    page.on('console', (m: { type: () => string; text: () => string }) => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto(srv.url);
+    // keyboard-only login
+    await page.focus('#pw'); await page.keyboard.type('ui test passphrase 123'); await page.keyboard.press('Enter');
+    await page.waitForSelector('#prompt');
+    await page.fill('#prompt', 'Beweise oder widerlege: $\\sqrt{2}$ ist irrational.');
+    await page.click('button:has-text("Mathematics")');
+    await page.click('button:has-text("Continue to configuration")');
+    await page.waitForSelector('text=Configure discussion');
+    await page.click('button:has-text("Quick")');
+    await page.waitForTimeout(200);
+    await page.click('button:has-text("Start discussion")');
+    await page.waitForSelector('text=Independent initial analysis');
+    // simulate a network drop of the event stream and recovery
+    await page.context().setOffline(true); await page.waitForTimeout(400); await page.context().setOffline(false);
+    await page.waitForSelector('text=Report v1', { timeout: 60_000 });
+    const msgs = await page.$$eval('article.msg', (a: Element[]) => a.map((x) => x.getAttribute('aria-label')));
+    assert.equal(new Set(msgs).size, msgs.length, 'no duplicated messages after reconnect');
+    const discussionUrl = page.url();
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t: string) => { document.documentElement.dataset.theme = t; }, theme);
+      for (const width of [320, 375, 768, 1440]) {
+        await page.setViewportSize({ width, height: 800 });
+        for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/1`, `${discussionUrl}/notebook`, `${srv.url}/settings`]) {
+          await page.goto(path); await page.evaluate((t: string) => { document.documentElement.dataset.theme = t; }, theme); await page.waitForTimeout(150);
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          assert.ok(overflow <= 0, `horizontal overflow ${overflow}px at ${width}px on ${path} (${theme})`);
+        }
+      }
+    }
+    // automated accessibility check (WCAG 2.x A/AA rules) on the main views
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/1`, `${srv.url}/setup`]) {
+      await page.goto(path); await page.waitForTimeout(250);
+      await page.evaluate(axeSource); // evaluate bypasses CSP by design of the devtools protocol; the app itself allows no inline script
+      const res = await page.evaluate(async () => (window as unknown as { axe: { run: (c: unknown, o: unknown) => Promise<{ violations: Array<{ id: string; impact: string; nodes: unknown[] }> }> } }).axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } }));
+      const serious = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+      assert.deepEqual(serious.map((v) => `${v.id} (${v.nodes.length})`), [], `axe violations on ${path}`);
+    }
+    // reduced motion honoured (no CSS animations), skip link and focus visible
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`${srv.url}/`); await page.waitForSelector('#prompt'); await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Skip to content');
+    assert.deepEqual(errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED/.test(e)), [], 'no console errors (besides the simulated offline period)');
+  } finally { await browser.close(); await srv.app.close(); }
+});

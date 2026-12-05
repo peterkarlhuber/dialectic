@@ -1,0 +1,37 @@
+// Settings: preferences (F-017), role prompts with versions/preview/reset (F-006), status (F-071), models (F-005).
+import { useState } from 'react';
+import { get, put, post } from '../api.ts';
+import { ErrorNotice, Loading, useLoad } from '../ui.tsx';
+import { Checks, Capabilities, Defaults } from './Setup.tsx';
+import { PROFILES } from './Studio.tsx';
+
+interface PromptV { role: string; version: number; text: string; sha256: string; is_default: boolean; created_at: string }
+
+function Prompts() {
+  const [role, setRole] = useState<'analyst' | 'explorer' | 'observer'>('analyst');
+  const r = useLoad(() => get<{ current: PromptV; versions: Array<Omit<PromptV, 'text'>> }>(`/api/prompts/${role}`), [role]);
+  const [text, setText] = useState<string | null>(null); const [preview, setPreview] = useState<string | null>(null); const [profile, setProfile] = useState('auto'); const [err, setErr] = useState<unknown>();
+  if (r.error) return <ErrorNotice error={r.error} />;
+  if (!r.data) return <Loading />;
+  const cur = text ?? r.data.current.text;
+  return <section><h2>Role prompts</h2>
+    <p className="muted">The enforced policy section is always placed first and cannot be weakened by edits. Every discussion stores the prompt version and hash it used.</p>
+    <div className="row" role="tablist">{(['analyst', 'explorer', 'observer'] as const).map((x) => <button key={x} role="tab" aria-selected={role === x} className={role === x ? 'primary' : ''} onClick={() => { setRole(x); setText(null); setPreview(null); }}>{x}</button>)}</div>
+    <p><small className="muted">Current: version {r.data.current.version}{r.data.current.is_default ? ' (default)' : ''} · sha256 {r.data.current.sha256.slice(0, 12)}…</small></p>
+    <label htmlFor="pt">Editable role instructions</label><textarea id="pt" rows={10} value={cur} onChange={(e) => setText(e.target.value)} />
+    <ErrorNotice error={err} />
+    <div className="row"><select aria-label="Profile for preview" style={{ width: 'auto' }} value={profile} onChange={(e) => setProfile(e.target.value)}>{PROFILES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      <button onClick={() => get<{ text: string }>(`/api/prompts/${role}/preview?profile=${profile}`).then((p) => setPreview(p.text), setErr)}>Preview full prompt (saved version)</button>
+      <span style={{ flex: 1 }} />
+      <button onClick={() => post(`/api/prompts/${role}/reset`).then(() => { setText(null); r.reload(); }, setErr)}>Reset to default</button>
+      <button className="primary" disabled={text === null || text === r.data.current.text} onClick={() => put(`/api/prompts/${role}`, { text: cur }).then(() => { setText(null); r.reload(); }, setErr)}>Save as new version</button></div>
+    {preview && <pre style={{ whiteSpace: 'pre-wrap' }} aria-label="Prompt preview">{preview}</pre>}
+    <details><summary>Version history ({r.data.versions.length})</summary><ul className="plain">{r.data.versions.map((v) => <li key={v.version}>v{v.version} · {v.is_default ? 'default' : 'custom'} · {v.created_at ? new Date(v.created_at).toLocaleString() : 'shipped'} · {v.sha256.slice(0, 12)}…</li>)}</ul></details>
+  </section>;
+}
+
+export function Settings() {
+  return <div><h1>Settings</h1><Defaults /><Prompts /><Capabilities /><Checks />
+    <section><h2>Privacy</h2><p className="muted">No telemetry. Provider credentials stay in the official CLIs' own storage on the server; this app never reads or stores them. Inputs you attach are sent to the providers you configured.</p></section>
+  </div>;
+}

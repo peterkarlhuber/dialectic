@@ -1,6 +1,11 @@
-# Known limitations (current: Phase 0)
+# Known limitations (current: V0.1 code, unreleased)
 
-* **No application yet.** Only the Phase 0 PoC harness exists. No product requirement F-001..F-084 is implemented or verified.
+* **V0.1 code exists but is unreleased and unverified with real providers.** All controller/UI tests use a fake
+  provider. No requirement is VERIFIED; V0.1 must not be released before the live gates pass on the target host.
+* **Final report in V0.1 is direct, not reviewed** (reviews arrive in V0.3); labelled in UI and exports.
+* **Exports in V0.1: Markdown and JSON only**; PDF/DOCX/ZIP arrive in V0.3.
+* **Library in V0.1 is a title list/search**; full-text search, archive, delete, reopen, branches arrive in V0.4.
+* **One active discussion at a time** (parallel provider sessions unverified, P12).
 * **No real provider pass yet.** All live gates that need a signed-in subscription are NOT_RUN: the development
   environment has no owner credentials, and paid/quota-consuming calls need owner authorization.
   P11 was executed with the real CLIs against empty credential volumes (no provider call billed).

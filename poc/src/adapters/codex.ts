@@ -14,6 +14,7 @@ export interface CodexTurnRequest {
   resumeSessionId?: string;    // native thread id
   ephemeral?: boolean;
   profile?: string;            // CODEX_HOME/<profile>.config.toml, default "dialectic"
+  webSearch?: boolean;         // false → web_search="disabled" for this turn (owner tool permission)
 }
 
 const DANGEROUS = ['--dangerously-bypass-approvals-and-sandbox', 'danger-full-access', '--full-auto', '--trust'];
@@ -23,6 +24,7 @@ export function codexArgs(r: CodexTurnRequest): string[] {
     '--color', 'never', '-C', r.workspace];
   if (r.model) a.push('-m', r.model);
   if (r.effort) a.push('-c', `model_reasoning_effort="${r.effort.replace(/[^a-z_]/gi, '')}"`);
+  if (r.webSearch === false) a.push('-c', 'web_search="disabled"');
   if (r.outputSchemaPath) a.push('--output-schema', r.outputSchemaPath);
   if (r.lastMessagePath) a.push('-o', r.lastMessagePath);
   if (r.ephemeral) a.push('--ephemeral');
