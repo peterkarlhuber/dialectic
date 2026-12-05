@@ -18,8 +18,7 @@ writes the final report.
    *End* finishes the current turn and starts the final report.
 6. **Notebook**: the Observer's versioned knowledge items (hypotheses, evidence, disagreements, rejected ideas…)
    with attributed positions and references. Older versions stay readable.
-7. **Report**: summary and full report. In V0.1 the report is a **direct synthesis — not reviewed**; independent
-   reviews by both agents come with V0.3. Export as Markdown or JSON.
+7. **Report**: summary and full report, reviewed by both agents when final review is on (see V0.3 below).
 
 Limits are hard: agents cannot extend them. Usage of your subscriptions depends on the providers; Dialectic shows
 what the CLIs actually report and never invents numbers.
@@ -47,3 +46,19 @@ what the CLIs actually report and never invents numbers.
   nothing else restarts.
 * **Exports**: Markdown, JSON, PDF, DOCX, and a ZIP research package (choose transcript, notebook, sources, reviews,
   artifacts, your input files) with a SHA-256 manifest. PDF/DOCX show formulas as LaTeX source.
+
+## Connected discovery (V0.4)
+* **Library**: search everything (prompts, messages, notebook items, reports) with highlighted matches; star
+  favorites; add tags; filter by tag, profile, status, favorites or archive; sort; *Save view* keeps your default.
+  The **Map** tab shows every discussion with the branches created from it.
+* **Archive / restore**: archived discussions are hidden from the library (see *Archive* filter) and come back
+  unchanged. A running discussion must be paused or ended first.
+* **Delete**: shows what will be removed and which branches exist (they are never deleted and keep their own copies);
+  type the title to confirm. Backups taken earlier still contain the discussion.
+* **Reopen** a completed discussion with explicit extra rounds and minutes. The agents continue in fresh sessions
+  with the full earlier transcript and their files; all earlier reports stay; a new final report is written.
+* **Branch**: from the whole discussion, a message (*Branch from here*) or a notebook item (*Branch from this*).
+  Pick the context (Minimal, Relevant, Complete or Custom), preview exactly what is copied, then create the branch —
+  a new draft with its own sessions, notebook and reports. The copied context never changes afterwards.
+* **Backups**: *Settings → Backups* creates a consistent, checksummed backup at any time; restore is described in
+  the Backup and Restore Guide.

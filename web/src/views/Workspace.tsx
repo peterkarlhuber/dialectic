@@ -5,6 +5,7 @@ import { get, post, idempotencyKey, type Snapshot, type Turn, type Intervention 
 import { linkProps, navigate } from '../router.ts';
 import { ErrorNotice, Loading, Markdown, RoleTag, Confirm, fmtMs, STATE_LABEL } from '../ui.tsx';
 import { FilesPanel, DirectionPanel, RunSettings, InterventionCard } from './WorkspacePanels.tsx';
+import { DiscoveryActions, BranchDialog, type BranchOrigin } from './Discovery.tsx';
 
 interface NotebookResp { notebook: { version: number; through_seq: number; overview: string; items: Array<{ id: string; type: string; title: string; lifecycle: string; evidence_status: string }> }; status: string }
 interface AgentEvent { seq: number; ts: string; actor: string; kind: string; provider_type: string; text?: string; data?: Record<string, unknown> }
@@ -53,7 +54,7 @@ function ToolActivity({ id, turn, live }: { id: string; turn: Turn; live: AgentE
   </details>;
 }
 
-function TurnCard({ id, t, live }: { id: string; t: Turn; live: AgentEvent[] }) {
+function TurnCard({ id, t, live, onBranch }: { id: string; t: Turn; live: AgentEvent[]; onBranch?: (o: BranchOrigin) => void }) {
   const meta = t.metadata as { recommendation?: string; metadata_invalid?: boolean; new_insights?: string[]; unresolved_issues?: string[] } | null;
   const label = t.kind === 'initial' ? 'Initial position' : t.kind === 'notebook' ? 'Notebook update' : t.kind === 'final' ? 'Final synthesis (draft)' : t.kind === 'review' ? 'Independent review of the draft report'
     : t.kind === 'revision' ? 'Revised final report' : t.kind === 'report_revision' ? `Report revision (your request, ${t.id.slice(0, 8)})` : `Round ${t.round}`;
@@ -64,7 +65,8 @@ function TurnCard({ id, t, live }: { id: string; t: Turn; live: AgentEvent[] }) 
     {t.kind === 'notebook' || t.kind === 'final' ? <p className="muted">{t.status === 'complete' ? (t.kind === 'final' ? 'Report created.' : 'Notebook updated (see sidebar).') : t.error}</p>
       : t.output ? <div className="body"><Markdown text={t.output} /></div> : t.status === 'running' ? <p className="muted" aria-live="polite">Working… {live.length ? `${live.length} event(s)` : ''}</p> : <p className="muted">{t.error ?? 'No output.'}</p>}
     {t.status !== 'complete' && t.output && <p className="muted"><small>This output is {t.status} and labelled as such everywhere.</small></p>}
-    <ToolActivity id={id} turn={t} live={live} />
+    <div className="row"><ToolActivity id={id} turn={t} live={live} />
+      {onBranch && t.status === 'complete' && ['initial', 'debate'].includes(t.kind) && t.role !== 'observer' && <button className="link" onClick={() => onBranch({ type: 'message', id: t.id, label: `${t.role} ${label}` })}>Branch from here</button>}</div>
   </article>;
 }
 
@@ -74,6 +76,7 @@ export function Workspace({ id }: { id: string }) {
   const [tab, setTab] = useState<'discussion' | 'notebook' | 'activity' | 'files'>('discussion'); const [confirm, setConfirm] = useState<null | 'interrupt' | 'end'>(null);
   const [text, setText] = useState(''); const [target, setTarget] = useState('both'); const [timing, setTiming] = useState<'next' | 'pause_first'>('next'); const [busy, setBusy] = useState(false);
   const [reports, setReports] = useState<Array<{ version: number; status_label: string }>>([]);
+  const [branch, setBranch] = useState<BranchOrigin | null>(() => { const p = new URLSearchParams(location.search).get('branch'); const m = p ? /^item:(K\d{1,6})(?::(\d{1,6}))?$/.exec(p) : null; return m ? { type: 'item', id: m[1]!, ...(m[2] ? { revision: Number(m[2]) } : {}) } : null; });
   const atBottom = useRef(true); const endRef = useRef<HTMLDivElement>(null); const pendingKey = useRef<string>(idempotencyKey());
   const refresh = useCallback(async () => {
     try {
@@ -109,7 +112,7 @@ export function Workspace({ id }: { id: string }) {
   const debateTurns = turns.filter((t) => t.role !== 'observer' || ['final', 'revision', 'report_revision'].includes(t.kind));
   const initial = turns.filter((t) => t.kind === 'initial');
   const stream: Array<{ at: string; node: ReactNode }> = [
-    ...debateTurns.filter((t) => revealed || t.kind !== 'initial').map((t) => ({ at: t.started_at, node: <TurnCard key={t.id} id={id} t={t} live={live[t.id] ?? []} /> })),
+    ...debateTurns.filter((t) => revealed || t.kind !== 'initial').map((t) => ({ at: t.started_at, node: <TurnCard key={t.id} id={id} t={t} live={live[t.id] ?? []} onBranch={setBranch} /> })),
     ...snap.interventions.filter((i: Intervention) => i.status !== 'superseded').map((i: Intervention) => ({ at: i.created_at, node: <InterventionCard key={i.id} id={id} i={i} onChange={() => void refresh()} onError={setErr} /> })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   const can = (a: string) => snap.allowed_actions.includes(a);
@@ -143,6 +146,8 @@ export function Workspace({ id }: { id: string }) {
     {snap.awaiting_next && <div className="banner">Manual mode: the next turn ({d.next_role}) starts only when you click “Next turn”.</div>}
     {reports.length > 0 && <div className="notice ok">Report v{reports[0]!.version} ({reports[0]!.status_label}) — <a {...linkProps(`/d/${id}/reports/${reports[0]!.version}`)}>open report</a></div>}
     <ErrorNotice error={err} />
+    <DiscoveryActions key={d.version} d={d} onChanged={() => void refresh()} onBranch={() => setBranch({ type: 'discussion' })} />
+    <BranchDialog id={id} origin={branch} turns={turns} onClose={() => { setBranch(null); if (location.search) history.replaceState(null, '', location.pathname); }} />
     <div className="tabs" role="tablist">{(['discussion', 'notebook', 'activity', 'files'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}</button>)}</div>
     <div className="ws">
       <section aria-label="Discussion" hidden={tab === 'activity' || tab === 'files' || (tab === 'notebook' && window.innerWidth < 1100)}>

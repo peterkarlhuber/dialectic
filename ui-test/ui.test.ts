@@ -45,11 +45,23 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     await page.goto(`${discussionUrl}/reports/2`); await page.waitForSelector('text=Independent review findings'); await page.waitForSelector('text=Research package');
     await page.goto(discussionUrl); await page.click('button[role="tab"]:has-text("Files")');
     await page.waitForSelector('text=check.py'); await page.click('li:has-text("check.py") >> nth=0 >> button:has-text("Preview")'); await page.waitForSelector('pre.preview');
+    // V0.4: full-text search with highlighted hit, favorite, tags, branch from a notebook item with previewed context, map, reopen
+    await page.goto(`${srv.url}/library`); await page.fill('#lq', 'irrational'); await page.waitForSelector('mark:has-text("irrational")');
+    await page.click('button[aria-label^="Add"][aria-label$="to favorites"]'); await page.waitForSelector('button[aria-pressed="true"]:has-text("★")');
+    await page.click('button[aria-label^="Edit tags"]'); await page.keyboard.type('proof, number theory'); await page.click('button:has-text("Save tags")'); await page.waitForSelector('.chip:has-text("number theory")');
+    await page.goto(`${discussionUrl}/notebook`); await page.click('article#K1 button:has-text("Branch from this")');
+    await page.waitForSelector('dialog[open] >> text=Branch into a new discussion'); await page.click('dialog[open] button:has-text("Preview context")');
+    await page.waitForSelector('dialog[open] [aria-label="Context preview"] >> text=immutable snapshot'); await page.click('dialog[open] button:has-text("Create branch")');
+    await page.waitForSelector('text=Configure discussion'); const branchUrl = page.url().replace(/\/config$/, '');
+    await page.goto(`${srv.url}/library`); await page.click('button[role="tab"]:has-text("Map")'); await page.waitForSelector('[role="tree"] [role="group"] >> text=/Branch:/');
+    await page.goto(discussionUrl); await page.click('button:has-text("Reopen…")'); await page.waitForSelector('dialog[open] >> text=Reopen this completed discussion');
+    await page.keyboard.press('Escape'); await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+    await page.goto(`${srv.url}/settings`); await page.click('button:has-text("Create backup now")'); await page.waitForSelector('text=/Backup backup-.* created/');
     for (const theme of ['light', 'dark']) {
       await page.evaluate((t: string) => { document.documentElement.dataset.theme = t; }, theme);
       for (const width of [320, 375, 768, 1440]) {
         await page.setViewportSize({ width, height: 800 });
-        for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/1`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/settings`]) {
+        for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/1`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/settings`, `${srv.url}/library`, `${branchUrl}/config`]) {
           await page.goto(path); await page.evaluate((t: string) => { document.documentElement.dataset.theme = t; }, theme); await page.waitForTimeout(150);
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           assert.ok(overflow <= 0, `horizontal overflow ${overflow}px at ${width}px on ${path} (${theme})`);
@@ -58,7 +70,7 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     }
     // automated accessibility check (WCAG 2.x A/AA rules) on the main views
     await page.setViewportSize({ width: 1440, height: 900 });
-    for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/setup`]) {
+    for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/setup`, `${srv.url}/library`, `${srv.url}/settings`]) {
       await page.goto(path); await page.waitForTimeout(250);
       await page.evaluate(axeSource); // evaluate bypasses CSP by design of the devtools protocol; the app itself allows no inline script
       const res = await page.evaluate(async () => (window as unknown as { axe: { run: (c: unknown, o: unknown) => Promise<{ violations: Array<{ id: string; impact: string; nodes: unknown[] }> }> } }).axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } }));

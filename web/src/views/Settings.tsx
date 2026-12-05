@@ -30,8 +30,21 @@ function Prompts() {
   </section>;
 }
 
+function Backups() {
+  const r = useLoad(() => get<{ available: boolean; backups: Array<{ name: string; created_at: string; schema_version: number; discussions: number; blobs: number }> }>('/api/backups'), []);
+  const [err, setErr] = useState<unknown>(); const [busy, setBusy] = useState(false); const [done, setDone] = useState<string | null>(null);
+  return <section><h2>Backups</h2>
+    <p className="muted">A backup is a consistent snapshot of the database and all stored files with SHA-256 checksums and the schema version. It can be taken while discussions run. Your passphrase, login sessions and provider sign-ins are never included. Restore runs on the server into an empty staging folder and is verified before use (see the Backup and Restore Guide).</p>
+    <ErrorNotice error={err ?? r.error} />
+    {done && <div className="notice ok" role="status">Backup {done} created.</div>}
+    <button className="primary" disabled={busy || r.data?.available === false} onClick={() => { setBusy(true); setErr(undefined); post<{ backup: { name: string } }>('/api/backup').then((b) => { setDone(b.backup.name); r.reload(); }, setErr).finally(() => setBusy(false)); }}>Create backup now</button>
+    {r.data?.available === false && <p className="muted">Backups are not configured on this server.</p>}
+    {r.data && r.data.backups.length > 0 && <ul className="plain">{r.data.backups.map((b) => <li key={b.name}><code>{b.name}</code> <small className="muted">· {new Date(b.created_at).toLocaleString()} · schema v{b.schema_version} · {b.discussions} discussion(s) · {b.blobs} file(s)</small></li>)}</ul>}
+  </section>;
+}
+
 export function Settings() {
-  return <div><h1>Settings</h1><Defaults /><Prompts /><Capabilities /><Checks />
+  return <div><h1>Settings</h1><Defaults /><Prompts /><Capabilities /><Checks /><Backups />
     <section><h2>Privacy</h2><p className="muted">No telemetry. Provider credentials stay in the official CLIs' own storage on the server; this app never reads or stores them. Inputs you attach are sent to the providers you configured.</p></section>
   </div>;
 }

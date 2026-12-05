@@ -55,7 +55,7 @@ An independent review agent examined the V0.1 code; findings 1–3 were confirme
 | 8 | Low | No `.dockerignore` (secrets/data into build context) | Added |
 | 9 | Low | SSE outlived logout/expiry/password change | Session re-checked each heartbeat (read-only), stream reset (test) |
 | 10 | Low | Withdrawn interventions sent to final report | Excluded |
-| 11 | Low | Notebook/report message refs not epoch/watermark-checked | Current epoch + completion seq ≤ watermark required |
+| 11 | Low | Notebook/report message refs not epoch/watermark-checked | Epoch ≤ current (reopen keeps history, V0.4) + completion seq ≤ watermark required |
 | 12 | Low | One login limiter for all clients behind Serve | Per Tailscale identity + global ceiling (test) |
 | 13 | Low | Synchronous docker calls blocked the server | Async `dockerOut`, `prepareDirsAsync`, `containerGoneAsync` |
 
@@ -65,3 +65,16 @@ only in app).
 
 Residual: the app container holds the Docker socket (root-equivalent on the host) — by design as the trusted
 controller (ADR-0001); runners never get it.
+
+## V0.4 (W8) security notes
+* **Deletion** is authenticated + CSRF-protected, needs a confirm token bound to the discussion version (stale preview
+  → 409) and is refused while the discussion or one of its jobs runs. Blob removal checks references across all
+  discussions (branch copies survive) and is serialized with backups (a running backup postpones clean-up).
+* **Full-text search** never passes user syntax to FTS5: terms are quoted (`"…"`), only a trailing prefix `*` is added.
+  Snippet markers are rendered as React text with `<mark>` (no HTML from content).
+* **Branches** can only copy items, messages and files that belong to the parent (resolved server-side); the snapshot
+  is stored with its SHA-256 and re-verified when shown.
+* **Backups** exclude the owner passphrase hash and login sessions (deleted from the copy, then `VACUUM` to drop freed
+  pages); provider auth is in separate volumes. Backup directories are 0700, files 0600/0400, and no filesystem path is
+  returned by the API. **Restore** is an offline CLI that only writes into an empty staging directory, verifies every
+  checksum, SQLite integrity, schema version, row counts and blob references, and removes partial output on failure.

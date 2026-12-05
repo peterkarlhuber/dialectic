@@ -23,6 +23,12 @@
 - W7 (V0.3 Reviewed Synthesis): draft → two independent reviews of the same hash → one Observer revision with
   dispositions for every finding; review findings table; owner report revisions; provenance appendix; PDF, DOCX and
   ZIP research package (SHA-256 manifest), deterministic; Report view with findings, versions, package options.
+- W8 (V0.4 Connected Discovery): FTS5 search over briefs, messages, notebook and reports (migration v8); favorites,
+  tags, combinable filters/sort with saved view; archive/restore; controlled deletion with preview and confirm token
+  (no cascade to branches; index, workspace and blob clean-up); reopen into a new epoch with explicit limits;
+  branches from discussion/message/notebook item with previewed minimal/relevant/complete/custom context and
+  immutable sha256-manifested snapshots; discovery map; consistent in-app/CLI backup with manifest and verified
+  restore into empty staging (credentials excluded).
 ### Security
 - V0.1 independent review: 13 findings fixed (critical: encoded-path auth bypass). See SECURITY_REPORT.md.
 

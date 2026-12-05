@@ -2,7 +2,7 @@
 // position history, historical snapshots, search, pins, and owner requests on a specific item revision.
 import { useState } from 'react';
 import { get, put, del, post, idempotencyKey } from '../api.ts';
-import { linkProps } from '../router.ts';
+import { linkProps, navigate } from '../router.ts';
 import { ErrorNotice, Loading, Markdown, useLoad, RoleTag } from '../ui.tsx';
 
 interface Ref { kind: string; id: string; revision?: number }
@@ -83,7 +83,8 @@ export function NotebookView({ id }: { id: string }) {
               <span style={{ flex: 1 }} />
               <button className="link" aria-pressed={i.pinned} onClick={() => togglePin(i)}>{i.pinned ? 'Unpin' : 'Pin'}</button>
               <button className="link" onClick={() => setHist(hist === i.id ? undefined : i.id)}>History</button>
-              {latest && <button className="link" onClick={() => setAsk(ask === i.id ? undefined : i.id)}>Ask about this</button>}</div>
+              {latest && <button className="link" onClick={() => setAsk(ask === i.id ? undefined : i.id)}>Ask about this</button>}
+              <button className="link" onClick={() => navigate(`/d/${id}?branch=item:${i.id}:${i.revision}`)}>Branch from this</button></div>
             <h3>{i.title}</h3><Markdown text={i.body} />
             {i.positions.map((p, k) => <div key={k} className={`msg role-bar-${p.actor === 'user' ? 'owner' : p.actor}`} style={{ padding: 8, margin: '4px 0' }}><RoleTag role={p.actor === 'user' ? 'owner' : p.actor} />: {p.statement}
               {p.refs.length > 0 && <small className="muted"> · refs {refText(p.refs)}</small>}</div>)}

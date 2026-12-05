@@ -13,6 +13,7 @@ import { NOTEBOOK_ACTIONS, type NotebookRef, enqueue, withdraw, type Target } fr
 import type { Controller } from './controller.ts';
 import { registerRunRoutes } from './routes-run.ts';
 import { registerSetupRoutes, type SetupDeps } from './routes-setup.ts';
+import { registerLibraryRoutes } from './routes-library.ts';
 import { configErrors, getConfig } from './config.ts';
 import { getBrief } from './brief.ts';
 import { checkSession, sessionStillValid, createSession, deleteSession, verifyPassword, ownerConfigured, parseCookies, safeEqual, LoginLimiter } from './auth.ts';
@@ -30,7 +31,7 @@ const PUBLIC = new Set(['GET /api/health', 'GET /api/session', 'POST /api/sessio
 const USER_ACTIONS: Record<string, Action> = { start: 'start', pause: 'pause', interrupt: 'interrupt', resume: 'resume', end: 'end' };
 const UUID = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 
-export interface AppDeps extends SetupDeps { controller?: Controller; webRoot?: string }
+export interface AppDeps extends SetupDeps { controller?: Controller; webRoot?: string; backupRoot?: string; gcLock?: { held: boolean } }
 
 declare module 'fastify' { interface FastifyRequest { session?: { csrf: string } } }
 
@@ -105,6 +106,7 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
     });
   }
   if (deps.controller) registerRunRoutes(app, db, deps.store, deps.controller);
+  registerLibraryRoutes(app, db, { store: deps.store, controller: deps.controller, backupRoot: deps.backupRoot, gcLock: deps.gcLock ?? { held: false } });
 
   app.get('/api/health', async () => ({ ok: true }));
 
@@ -132,14 +134,6 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
     return { ok: true };
   });
 
-  app.get('/api/discussions', { schema: { querystring: { type: 'object', additionalProperties: false, properties: { q: { type: 'string', maxLength: 200 }, archived: { enum: ['true', 'false'] } } } } },
-    async (req: FastifyRequest<{ Querystring: { q?: string; archived?: 'true' | 'false' } }>) => {
-      const q = `%${(req.query.q ?? '').replace(/[%_\\]/g, (c) => '\\' + c)}%`;
-      const rows = db.prepare(`SELECT id, title, profile, state, version, created_at, updated_at, archived_at FROM discussion
-        WHERE title LIKE ? ESCAPE '\\' AND ((? = 1) = (archived_at IS NOT NULL)) ORDER BY updated_at DESC LIMIT 200`).all(q, req.query.archived === 'true' ? 1 : 0);
-      return { discussions: rows };
-    });
-
   const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', pattern: UUID } } } as const;
 
   app.get('/api/discussions/:id', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>) => {
@@ -151,7 +145,7 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
       const interventions = (db.prepare('SELECT id, target, kind, text, ref_json, revision, revises_id, timing, status, created_at FROM intervention WHERE discussion_id = ? ORDER BY created_at, rowid').all(d.id) as Array<Record<string, unknown>>)
         .map(({ ref_json, ...r }) => ({ ...r, ref: ref_json ? JSON.parse(String(ref_json)) : null }));
       return { discussion: d, brief, config, config_errors: config ? configErrors(db, config.session) : ['no configuration saved'], interventions, allowed_actions: allowedActions(d.state).filter((a) => Object.values(USER_ACTIONS).includes(a)), awaiting_next: config?.session.mode === 'manual' && d.state === 'DEBATE' && d.manual_next === 0,
-        revealed: config?.session.initial_mode === 'sequential' || !!db.prepare("SELECT 1 FROM event WHERE discussion_id = ? AND kind = 'reveal' AND json_extract(payload_json, '$.analyst_turn') IN (SELECT id FROM turn WHERE discussion_id = ? AND epoch = ?)").get(d.id, d.id, d.epoch), cursor: seqBounds(db, d.id).max };
+        revealed: config?.session.initial_mode === 'sequential' || !!db.prepare("SELECT 1 FROM event WHERE discussion_id = ? AND kind = 'reveal' ").get(d.id), cursor: seqBounds(db, d.id).max };
     });
   });
 

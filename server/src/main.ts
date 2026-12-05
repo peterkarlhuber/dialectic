@@ -14,6 +14,8 @@ import { Controller } from './controller.ts';
 import { DockerRunner } from './providers.ts';
 import { Workspaces } from './workspace.ts';
 import { observerHooks } from './observer.ts';
+import { ensureIndexed } from './search.ts';
+import { createBackup, restoreBackup } from './backup.ts';
 
 export function runnerEnv(env: NodeJS.ProcessEnv, dataDir: string): RunnerEnv {
   return {
@@ -58,6 +60,13 @@ async function readStdin(): Promise<string> {
 
 export async function main(argv = process.argv.slice(2)): Promise<void> {
   const env = loadEnv();
+  if (argv[0] === 'restore') {
+    // Offline: never touches the live data directory; writes only into an empty staging directory and verifies it.
+    if (argv.length !== 3) throw new Error('usage: restore <backup-directory> <empty-staging-directory>');
+    const r = restoreBackup(argv[1]!, argv[2]!);
+    process.stdout.write(`${JSON.stringify(r, null, 2)}\n`);
+    return;
+  }
   mkdirSync(join(env.dataDir, 'backups'), { recursive: true, mode: 0o700 });
   const db = openDb(join(env.dataDir, 'dialectic.sqlite'), { backupDir: join(env.dataDir, 'backups') });
   if (argv[0] === 'set-password') {
@@ -66,14 +75,23 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     process.stdout.write('owner passphrase set; all sessions revoked\n');
     return;
   }
+  const backupRoot = process.env.DLX_BACKUP_DIR ?? join(env.dataDir, 'backups');
+  if (argv[0] === 'backup') {
+    const b = createBackup(db, new BlobStore(join(env.dataDir, 'blobs')), backupRoot, { held: false });
+    db.close();
+    process.stdout.write(`backup ${b.name}: ${b.manifest.counts.discussion} discussion(s), ${b.manifest.blobs.length} file(s), schema v${b.manifest.schema_version}\n`);
+    return;
+  }
   if (argv.length) throw new Error(`unknown command: ${argv.join(' ')}`);
   const rEnv = runnerEnv(process.env, env.dataDir);
   const store = new BlobStore(join(env.dataDir, 'blobs'));
   const controller = new Controller({ db, store, runner: new DockerRunner(rEnv, env.dataDir), workspaces: new Workspaces(rEnv.workRoot), hooks: observerHooks,
     perTurnCapMs: Number(process.env.DIALECTIC_TURN_CAP_MS ?? 20 * 60_000) });
+  const n = ensureIndexed(db);
+  if (n) process.stdout.write(`search index built for ${n} discussion(s)\n`);
   const rec = controller.recover();
   if (rec.unknownTurns || rec.reaped) process.stdout.write(`recovery: ${rec.unknownTurns} turn(s) marked UNKNOWN, ${rec.reaped} runner container(s) removed\n`);
-  const app = buildApp(db, env, { store, runnerEnv: rEnv, controller, webRoot: process.env.DLX_WEB_ROOT ?? join(REPO, 'dist', 'web') });
+  const app = buildApp(db, env, { store, runnerEnv: rEnv, controller, webRoot: process.env.DLX_WEB_ROOT ?? join(REPO, 'dist', 'web'), backupRoot, gcLock: { held: false } });
   await app.listen({ port: env.port, host: env.bind });
   process.stdout.write(`dialectic listening on ${env.bind}:${env.port}\n`);
   const stop = async () => { await app.close(); db.close(); process.exit(0); };

@@ -29,7 +29,7 @@ export async function startUiServer(port = 0, delayMs = 300) {
   const controller = new Controller({ db, runner, store, workspaces: new Workspaces(join(dir, 'work')), hooks: observerHooks, perTurnCapMs: 60_000 });
   const host = `127.0.0.1`;
   const cfg = { allowedHosts: [] as string[], allowedOrigins: [] as string[], secureCookie: false };
-  const app = buildApp(db, cfg, { store, runnerEnv: testRunnerEnv(dir), controller, webRoot: join(REPO, 'dist', 'web') });
+  const app = buildApp(db, cfg, { store, runnerEnv: testRunnerEnv(dir), controller, webRoot: join(REPO, 'dist', 'web'), backupRoot: join(dir, 'backups') });
   await app.listen({ port, host });
   const p = (app.server.address() as { port: number }).port;
   cfg.allowedHosts.push(`${host}:${p}`); cfg.allowedOrigins.push(`http://${host}:${p}`); // same array objects the app checks

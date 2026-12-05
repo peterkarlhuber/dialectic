@@ -309,4 +309,36 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX review_finding_report ON review_finding(report_id);
   ALTER TABLE job ADD COLUMN payload_json TEXT;
   `,
+  /* v8 — W8 Connected Discovery: FTS5 search index, favorites, tags, branches, immutable context manifests */
+  `
+  CREATE VIRTUAL TABLE search_index USING fts5(discussion_id UNINDEXED, kind UNINDEXED, ref UNINDEXED, title, body, tokenize = 'unicode61 remove_diacritics 2');
+  ALTER TABLE discussion ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE tag (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE) STRICT;
+  CREATE TABLE discussion_tag (
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    tag_id INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+    PRIMARY KEY (discussion_id, tag_id)
+  ) STRICT;
+  CREATE TABLE manifest (
+    id TEXT PRIMARY KEY,
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    json TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE branch (
+    child_id TEXT PRIMARY KEY REFERENCES discussion(id) ON DELETE CASCADE,
+    parent_id TEXT REFERENCES discussion(id) ON DELETE SET NULL,
+    parent_original_id TEXT NOT NULL,
+    parent_title TEXT NOT NULL,
+    origin_type TEXT NOT NULL,
+    origin_id TEXT,
+    origin_revision INTEGER,
+    context_preset TEXT NOT NULL,
+    snapshot_hash TEXT NOT NULL,
+    manifest_id TEXT NOT NULL REFERENCES manifest(id),
+    created_at TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX branch_parent ON branch(parent_id);
+  `,
 ];

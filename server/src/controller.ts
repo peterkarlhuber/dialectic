@@ -14,6 +14,7 @@ import { initialPrompt, debatePrompt, languageLine, transcript, type CommittedTu
 import { Workspaces } from './workspace.ts';
 import { specErrors } from './validate.ts';
 import { registerSources, recordArtifacts } from './knowledge.ts';
+import { indexDoc } from './search.ts';
 import { extractJson } from '../../poc/src/schema.ts';
 import { mayStartDebateTurn, debateTurnDeadlineMs, mayFinalize } from '../../poc/src/budget.ts';
 import { sanitize, sanitizeValue } from '../../poc/src/redact.ts';
@@ -205,12 +206,16 @@ export class Controller {
   private async preflight(d: DiscussionRow, cfg: StoredConfig | undefined): Promise<boolean> {
     if (!cfg) { this.block(d.id, 'no configuration'); return false; }
     try {
+      const reopened = d.epoch > 1 && d.completed_rounds > 0; // epochs start at 1
+      if (reopened) this.ws.copyEpoch(d.id, d.epoch - 1, d.epoch); // F-063: agent files carry over; native sessions do not
       await this.runner.prepare(this.ws.roleDirs(d.id, d.epoch)); this.ws.appDirs(d.id, d.epoch);
+      if (reopened) { this.ws.publish(d.id, d.epoch, 'analyst'); this.ws.publish(d.id, d.epoch, 'explorer'); }
       const inputs = this.ws.materializeInputs(this.db, this.store, d.id, d.brief_version);
       appendEvent(this.db, d.id, 'preflight_ok', 'controller', { inputs: inputs.map((i) => ({ path: i.path, sha256: i.sha256 })), initial_mode: cfg.session.initial_mode });
     } catch (e) { this.block(d.id, `preflight failed: ${(e as Error).message}`); return false; }
     this.db.prepare('UPDATE discussion SET block_reason = NULL, next_role = ? WHERE id = ?').run('analyst', d.id);
-    transition(this.db, d.id, cfg.session.initial_mode === 'sequential' ? 'preflight_ok_sequential' : 'preflight_ok_independent', { actor: 'controller' });
+    // A reopened discussion already has initial positions and a reveal: it continues the alternating debate.
+    transition(this.db, d.id, cfg.session.initial_mode === 'sequential' || (d.epoch > 1 && d.completed_rounds > 0) ? 'preflight_ok_sequential' : 'preflight_ok_independent', { actor: 'controller' });
     return true;
   }
 
@@ -218,8 +223,9 @@ export class Controller {
   turns(id: string, epoch: number, where = '1=1', ...args: Array<string | number>): TurnRow[] {
     return this.db.prepare(`SELECT * FROM turn WHERE discussion_id = ? AND epoch = ? AND ${where} ORDER BY started_at, rowid`).all(id, epoch, ...args) as unknown as TurnRow[];
   }
+  /** Committed contributions of this and all earlier epochs (a reopened discussion keeps its whole debate). */
   committed(id: string, epoch: number): TurnRow[] {
-    return this.turns(id, epoch, "role IN ('analyst','explorer') AND status IN ('complete','partial') AND kind IN ('initial','debate')");
+    return this.db.prepare("SELECT * FROM turn WHERE discussion_id = ? AND epoch <= ? AND role IN ('analyst','explorer') AND status IN ('complete','partial') AND kind IN ('initial','debate') ORDER BY epoch, started_at, rowid").all(id, epoch) as unknown as TurnRow[];
   }
   /** A slot (round, role, kind) may run when it has no complete turn and no unacknowledged UNKNOWN attempt. */
   private slot(id: string, epoch: number, round: number, role: AgentRole, kind: string): 'done' | 'blocked_unknown' | 'open' {
@@ -342,6 +348,7 @@ export class Controller {
       if (status === 'complete' && schema === 'turn' && !structured) structured = { recommendation: 'continue', metadata_invalid: true, errors: metaErrors.slice(0, 5) }; // default continue, never retry for metadata alone
       this.finishTurn(d.id, turnId, status, text ?? null, { ...(structured ?? {}), reason: r.reason, submitted: submitted ? 1 : 0, detail: r.detail ? sanitize(r.detail, 2000) : undefined, usage: r.usage ?? undefined,
         error: status === 'complete' ? undefined : `${r.reason}${r.detail ? `: ${sanitize(r.detail, 500)}` : ''}` }, elapsed);
+      if ((status === 'complete' || status === 'partial') && role !== 'observer' && text) indexDoc(this.db, d.id, 'message', turnId, `${role} round ${(this.db.prepare('SELECT round FROM turn WHERE id = ?').get(turnId) as { round: number }).round}`, text);
       if (status === 'complete') markDelivered(this.db, d.id, turnId);
       else if (submitted || status === 'unknown' || status === 'cancelled' || status === 'partial') markUnknown(this.db, d.id, turnId);
       else releaseClaims(this.db, d.id, turnId);
@@ -481,7 +488,13 @@ export class Controller {
   applyRoleChange(d: DiscussionRow, role: AgentRole, rc: { model: string; effort: string }): { notice: string } | undefined {
     const last = this.db.prepare("SELECT payload_json FROM event WHERE discussion_id = ? AND kind = 'turn_started' AND actor = ? AND json_extract(payload_json, '$.kind') != 'final' AND turn_id IN (SELECT id FROM turn WHERE epoch = ?) ORDER BY seq DESC LIMIT 1")
       .get(d.id, role, d.epoch) as { payload_json: string } | undefined;
-    if (!last) return undefined;
+    if (!last) {
+      if (d.epoch <= 1) return undefined;
+      const ro = this.db.prepare("SELECT payload_json FROM event WHERE discussion_id = ? AND kind = 'reopened' ORDER BY seq DESC LIMIT 1").get(d.id) as { payload_json: string } | undefined;
+      if (!ro) return undefined;
+      const p = JSON.parse(ro.payload_json) as { add_rounds: number; add_minutes: number };
+      return { notice: `Continuity notice: the owner reopened this completed discussion for up to ${p.add_rounds} more round(s) / ${p.add_minutes} minute(s). You run in a NEW session; the whole earlier debate is in the transcript file referenced below and your earlier workspace files were copied into your workspace. Continue from where the discussion ended.` };
+    }
     const p = JSON.parse(last.payload_json) as { model: string; effort: string };
     const modelChanged = p.model !== rc.model, effortChanged = p.effort !== rc.effort;
     if (!modelChanged && !effortChanged) return undefined;

@@ -58,3 +58,11 @@ Mock provider only; no real provider pass.
 | Full server suite incl. `server/test/w7.test.ts` (AT-047..050, 053, 054, 056, 057; PDF parsed with pdfjs-dist, DOCX/ZIP with jszip, manifest hashes, determinism, redaction) | `npm test` | 115/115 PASS |
 | T-UX incl. reviewed report, findings table, package options | `npm run build:web && npm run test:ui` | 1/1 PASS |
 Mock provider only; no real provider pass.
+
+## V0.4 code (W8) — 2026-12-05
+| Suite | Command | Result |
+|---|---|---|
+| Full server suite incl. `server/test/w8.test.ts` (AT-059..069 / T-LIBRARY: FTS matching + deletion cleanup, filters/view, archive/restore, reopen epoch, branch snapshot isolation incl. parent deletion, backup under a concurrent writer, restore refusals on checksum/schema/count mismatch, API auth/CSRF) | `npm test` | 121/121 PASS |
+| T-UX incl. library search highlight, favorite, tags, branch from notebook item with context preview, map, reopen dialog, backup; overflow + axe on Library/Settings | `npm run test:ui` | 1/1 PASS |
+| Typecheck | `npm run typecheck` | clean |
+Mock provider only; no real provider pass.

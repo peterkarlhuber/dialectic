@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { type Db, tx, now, AppError } from './db.ts';
 import { createDiscussion, getDiscussion } from './state.ts';
 import { appendEvent } from './events.ts';
+import { indexDoc } from './search.ts';
 import { validateUpload, LIMITS, type BlobStore, type ValidatedFile } from './files.ts';
 
 export interface BriefInput { prompt: string; title?: string; profile?: string; objective?: string; language?: string; constraints?: string }
@@ -36,6 +37,7 @@ export function createWithBrief(db: Db, store: BlobStore, b: BriefInput, files: 
     db.prepare('UPDATE brief SET objective = ?, language = ?, constraints = ? WHERE discussion_id = ? AND version = 1')
       .run(b.objective ?? null, b.language ?? null, b.constraints ?? null, d.id);
     insertAttachments(db, store, d.id, 1, files, v);
+    indexDoc(db, d.id, 'brief', 'v1', 'Brief v1', [b.prompt, b.objective, b.constraints].filter(Boolean).join('\n'));
     if (files.length) appendEvent(db, d.id, 'files_attached', actor, { brief_version: 1, files: v.map((f) => ({ name: f.name, sha256: f.hash, bytes: f.bytes, extraction: f.extraction })) });
     return getDiscussion(db, d.id);
   });
@@ -73,6 +75,7 @@ export function reviseBrief(db: Db, store: BlobStore, discussionId: string, patc
         patch.constraints !== undefined ? patch.constraints : cur.constraints, actor, now());
     insertAttachments(db, store, d.id, nv, files, v);
     db.prepare('UPDATE discussion SET brief_version = ?, version = version + 1, updated_at = ? WHERE id = ?').run(nv, now(), d.id);
+    indexDoc(db, d.id, 'brief', `v${nv}`, `Brief v${nv}`, [cur.original_prompt, patch.objective !== undefined ? patch.objective : cur.objective, patch.constraints !== undefined ? patch.constraints : cur.constraints].filter(Boolean).join('\n'));
     appendEvent(db, d.id, 'brief_revised', actor, { brief_version: nv, changed: Object.keys(patch).filter((k) => k !== 'expected_version'), files: v.map((f) => ({ name: f.name, sha256: f.hash })) });
     return getBrief(db, d.id, nv);
   });
