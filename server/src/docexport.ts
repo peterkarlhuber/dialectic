@@ -5,7 +5,7 @@
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import type { Db } from './db.ts';
+import { type Db, AppError } from './db.ts';
 import { getDiscussion } from './state.ts';
 import { getBrief } from './brief.ts';
 import { latestNotebook, type ReportRow } from './observer.ts';
@@ -134,6 +134,7 @@ async function normalizeZipDates(buf: Buffer, createdAt: string, coreRe?: RegExp
 }
 
 // ---------------------------------------------------------------- ZIP research package (F-057)
+export const PACKAGE_MAX_FILE_BYTES = 300 * 1024 * 1024;
 export interface PackageOptions { transcript?: boolean; notebook?: boolean; sources?: boolean; reviews?: boolean; artifacts?: boolean; inputs?: boolean }
 const seg = (s: string) => { const x = s.normalize('NFC').replace(/[\x00-\x1f<>:"\\|?*]/g, '_').replace(/^\.+$/, '_').slice(0, 120); return x || '_'; };
 /** Safe relative path inside the package: every segment sanitized, never absolute, never "..". */
@@ -142,8 +143,20 @@ export function safePath(...parts: string[]): string { return parts.flatMap((p) 
 export async function researchPackage(db: Db, store: BlobStore, discussionId: string, r: ReportRow, files: { md: string; json: string; pdf: Buffer; docx: Buffer }, o: PackageOptions): Promise<Buffer> {
   const JSZip = require('jszip') as typeof import('jszip');
   const d = getDiscussion(db, discussionId); const date = new Date(r.created_at);
-  const entries = new Map<string, Buffer>();
-  const add = (p: string, data: Buffer | string) => { const path = safePath(p); if (entries.has(path)) return; entries.set(path, Buffer.isBuffer(data) ? data : Buffer.from(redact(data), 'utf8')); };
+  const entries = new Map<string, Buffer>(); const renamed: Array<{ path: string; original: string }> = [];
+  const add = (p: string, data: Buffer | string) => {
+    let path = safePath(p);
+    if (entries.has(path)) { // sanitizing/truncation can map two names to one path: keep both, record the original
+      const dot = path.lastIndexOf('.'); const slash = path.lastIndexOf('/'); let i = 2; let alt: string;
+      do { alt = dot > slash ? `${path.slice(0, dot)}~${i}${path.slice(dot)}` : `${path}~${i}`; i++; } while (entries.has(alt));
+      renamed.push({ path: alt, original: p }); path = alt;
+    }
+    entries.set(path, Buffer.isBuffer(data) ? data : Buffer.from(redact(data), 'utf8'));
+  };
+  // Bounded memory: refuse before reading blobs when the selected files would exceed the package limit.
+  const arts = o.artifacts ? listArtifacts(db, d.id) : []; const atts = o.inputs ? getBrief(db, d.id).attachments : [];
+  const fileBytes = arts.reduce((n, a) => n + a.bytes, 0) + atts.reduce((n, a) => n + a.bytes, 0);
+  if (fileBytes > PACKAGE_MAX_FILE_BYTES) throw new AppError(413, 'package_too_large', `selected artifacts and input files total ${Math.round(fileBytes / 1048576)} MB (limit ${PACKAGE_MAX_FILE_BYTES / 1048576} MB); export without artifacts or inputs, or download artifacts individually`);
   add('report/report.md', files.md); add('report/report.json', files.json); add('report/report.pdf', files.pdf); add('report/report.docx', files.docx);
   if (o.transcript !== false) {
     const turns = db.prepare("SELECT id, role, round, kind, status, output, metadata_json, ended_at FROM turn WHERE discussion_id = ? AND epoch <= ? AND role IN ('analyst','explorer') AND status IN ('complete','partial') AND kind IN ('initial','debate') ORDER BY started_at, rowid").all(d.id, d.epoch) as never[];
@@ -152,10 +165,10 @@ export async function researchPackage(db: Db, store: BlobStore, discussionId: st
   if (o.notebook !== false) add('notebook.json', JSON.stringify(latestNotebook(db, d.id), null, 2));
   if (o.sources !== false) add('sources.json', JSON.stringify(listSources(db, d.id), null, 2));
   if (o.reviews !== false) add('reviews.json', JSON.stringify(listFindings(db, d.id), null, 2));
-  if (o.artifacts) for (const a of listArtifacts(db, d.id)) add(`artifacts/${a.role}/v${a.version}/${a.name}`, store.get(a.blob_hash));
-  if (o.inputs) for (const a of getBrief(db, d.id).attachments) add(`inputs/${a.name}`, store.get(a.blob_hash));
+  for (const a of arts) add(`artifacts/${a.role}/v${a.version}/${a.name}`, store.get(a.blob_hash));
+  for (const a of atts) add(`inputs/${a.name}`, store.get(a.blob_hash));
   const manifest = { format: 'levuvo-dialectic-package', format_version: 1, discussion_id: d.id, report_version: r.version, report_status: r.status, report_sha256: r.draft_hash, created_at: r.created_at,
-    options: o, files: [...entries].sort(([a], [b]) => a.localeCompare(b)).map(([path, b]) => ({ path, bytes: b.length, sha256: createHash('sha256').update(b).digest('hex') })),
+    options: o, renamed, files: [...entries].sort(([a], [b]) => a.localeCompare(b)).map(([path, b]) => ({ path, bytes: b.length, sha256: createHash('sha256').update(b).digest('hex') })),
     note: 'No credentials or authentication material are included. Verify files with the SHA-256 values above.' };
   const z = new JSZip();
   for (const [p, b] of [...entries].sort(([a], [b]) => a.localeCompare(b))) z.file(p, b, { date, createFolders: false });

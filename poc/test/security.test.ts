@@ -6,7 +6,7 @@ import { redact, sanitizeValue } from '../src/redact.ts';
 import { isPublicAddress, createEgressProxy, hostAllowed } from '../src/egress-proxy.ts';
 
 test('P09: redaction removes keys, bearer tokens, JWTs and token fields', () => {
-  const s = redact('Authorization: Bearer abc.def ghi sk-ant-api03-AAAAAAAAAAAA sk-proj-BBBBBBBBBBBBBBBBBBBB eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature123 "refresh_token":"xyz" ANTHROPIC_API_KEY=foo');
+  const s = redact('Authorization: Bearer abc.def ghi sk-ant-api03-AAAAAAAAAAAA sk-proj-BBBBBBBBBBBBBBBBBBBB eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature123 "refresh_token":"xyz" ANTHROPIC_API_KEY=foo'); // secret-scan: allow-fake
   for (const leak of ['abc.def', 'sk-ant-api03', 'BBBBBBBBBBBB', 'eyJhbGciOiJIUzI1NiJ9', 'xyz', '=foo']) assert.ok(!s.includes(leak), leak);
   assert.deepEqual(sanitizeValue({ accessToken: 'a', nested: { refresh_token: 'b' } }), { accessToken: '[REDACTED]', nested: { refresh_token: '[REDACTED]' } });
 });

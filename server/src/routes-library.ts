@@ -72,7 +72,7 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db, deps: Librar
   app.get('/api/backups', async () => ({ backups: deps.backupRoot ? listBackups(deps.backupRoot) : [], available: !!deps.backupRoot }));
   app.post('/api/backup', async (_req, reply) => {
     if (!deps.backupRoot) return reply.code(503).send({ error: 'backup_unavailable' });
-    const b = createBackup(db, deps.store, deps.backupRoot, deps.gcLock);
+    const b = await createBackup(db, deps.store, deps.backupRoot, deps.gcLock);
     return reply.code(201).send({ backup: { name: b.name, created_at: b.manifest.created_at, schema_version: b.manifest.schema_version, discussions: b.manifest.counts.discussion, blobs: b.manifest.blobs.length, excluded: b.manifest.excluded } });
   });
 }

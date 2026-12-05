@@ -44,6 +44,6 @@ export function Confirm({ open, title, children, confirmLabel, danger, onConfirm
 }
 
 export const fmtMs = (ms: number) => { const m = Math.floor(ms / 60_000); const s = Math.floor((ms % 60_000) / 1000); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min ${s} s`; };
-export const fmtBytes = (n: number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+export const fmtBytes = (n: number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(1)} GB`;
 export const STATE_LABEL: Record<string, string> = { DRAFT: 'Draft', PREFLIGHT: 'Preflight', INITIAL: 'Independent initial analysis', REVEAL: 'Reveal', DEBATE: 'Debate', PAUSING: 'Pausing after current turn', PAUSED: 'Paused',
   INTERRUPTING: 'Interrupting', FINALIZING: 'Final synthesis', COMPLETED: 'Completed', BLOCKED: 'Blocked', FAILED: 'Failed' };

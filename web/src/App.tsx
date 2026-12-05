@@ -10,6 +10,7 @@ import { NotebookView } from './views/Notebook.tsx';
 import { ReportView } from './views/Report.tsx';
 import { Library } from './views/Library.tsx';
 import { Settings } from './views/Settings.tsx';
+import { StatusView } from './views/Status.tsx';
 
 type Theme = 'light' | 'dark' | 'system';
 export function applyTheme(t: Theme) { document.documentElement.dataset.theme = t; localStorage.setItem('dlx-theme', t); }
@@ -35,7 +36,7 @@ function Nav({ open, onNavigate, onSignOut }: { open: boolean; onNavigate: () =>
   useEffect(() => { get<{ discussions: Discussion[] }>('/api/discussions').then((r) => setRecent(r.discussions.slice(0, 8)), () => {}); }, [path]);
   const L = ({ to, children }: { to: string; children: ReactNode }) => <a {...linkProps(to)} onClickCapture={onNavigate} aria-current={path === to ? 'page' : undefined}>{children}</a>;
   return <nav className={`side ${open ? 'open' : ''}`} aria-label="Main">
-    <L to="/">Studio</L><L to="/library">Library</L><L to="/setup">Setup</L><L to="/settings">Settings</L>
+    <L to="/">Studio</L><L to="/library">Library</L><L to="/setup">Setup</L><L to="/status">Status</L><L to="/settings">Settings</L>
     <h3 className="muted" style={{ fontSize: 13, marginTop: 24 }}>Recent</h3>
     <button className="link show-narrow" onClick={onSignOut} style={{ margin: '8px 10px' }}>Sign out</button>
     <div className="recent">{recent.length ? recent.map((d) => <L key={d.id} to={`/d/${d.id}`}>{d.title || 'Untitled'}</L>) : <small className="muted">No discussions yet</small>}</div>
@@ -49,6 +50,7 @@ function Routes() {
   if (path === '/setup') return <Setup />;
   if (path === '/settings') return <Settings />;
   if (path === '/library') return <Library />;
+  if (path === '/status') return <StatusView />;
   if ((m = match('/d/:id/config', path))) return <Configure id={m.id!} />;
   if ((m = match('/d/:id/notebook', path))) return <NotebookView id={m.id!} />;
   if ((m = match('/d/:id/reports/:v', path))) return <ReportView id={m.id!} version={Number(m.v)} />;

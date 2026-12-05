@@ -91,7 +91,7 @@ test('AT-049 + budget: no time for reviews → the draft stays labelled "Draft �
 
 test('AT-053/054: provenance appendix; owner revision creates a new version with reason and starts no debate', async () => {
   const x = setup();
-  enqueue(x.db, { discussionId: x.id, target: 'both', text: 'Prüft n=40 — sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', idempotencyKey: 'iv-w7-0001', actor: 'owner' });
+  enqueue(x.db, { discussionId: x.id, target: 'both', text: 'Prüft n=40 — sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', idempotencyKey: 'iv-w7-0001', actor: 'owner' }); // secret-scan: allow-fake
   await start(x);
   const md = x.store.get((await createExport(x.db, x.store, x.id, { format: 'md' })).sha256).toString();
   assert.match(md, /## Provenance appendix \(app-generated\)/); assert.match(md, /Owner input/); assert.match(md, /Ist n²\+n\+41 immer prim/);
@@ -140,7 +140,7 @@ test('AT-056/T-EXPORT: PDF and DOCX open, contain report metadata, Unicode and f
 
 test('AT-057/T-EXPORT: ZIP research package with SHA-256 manifest, no path escape, no secrets', async () => {
   const x = setup({ cfg: (c) => { c.final_review = false; } });
-  enqueue(x.db, { discussionId: x.id, target: 'both', text: 'token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij12', idempotencyKey: 'iv-w7-0002', actor: 'owner' });
+  enqueue(x.db, { discussionId: x.id, target: 'both', text: 'token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij12', idempotencyKey: 'iv-w7-0002', actor: 'owner' }); // secret-scan: allow-fake
   await start(x);
   // An artifact whose recorded name tries to escape (defence in depth: the package sanitizes paths itself).
   const h = x.store.put(x.db, Buffer.from('payload'), 'text/plain');

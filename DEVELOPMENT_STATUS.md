@@ -4,13 +4,13 @@ _Last updated: 2026-12-05 (session: Claude Code Web, Opus 5.5). Update this file
 
 | Item | Value |
 |---|---|
-| Current phase | **V0.4 code complete (unreleased)** — Phase 0 live gates still pending owner |
-| Current release version | none released; code at 0.4.0-dev (no release before live gates pass) |
-| Last completed work packages | P0-A..C (offline parts), W1–W8 (server, brief/config, controller, observer/report/export, web UI, deploy, guides, Living Knowledge, reviewed synthesis + document exports, connected discovery) |
-| In progress | next: W9 (V1.0 hardening, remaining V0.1 setup/status items, scans, docs). Live gates waiting for owner (deferred by owner) |
+| Current phase | **V1.0 code complete (unreleased)** — all owner-dependent gates pending (live PoC, target deployment, real E2E, sign-offs) |
+| Current release version | none released; code at 1.0.0-dev (no release before live gates pass) |
+| Last completed work packages | P0-A..C (offline parts), W1–W9 (server, brief/config, controller, observer/report/export, web UI, deploy, guides, Living Knowledge, reviewed synthesis + document exports, connected discovery, V1.0 hardening) |
+| In progress | nothing in code; waiting for owner-run gates (deferred by owner) |
 | Last stable commit | see `git log` on branch `claude/project-thread-xrwafd` (evidence JSON records the exact SHA) |
-| Requirements implemented / verified | 0 / 84 VERIFIED; 76 IMPLEMENTED, 8 IN_PROGRESS, 0 NOT_STARTED (see REQUIREMENTS_TRACEABILITY.json) |
-| Failing tests | none (`npm test` 121/121, `npm run test:ui` 1/1 T-UX, `npm run typecheck` clean; all offline / fake provider) |
+| Requirements implemented / verified | 0 / 84 VERIFIED; 84 IMPLEMENTED (none VERIFIED: verification needs real-provider evidence on the target) (see REQUIREMENTS_TRACEABILITY.json) |
+| Failing tests | none (`npm test` 128/128, `npm run test:ui` 1/1 T-UX, `npm run typecheck` clean; all offline / fake provider) |
 
 ## PoC gate status (details: `evidence/poc/REPORT.md`)
 * Live (real provider): **NOT_RUN** for P01–P10, P12, P14 (owner credentials + authorization required). P11 executed
@@ -81,9 +81,22 @@ preview before launch, immutable snapshot (sha256 manifest + child-owned copies)
 backup (VACUUM INTO + referenced blobs + manifest, credentials excluded) via UI/CLI and offline verified restore into
 empty staging (`npm run server -- restore <backup> <staging>`). FakeRunner tests only.
 
+## V1.0 code (W9) — 2026-12-05
+System status page (F-083), profile validation, AT-003/AT-019 tests, 30-round long-run test, secret scan + dependency
+audit (clean), independent review of V0.2–V0.4 code with 8 findings fixed (SECURITY_REPORT.md "V1.0").
+
+## V1.0 release checklist (all owner-dependent, in this order)
+1. Phase 0 live gates on the target (`poc/README.md`), then M0 acceptance.
+2. Deploy on the target (`DEPLOYMENT_GUIDE.md`, `scripts/p13-deploy-check.sh`), run Setup checks until all verified,
+   verify the model/effort pairs you want (one tiny real call each).
+3. Real-provider end-to-end runs: one Quick discussion per profile family incl. review, reopen and branch; record
+   evidence (`npm run poc -- report`) — only then may requirements move to VERIFIED.
+4. Restore rehearsal on the target (`BACKUP_RESTORE_GUIDE.md`).
+5. Owner release approval (M1…M5 sign-offs) → tag v1.0.0.
+
 ## Next concrete tasks
-1. W9 (V1.0): hardening, remaining IN_PROGRESS V0.1 items (F-003, F-004, F-019, F-070–F-072, F-081, F-083),
-   dependency/secret scans, docs.
+1. Owner: the release checklist above. Code: fix whatever the live gates reveal (adapter event shapes, Codex model
+   echo, effort flags on resume, quota/auth classification).
 2. Owner (later): live gates, deployment on target, real-provider E2E; replace synthetic Codex fixtures (P07).
 
 ## Key decisions

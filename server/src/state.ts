@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { type Db, tx, now, AppError } from './db.ts';
 import { appendEvent } from './events.ts';
 import { indexDoc } from './search.ts';
+import { PROFILES } from './prompts.ts';
 
 export const STATES = ['DRAFT', 'PREFLIGHT', 'INITIAL', 'REVEAL', 'DEBATE', 'PAUSING', 'PAUSED', 'INTERRUPTING', 'FINALIZING', 'COMPLETED', 'BLOCKED', 'FAILED'] as const;
 export type State = typeof STATES[number];
@@ -33,6 +34,7 @@ export interface DiscussionRow { id: string; title: string; profile: string; sta
 
 export function createDiscussion(db: Db, o: { title?: string; profile?: string; prompt: string; actor: string }): DiscussionRow {
   const id = randomUUID();
+  if (o.profile !== undefined && !(PROFILES as readonly string[]).includes(o.profile)) throw new AppError(400, 'bad_profile', `unknown profile ${o.profile}`);
   return tx(db, () => {
     const t = now();
     db.prepare('INSERT INTO discussion (id, title, profile, state, created_at, updated_at, brief_version) VALUES (?, ?, ?, ?, ?, ?, 1)')

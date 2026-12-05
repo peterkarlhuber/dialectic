@@ -29,6 +29,9 @@
   branches from discussion/message/notebook item with previewed minimal/relevant/complete/custom context and
   immutable sha256-manifested snapshots; discovery map; consistent in-app/CLI backup with manifest and verified
   restore into empty staging (credentials excluded).
+- W9 (V1.0 hardening): system status page (auth/check results with next steps, quota unknown + last usage-limit
+  error, discussions needing attention, recent errors, last recovery, storage, backups); profile validation; secret
+  scan and dependency audit scripts; long-run test; fixes for 8 findings of an independent review (see SECURITY_REPORT).
 ### Security
 - V0.1 independent review: 13 findings fixed (critical: encoded-path auth bypass). See SECURITY_REPORT.md.
 

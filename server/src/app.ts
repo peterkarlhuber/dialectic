@@ -14,6 +14,7 @@ import type { Controller } from './controller.ts';
 import { registerRunRoutes } from './routes-run.ts';
 import { registerSetupRoutes, type SetupDeps } from './routes-setup.ts';
 import { registerLibraryRoutes } from './routes-library.ts';
+import { systemStatus } from './status.ts';
 import { configErrors, getConfig } from './config.ts';
 import { getBrief } from './brief.ts';
 import { checkSession, sessionStillValid, createSession, deleteSession, verifyPassword, ownerConfigured, parseCookies, safeEqual, LoginLimiter } from './auth.ts';
@@ -31,7 +32,7 @@ const PUBLIC = new Set(['GET /api/health', 'GET /api/session', 'POST /api/sessio
 const USER_ACTIONS: Record<string, Action> = { start: 'start', pause: 'pause', interrupt: 'interrupt', resume: 'resume', end: 'end' };
 const UUID = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 
-export interface AppDeps extends SetupDeps { controller?: Controller; webRoot?: string; backupRoot?: string; gcLock?: { held: boolean } }
+export interface AppDeps extends SetupDeps { controller?: Controller; webRoot?: string; backupRoot?: string; gcLock?: { held: boolean }; dataDir?: string; dbPath?: string }
 
 declare module 'fastify' { interface FastifyRequest { session?: { csrf: string } } }
 
@@ -106,6 +107,7 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
     });
   }
   if (deps.controller) registerRunRoutes(app, db, deps.store, deps.controller);
+  app.get('/api/status', async () => systemStatus(db, { dataDir: deps.dataDir, backupRoot: deps.backupRoot, dbPath: deps.dbPath }));
   registerLibraryRoutes(app, db, { store: deps.store, controller: deps.controller, backupRoot: deps.backupRoot, gcLock: deps.gcLock ?? { held: false } });
 
   app.get('/api/health', async () => ({ ok: true }));

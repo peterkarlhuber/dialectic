@@ -66,3 +66,12 @@ Mock provider only; no real provider pass.
 | T-UX incl. library search highlight, favorite, tags, branch from notebook item with context preview, map, reopen dialog, backup; overflow + axe on Library/Settings | `npm run test:ui` | 1/1 PASS |
 | Typecheck | `npm run typecheck` | clean |
 Mock provider only; no real provider pass.
+
+## V1.0 code (W9) — 2026-12-05
+| Suite | Command | Result |
+|---|---|---|
+| Full server suite incl. `server/test/w9.test.ts` (AT-003, AT-019, AT-083, 30-round long run, review regressions H1/H2/L1/L2) | `npm test` | 128/128 PASS |
+| T-UX incl. Status page (overflow + axe) | `npm run test:ui` | 1/1 PASS |
+| Typecheck · secret scan · dependency audit | `npm run typecheck` · `npm run scan:secrets` · `npm run scan:deps` | clean · no findings · 0 vulnerabilities |
+Mock provider only; **no real provider pass**. V1.0 release still requires the owner-run live gates, deployment on
+the target, a real-provider end-to-end run and a restore rehearsal there (see DEVELOPMENT_STATUS.md).

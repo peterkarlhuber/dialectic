@@ -2,7 +2,7 @@
   "name": "levuvo-dialectic",
   "version": "0.0.1-poc",
   "private": true,
-  "description": "Levuvo Dialectic — Two minds. New perspectives. (Phase 0 PoC harness)",
+  "description": "Levuvo Dialectic \u2014 Two minds. New perspectives. (Phase 0 PoC harness)",
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -11,11 +11,13 @@
     "poc": "node --disable-warning=ExperimentalWarning poc/src/cli.ts",
     "test": "node --disable-warning=ExperimentalWarning --test poc/test/*.test.ts server/test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p web/tsconfig.json",
-    "check": "npm run typecheck && npm test",
+    "check": "npm run typecheck && npm test && npm run scan:secrets",
     "server": "node --disable-warning=ExperimentalWarning server/src/main.ts",
     "build:web": "vite build --config web/vite.config.ts",
     "dev:web": "vite --config web/vite.config.ts",
-    "test:ui": "npm run build:web && node --disable-warning=ExperimentalWarning --test ui-test/*.test.ts"
+    "test:ui": "npm run build:web && node --disable-warning=ExperimentalWarning --test ui-test/*.test.ts",
+    "scan:secrets": "node scripts/secret-scan.mjs",
+    "scan:deps": "npm audit --audit-level=low"
   },
   "dependencies": {
     "@fastify/multipart": "10.1.9",

@@ -207,7 +207,8 @@ export class Controller {
     if (!cfg) { this.block(d.id, 'no configuration'); return false; }
     try {
       const reopened = d.epoch > 1 && d.completed_rounds > 0; // epochs start at 1
-      if (reopened) this.ws.copyEpoch(d.id, d.epoch - 1, d.epoch); // F-063: agent files carry over; native sessions do not
+      const carried = reopened ? this.ws.copyEpoch(d.id, d.epoch - 1, d.epoch) : { skipped: [] as string[] }; // F-063: agent files carry over; native sessions do not
+      if (carried.skipped.length) appendEvent(this.db, d.id, 'epoch_copy_incomplete', 'controller', { from_epoch: d.epoch - 1, skipped: carried.skipped.slice(0, 50), count: carried.skipped.length });
       await this.runner.prepare(this.ws.roleDirs(d.id, d.epoch)); this.ws.appDirs(d.id, d.epoch);
       if (reopened) { this.ws.publish(d.id, d.epoch, 'analyst'); this.ws.publish(d.id, d.epoch, 'explorer'); }
       const inputs = this.ws.materializeInputs(this.db, this.store, d.id, d.brief_version);
@@ -435,6 +436,11 @@ export class Controller {
       return true;
     }
     const slot = this.slot(d.id, d.epoch, round, role, 'debate');
+    if (slot === 'done') { // committed earlier but the post-commit steps did not finish (crash, unreadable agent files): never call the provider again
+      const done = this.turns(d.id, d.epoch, "round = ? AND role = ? AND kind = 'debate' AND status = 'complete'", round, role)[0]!;
+      appendEvent(this.db, d.id, 'turn_post_commit_resumed', 'controller', { turn_id: done.id, role, round }, done.id);
+      return this.afterDebateTurn(d, cfg, role, round, done.id);
+    }
     if (slot === 'blocked_unknown') { this.block(d.id, `${role} round ${round} has an UNKNOWN outcome; acknowledge to retry`); return false; }
     if (s.mode === 'manual' && round > 1) { // start authorizes the initial turns (also in sequential mode)
       if (d.manual_next <= 0) return false; // awaiting explicit owner authorization (POST /next)
@@ -468,8 +474,14 @@ export class Controller {
           continuityNotice: change?.notice });
       } }));
     if (t.status !== 'complete') { this.afterFailure(d.id, t); return true; }
-    this.ws.publish(d.id, d.epoch, role);
-    this.snapshotArtifacts(d, role, t.id);
+    return this.afterDebateTurn(d, cfg, role, round, t.id);
+  }
+
+  /** Publish, snapshot artifacts and advance the alternation after a committed debate turn (idempotent). */
+  private async afterDebateTurn(d: DiscussionRow, cfg: StoredConfig, role: AgentRole, round: number, turnId: string): Promise<boolean> {
+    const pub = this.ws.publish(d.id, d.epoch, role);
+    if (pub.skipped.length) appendEvent(this.db, d.id, 'publish_incomplete', 'controller', { role, turn_id: turnId, skipped: pub.skipped.slice(0, 50), files: pub.files }, turnId);
+    this.snapshotArtifacts(d, role, turnId);
     const after = tx(this.db, () => {
       if (role === 'explorer') this.db.prepare("UPDATE discussion SET completed_rounds = completed_rounds + 1, next_role = 'analyst', version = version + 1, updated_at = ? WHERE id = ?").run(now(), d.id);
       else this.db.prepare("UPDATE discussion SET next_role = 'explorer', version = version + 1, updated_at = ? WHERE id = ?").run(now(), d.id);
@@ -493,7 +505,9 @@ export class Controller {
       const ro = this.db.prepare("SELECT payload_json FROM event WHERE discussion_id = ? AND kind = 'reopened' ORDER BY seq DESC LIMIT 1").get(d.id) as { payload_json: string } | undefined;
       if (!ro) return undefined;
       const p = JSON.parse(ro.payload_json) as { add_rounds: number; add_minutes: number };
-      return { notice: `Continuity notice: the owner reopened this completed discussion for up to ${p.add_rounds} more round(s) / ${p.add_minutes} minute(s). You run in a NEW session; the whole earlier debate is in the transcript file referenced below and your earlier workspace files were copied into your workspace. Continue from where the discussion ended.` };
+      const inc = this.db.prepare("SELECT payload_json FROM event WHERE discussion_id = ? AND kind = 'epoch_copy_incomplete' AND json_extract(payload_json, '$.from_epoch') = ? ORDER BY seq DESC LIMIT 1").get(d.id, d.epoch - 1) as { payload_json: string } | undefined;
+      const missing = inc ? (JSON.parse(inc.payload_json) as { skipped: string[] }).skipped.filter((x) => x.startsWith(`${role}/`)) : [];
+      return { notice: `Continuity notice: the owner reopened this completed discussion for up to ${p.add_rounds} more round(s) / ${p.add_minutes} minute(s). You run in a NEW session; the whole earlier debate is in the transcript file referenced below and your earlier workspace files were copied into your workspace.${missing.length ? ` These entries could NOT be copied (unreadable or symlinks) and are missing: ${missing.slice(0, 20).join(', ')}.` : ''} Continue from where the discussion ended.` };
     }
     const p = JSON.parse(last.payload_json) as { model: string; effort: string };
     const modelChanged = p.model !== rc.model, effortChanged = p.effort !== rc.effort;

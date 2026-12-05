@@ -1,7 +1,7 @@
 // Report exports (MD/JSON since V0.1; PDF/DOCX/ZIP research package since V0.3, F-056/F-057). Local deterministic generators only;
 // secrets are redacted; exports are stored as immutable blobs and downloaded as attachments.
 import { randomUUID } from 'node:crypto';
-import { type Db, now, AppError } from './db.ts';
+import { type Db, now, AppError, tx } from './db.ts';
 import { getDiscussion } from './state.ts';
 import { getBrief } from './brief.ts';
 import { getReport, type ReportRow } from './observer.ts';
@@ -61,10 +61,15 @@ export async function createExport(db: Db, store: BlobStore, discussionId: strin
   else if (o.format === 'pdf') content = await toPdf(title, md, r.created_at);
   else if (o.format === 'docx') content = await toDocx(title, md, r.created_at);
   else content = await researchPackage(db, store, discussionId, r, { md, json: reportJson(db, discussionId, r), pdf: await toPdf(title, md, r.created_at), docx: await toDocx(title, md, r.created_at) }, o.include ?? {});
-  const hash = store.put(db, content, MIME[o.format]);
   const id = randomUUID(); const filename = `${safeName(d.title)}-report-v${r.version}${o.format === 'zip' ? '-package' : ''}.${o.format}`;
-  db.prepare("INSERT INTO export_job (id, discussion_id, report_id, format, status, blob_hash, filename, created_at) VALUES (?, ?, ?, ?, 'done', ?, ?, ?)").run(id, discussionId, r.id, o.format, hash, filename, now());
-  appendEvent(db, discussionId, 'export_created', 'owner', { export_id: id, format: o.format, report_version: r.version, sha256: hash, include: o.include ?? null });
+  // The discussion may have been deleted while the document was rendered: check and store in one synchronous step.
+  const hash = tx(db, () => {
+    if (!db.prepare('SELECT 1 FROM report WHERE id = ?').get(r.id)) throw new AppError(404, 'not_found', 'the discussion or report was deleted during the export');
+    const h = store.put(db, content, MIME[o.format]);
+    db.prepare("INSERT INTO export_job (id, discussion_id, report_id, format, status, blob_hash, filename, created_at) VALUES (?, ?, ?, ?, 'done', ?, ?, ?)").run(id, discussionId, r.id, o.format, h, filename, now());
+    appendEvent(db, discussionId, 'export_created', 'owner', { export_id: id, format: o.format, report_version: r.version, sha256: h, include: o.include ?? null });
+    return h;
+  });
   return { id, format: o.format, filename, sha256: hash, bytes: content.length };
 }
 
