@@ -199,20 +199,24 @@ export interface ArtifactRow { id: string; turn_id: string | null; role: string;
  * Snapshot a role's published files as immutable artifact versions: a changed file gets version+1 with its parent;
  * unchanged files create nothing; nothing is ever overwritten (content-addressed blobs).
  */
-export function recordArtifacts(db: Db, store: BlobStore, discussionId: string, role: string, turnId: string, publishedRoleDir: string, maxFileBytes = 50 * 1024 * 1024): ArtifactRow[] {
-  const files: Array<{ name: string; data: Buffer }> = [];
+export function recordArtifacts(db: Db, store: BlobStore, discussionId: string, role: string, turnId: string, publishedRoleDir: string, maxFileBytes = 20 * 1024 * 1024, maxTotalBytes = 100 * 1024 * 1024): ArtifactRow[] {
+  // Bounded per snapshot (audit: memory/disk exhaustion); files beyond the limits are not versioned and are reported.
+  const files: Array<{ name: string; data: Buffer }> = []; const skipped: string[] = []; let total = 0;
   const walk = (dir: string, rel: string, depth: number) => {
     if (depth > 12 || !existsSync(dir)) return;
     for (const n of readdirSync(dir).sort()) {
       const p = join(dir, n); const st = lstatSync(p); const r = rel ? `${rel}/${n}` : n;
       if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) { walk(p, r, depth + 1); continue; }
-      if (st.isFile() && st.size <= maxFileBytes) files.push({ name: r, data: readFileSync(p) });
+      if (!st.isFile()) continue;
+      if (st.size > maxFileBytes || total + st.size > maxTotalBytes) { skipped.push(r); continue; }
+      total += st.size; files.push({ name: r, data: readFileSync(p) });
     }
   };
   walk(publishedRoleDir, '', 0);
   return tx(db, () => {
     const out: ArtifactRow[] = [];
+    if (skipped.length) appendEvent(db, discussionId, 'artifact_skipped', role, { reason: `over the size limit (${maxFileBytes / 1048576} MB per file, ${maxTotalBytes / 1048576} MB per turn)`, files: skipped.slice(0, 50) }, turnId);
     let n = (db.prepare('SELECT COUNT(*) AS n FROM artifact WHERE discussion_id = ?').get(discussionId) as { n: number }).n;
     for (const f of files) {
       const hash = createHash('sha256').update(f.data).digest('hex');

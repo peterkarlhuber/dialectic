@@ -47,6 +47,9 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     await page.goto(`${discussionUrl}/reports/2`); await page.waitForSelector('text=Independent review findings'); await page.waitForSelector('text=Research package');
     await page.goto(discussionUrl); await page.click('button[role="tab"]:has-text("Files")');
     await page.waitForSelector('text=check.py'); await page.click('li:has-text("check.py") >> nth=0 >> button:has-text("Preview")'); await page.waitForSelector('pre.preview');
+    // F-077: "jump to originating turn" switches to the discussion and focuses that turn
+    await page.click('li:has-text("check.py") >> nth=0 >> button:has-text("Turn")');
+    await page.waitForFunction(() => document.activeElement?.id.startsWith('turn-') && (document.activeElement as HTMLElement).offsetParent !== null);
     // V0.4: full-text search with highlighted hit, favorite, tags, branch from a notebook item with previewed context, map, reopen
     await page.goto(`${srv.url}/library`); await page.fill('#lq', 'irrational'); await page.waitForSelector('mark:has-text("irrational")');
     await page.click('button[aria-label^="Add"][aria-label$="to favorites"]'); await page.waitForSelector('button[aria-pressed="true"]:has-text("★")');
@@ -55,7 +58,7 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     await page.waitForSelector('dialog[open] >> text=Branch into a new discussion'); await page.click('dialog[open] button:has-text("Preview context")');
     await page.waitForSelector('dialog[open] [aria-label="Context preview"] >> text=immutable snapshot'); await page.click('dialog[open] button:has-text("Create branch")');
     await page.waitForSelector('text=Configure discussion'); const branchUrl = page.url().replace(/\/config$/, '');
-    await page.goto(`${srv.url}/library`); await page.click('button[role="tab"]:has-text("Map")'); await page.waitForSelector('[role="tree"] [role="group"] >> text=/Branch:/');
+    await page.goto(`${srv.url}/library`); await page.click('button[role="tab"]:has-text("Map")'); await page.waitForSelector('ul.tree ul >> text=/Branch:/');
     await page.goto(discussionUrl); await page.click('button:has-text("Reopen…")'); await page.waitForSelector('dialog[open] >> text=Reopen this completed discussion');
     await page.keyboard.press('Escape'); await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
     await page.goto(`${srv.url}/status`); await page.waitForSelector('h2:has-text("Providers")'); await page.waitForSelector('text=Setup checks have not been run');
@@ -77,12 +80,14 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     }
     // automated accessibility check (WCAG 2.x A/AA rules) on the main views
     await page.setViewportSize({ width: 1440, height: 900 });
-    for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/setup`, `${srv.url}/library`, `${srv.url}/settings`, `${srv.url}/status`]) {
-      await page.goto(path); await page.waitForTimeout(250);
+    for (const theme of ['light', 'dark']) for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/setup`, `${srv.url}/library`, `${srv.url}/library#map`, `${srv.url}/settings`, `${srv.url}/status`]) {
+      await page.goto(path); await page.evaluate((t: string) => { document.documentElement.dataset.theme = t; }, theme);
+      if (path.endsWith('#map')) await page.click('[role="tab"]:has-text("Map")');
+      await page.waitForTimeout(250);
       await page.evaluate(axeSource); // evaluate bypasses CSP by design of the devtools protocol; the app itself allows no inline script
       const res = await page.evaluate(async () => (window as unknown as { axe: { run: (c: unknown, o: unknown) => Promise<{ violations: Array<{ id: string; impact: string; nodes: unknown[] }> }> } }).axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } }));
       const serious = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-      assert.deepEqual(serious.map((v) => `${v.id} (${v.nodes.length})`), [], `axe violations on ${path}`);
+      assert.deepEqual(serious.map((v) => `${v.id} (${v.nodes.length})`), [], `axe violations on ${path} (${theme})`);
     }
     // reduced motion honoured (no CSS animations), skip link and focus visible
     await page.emulateMedia({ reducedMotion: 'reduce' });

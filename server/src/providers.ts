@@ -70,14 +70,20 @@ export function claudeTools(t: TurnRequest['tools']): string {
   return tools.join(',');
 }
 
+/** Copy the runner policy files under the (host-visible) data dir; these copies are mounted AND fingerprinted. */
+export function syncRuntimeConfig(dataDir: string): string {
+  const dir = join(dataDir, 'runtime-config'); mkdirSync(dir, { recursive: true });
+  for (const f of ['codex.dialectic.config.toml', 'claude.settings.json']) copyFileSync(join(REPO, 'poc', 'config', f), join(dir, f));
+  return dir;
+}
+
 export class DockerRunner implements ProviderRunner {
   env: RunnerEnv; dataDir: string;
   configDir: string;
   constructor(env: RunnerEnv, dataDir: string) {
     this.env = env; this.dataDir = dataDir;
     // Runner policy files are bind-mounted into runner containers; copy them under the (host-visible) data dir.
-    this.configDir = join(dataDir, 'runtime-config'); mkdirSync(this.configDir, { recursive: true });
-    for (const f of ['codex.dialectic.config.toml', 'claude.settings.json']) copyFileSync(join(REPO, 'poc', 'config', f), join(this.configDir, f));
+    this.configDir = syncRuntimeConfig(dataDir);
   }
   private cfg(discussionId: string): LiveConfig {
     return {

@@ -11,7 +11,7 @@ import { BlobStore } from './files.ts';
 import type { RunnerEnv } from './setup.ts';
 import { REPO } from '../../poc/src/live.ts';
 import { Controller } from './controller.ts';
-import { DockerRunner } from './providers.ts';
+import { DockerRunner, syncRuntimeConfig } from './providers.ts';
 import { Workspaces } from './workspace.ts';
 import { observerHooks } from './observer.ts';
 import { ensureIndexed } from './search.ts';
@@ -31,8 +31,8 @@ export function runnerEnv(env: NodeJS.ProcessEnv, dataDir: string): RunnerEnv {
 }
 
 /** Fingerprint input of the production runner (must match the PoC harness defaults, see poc/src/live.ts). */
-export function clearanceInput(r: RunnerEnv) {
-  return { image: r.image, network: r.network, proxyUrl: r.proxyUrl, seccompProfile: r.seccompProfile, authVolume: { codex: r.authVolume.openai, claude: r.authVolume.anthropic },
+export function clearanceInput(r: RunnerEnv, dataDir?: string) {
+  return { configDir: dataDir ? syncRuntimeConfig(dataDir) : undefined, image: r.image, network: r.network, proxyUrl: r.proxyUrl, seccompProfile: r.seccompProfile, authVolume: { codex: r.authVolume.openai, claude: r.authVolume.anthropic },
     memory: process.env.DIALECTIC_RUNNER_MEMORY ?? '2g', cpus: process.env.DIALECTIC_RUNNER_CPUS ?? '2', pids: Number(process.env.DIALECTIC_RUNNER_PIDS ?? 256) };
 }
 
@@ -91,7 +91,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     return;
   }
   const rEnv = runnerEnv(process.env, env.dataDir);
-  const guard = new DockerClearanceGuard(db, clearanceInput(rEnv));
+  const guard = new DockerClearanceGuard(db, clearanceInput(rEnv, env.dataDir));
   if (argv[0] === 'clearance') {
     // Security clearance (A01): status | import <P09.live.json> | revoke <reason>
     const sub = argv[1] ?? 'status';

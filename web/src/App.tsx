@@ -35,7 +35,7 @@ function Nav({ open, onNavigate, onSignOut }: { open: boolean; onNavigate: () =>
   const [recent, setRecent] = useState<Discussion[]>([]);
   useEffect(() => { get<{ discussions: Discussion[] }>('/api/discussions').then((r) => setRecent(r.discussions.slice(0, 8)), () => {}); }, [path]);
   const L = ({ to, children }: { to: string; children: ReactNode }) => <a {...linkProps(to)} onClickCapture={onNavigate} aria-current={path === to ? 'page' : undefined}>{children}</a>;
-  return <nav className={`side ${open ? 'open' : ''}`} aria-label="Main">
+  return <nav id="nav" className={`side ${open ? 'open' : ''}`} aria-label="Main">
     <L to="/">Studio</L><L to="/library">Library</L><L to="/setup">Setup</L><L to="/status">Status</L><L to="/settings">Settings</L>
     <h3 className="muted" style={{ fontSize: 13, marginTop: 24 }}>Recent</h3>
     <button className="link show-narrow" onClick={onSignOut} style={{ margin: '8px 10px' }}>Sign out</button>

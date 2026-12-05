@@ -26,7 +26,8 @@ export interface Fingerprint {
 }
 
 /** Files whose content enforces the isolation policy (changing any of them requires a new live P09). */
-export const RUNNER_CODE_FILES = ['poc/src/live.ts', 'poc/src/runner.ts', 'poc/src/adapters/codex.ts', 'poc/src/adapters/claude.ts', 'poc/src/egress-proxy.ts', 'poc/src/redact.ts'];
+export const RUNNER_CODE_FILES = ['poc/src/live.ts', 'poc/src/runner.ts', 'poc/src/adapters/codex.ts', 'poc/src/adapters/claude.ts', 'poc/src/egress-proxy.ts', 'poc/src/redact.ts',
+  'server/src/providers.ts']; // owner tool switches → CLI flags (audit A05)
 
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
 const fileSha = (p: string): string | null => { try { return sha(readFileSync(p)); } catch { return null; } };
@@ -39,9 +40,10 @@ export function runnerCodeHash(root = REPO): string {
 
 export async function computeFingerprint(i: FingerprintInput, exec = dockerOut): Promise<Fingerprint> {
   const cfgDir = i.configDir ?? join(REPO, 'poc', 'config');
-  const [info, img] = await Promise.all([
+  const [info, img, net] = await Promise.all([
     exec(['info', '--format', '{{.ID}} {{.Architecture}}'], 20_000),
     exec(['image', 'inspect', '--format', '{{.Id}}', i.image], 20_000),
+    exec(['network', 'inspect', '--format', '{{.Internal}}', i.network], 20_000),
   ]);
   const [engineId, arch] = info.code === 0 ? info.out.trim().split(/\s+/) : [];
   return {
@@ -54,7 +56,7 @@ export async function computeFingerprint(i: FingerprintInput, exec = dockerOut):
       'seccomp-bwrap.json': fileSha(i.seccompProfile),
     },
     runner_code_sha256: runnerCodeHash(),
-    runner_settings_sha256: sha(JSON.stringify({ network: i.network, proxyUrl: i.proxyUrl ?? null, authVolume: i.authVolume, memory: i.memory, cpus: i.cpus, pids: i.pids })),
+    runner_settings_sha256: sha(JSON.stringify({ network: i.network, network_internal: net.code === 0 ? net.out.trim() : 'missing', proxyUrl: i.proxyUrl ?? null, authVolume: i.authVolume, memory: i.memory, cpus: i.cpus, pids: i.pids })),
   };
 }
 

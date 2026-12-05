@@ -5,6 +5,7 @@ import { type Db, tx, now, AppError } from './db.ts';
 import { createDiscussion, getDiscussion } from './state.ts';
 import { appendEvent } from './events.ts';
 import { indexDoc } from './search.ts';
+import { getPreferences } from './preferences.ts';
 import { validateUpload, LIMITS, type BlobStore, type ValidatedFile } from './files.ts';
 
 export interface BriefInput { prompt: string; title?: string; profile?: string; objective?: string; language?: string; constraints?: string }
@@ -35,7 +36,7 @@ export function createWithBrief(db: Db, store: BlobStore, b: BriefInput, files: 
   return tx(db, () => {
     const d = createDiscussion(db, { prompt: b.prompt, title: b.title?.trim() || deriveTitle(b.prompt, v), profile: b.profile, actor });
     db.prepare('UPDATE brief SET objective = ?, language = ?, constraints = ? WHERE discussion_id = ? AND version = 1')
-      .run(b.objective ?? null, b.language ?? null, b.constraints ?? null, d.id);
+      .run(b.objective ?? null, b.language || getPreferences(db).discussion_language || null, b.constraints ?? null, d.id); // F-004: default pinned at creation
     insertAttachments(db, store, d.id, 1, files, v);
     indexDoc(db, d.id, 'brief', 'v1', 'Brief v1', [b.prompt, b.objective, b.constraints].filter(Boolean).join('\n'));
     if (files.length) appendEvent(db, d.id, 'files_attached', actor, { brief_version: 1, files: v.map((f) => ({ name: f.name, sha256: f.hash, bytes: f.bytes, extraction: f.extraction })) });

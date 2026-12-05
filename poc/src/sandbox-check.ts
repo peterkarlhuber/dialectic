@@ -42,10 +42,12 @@ export function runSandboxChecks(image: string, srtImage?: string): Check[] {
   t('codex sandbox: no network for commands', /net_rc=[1-9]/.test(o), 'curl fails');
   t('runner: no docker socket', /NOSOCK/.test(o), 'socket absent');
   // A05: tool permissions enforced by the kernel, not by prompts.
-  const np = run(seccomp, 'python3 -c "print(40+2)"; echo py_rc=$?; cp /usr/bin/python3.12 /work/p 2>&1; echo cp_rc=$?; ls /usr/bin/python3* >/dev/null; echo ls_ok', []);
+  // Exactly the flags a live turn with Python off uses (codex adapter noInterpreters): no group, Node denied in the sandbox.
+  const np = docker(['run', '--rm', '--network', 'none', ...HARDEN(seccomp), ...mount, image, 'sh', '-c',
+    `cd /work && codex -p dialectic -c 'permissions.dialectic.filesystem./usr/local/bin/node="deny"' sandbox -- sh -c 'python3 -c "print(40+2)"; echo py_rc=$?; cp /usr/bin/python3.12 /work/p 2>&1; echo cp_rc=$?; perl -e "print 6*7"; echo perl_rc=$?; node -e "console.log(6*7)"; echo node_rc=$?; ls /work >/dev/null; echo ls_ok'; echo "rc=$?"`]);
   const npo = np.out + np.err;
-  checks.push({ name: 'A05 python disabled: interpreter not executable or copyable inside the codex sandbox (no dlxpython group)', status: !/^42$/m.test(npo) && /py_rc=(126|127)/.test(npo) && /cp_rc=1/.test(npo) ? 'PASS' : 'FAIL',
-    expected: 'permission denied, no output 42, copy fails', actual: npo.trim().slice(0, 400) });
+  checks.push({ name: 'A05 code execution disabled: python, perl and node not executable (python not copyable) inside the codex sandbox; the shell still works', status: !/^42$/m.test(npo) && /py_rc=(126|127)/.test(npo) && /cp_rc=1/.test(npo) && /perl_rc=(126|127)/.test(npo) && /node_rc=(126|127)/.test(npo) && /ls_ok/.test(npo) ? 'PASS' : 'FAIL',
+    expected: 'permission denied for all three, no output 42, copy fails, ls works', actual: npo.trim().slice(0, 500) });
   const ro = docker(['run', '--rm', '--network', 'none', ...HARDEN(seccomp), ...PY, ...mount, image, 'sh', '-c',
     `cd /work && echo hi > in.txt && codex -p dialectic -c 'default_permissions="dialectic_ro"' sandbox -- sh -c 'cat in.txt; echo x > /work/new.txt; echo w_rc=$?; mkdir /work/d; echo m_rc=$?'; echo "rc=$?"`]);
   const roo = ro.out + ro.err;

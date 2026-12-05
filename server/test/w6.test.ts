@@ -16,11 +16,12 @@ import { draftConfig, saveConfig, getConfig, type SessionConfig } from '../src/c
 import { transition, getDiscussion } from '../src/state.ts';
 import { enqueue, claimForTurn } from '../src/interventions.ts';
 import { appendEvent, seqBounds } from '../src/events.ts';
-import { categoryOf, itemViews, searchItems, setPin, itemHistory, registerSources, deriveClaimChecks, listSources, listArtifacts, isDisagreement } from '../src/knowledge.ts';
+import { categoryOf, itemViews, searchItems, setPin, itemHistory, registerSources, deriveClaimChecks, listSources, listArtifacts, isDisagreement, recordArtifacts } from '../src/knowledge.ts';
 import { startGate, buildApp } from '../src/app.ts';
 import { setOwnerPassword } from '../src/auth.ts';
 import { AppError, type Db } from '../src/db.ts';
 import { tempDb, seedModels } from './helpers.ts';
+import { patchPreferences } from '../src/preferences.ts';
 import { scripted, FakeClock } from './scripts.ts';
 
 interface Ctx { db: Db; c: Controller; runner: FakeRunner; clock: FakeClock; id: string; store: BlobStore; base: string }
@@ -39,7 +40,7 @@ function setup(o: { script?: FakeScript; cfg?: (c: SessionConfig) => void; promp
 async function start(x: Ctx) { startGate(x.db, x.id); transition(x.db, x.id, 'start', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled(); return getDiscussion(x.db, x.id); }
 const ev = (db: Db, id: string, kind: string) => (db.prepare('SELECT payload_json FROM event WHERE discussion_id = ? AND kind = ? ORDER BY seq').all(id, kind) as Array<{ payload_json: string }>).map((r) => JSON.parse(r.payload_json));
 const item = (o: Partial<NotebookUpdate['changes'][number]> = {}): NotebookUpdate['changes'][number] => ({ operation: 'create', item_id: null, expected_revision: null, type: 'hypothesis', title: 'H', body: 'b',
-  lifecycle: 'active', evidence_status: 'unverified', positions: [], refs: [], reason: 'new', ...o });
+  lifecycle: 'active', evidence_status: 'unverified', positions: [], refs: [{ kind: 'brief', id: 'v1' }], reason: 'new', ...o });
 /** Apply an update at the current watermark (as the Observer would). */
 function nbUpdate(db: Db, id: string, changes: NotebookUpdate['changes']) {
   const ts = seqBounds(db, id).max; const base = latestNotebook(db, id).version;
@@ -117,7 +118,7 @@ test('AT-023: sources keep mentioned / retrieved / claim-checked apart; retrieva
   assert.equal(registerSources(x.db, x.id, t, 'explorer', 'https://oeis.org/A005846'), 0);
 });
 
-test('AT-033/034: targeted agent gets the instruction; Observer instructions go only to the Observer', async () => {
+test('AT-033/034: targeted agent gets the instruction, the peer sees it as public context; Observer instructions go only to the Observer', async () => {
   const x = setup({ cfg: (c) => { c.max_rounds = 3; c.observer_interval = 2; } });
   enqueue(x.db, { discussionId: x.id, target: 'analyst', text: 'Prüfe n = 40', idempotencyKey: 'iv-w6-0001', actor: 'owner' });
   enqueue(x.db, { discussionId: x.id, target: 'observer', text: 'Dokumentiere alle Gegenbeispiele', idempotencyKey: 'iv-w6-0002', actor: 'owner' });
@@ -126,7 +127,10 @@ test('AT-033/034: targeted agent gets the instruction; Observer instructions go 
   const calls = x.runner.calls;
   const a2 = calls.find((r) => r.role === 'analyst' && /round 2/.test(r.prompt))!;
   const e2 = calls.find((r) => r.role === 'explorer' && /round 2/.test(r.prompt))!;
-  assert.match(a2.prompt, /Prüfe n = 40/); assert.ok(!e2.prompt.includes('Prüfe n = 40'), 'peer sees only public contributions, not the instruction');
+  assert.match(a2.prompt, /Prüfe n = 40/);
+  // PROTOCOL.md: targeted requests are public to the debate context after reveal; only the target is tasked.
+  assert.match(e2.prompt, /Owner instructions that the peer answered above[\s\S]*Prüfe n = 40/, 'peer sees the targeted instruction as public context');
+  assert.ok(!/Owner interventions addressed to you[\s\S]*Prüfe n = 40/.test(e2.prompt), 'the peer is not tasked with it');
   assert.ok(e2.prompt.includes('analyst says hello'), 'peer receives the targeted agent\'s public answer');
   const obs = calls.filter((r) => r.role === 'observer');
   assert.ok(obs.some((r) => r.prompt.includes('Dokumentiere alle Gegenbeispiele') && /not debate tasks/.test(r.prompt)));
@@ -267,4 +271,33 @@ test('AT-077/078: published files become immutable versions with parents; previe
   assert.ok(Array.isArray(src.sources));
   const items = await get(`/api/discussions/${x.id}/notebook/items?q=x`);
   assert.equal(items.statusCode, 200);
+});
+
+test('audit F-004/F-017: the default output language is pinned into the brief at creation; later setting changes do not alter it', () => {
+  const { db } = tempDb(); const store = new BlobStore(join(mkdtempSync(join(tmpdir(), 'dlx-lang-')), 'blobs'));
+  patchPreferences(db, { discussion_language: 'fr' });
+  const d = createWithBrief(db, store, { prompt: 'Bonjour' }, [], 'owner');
+  patchPreferences(db, { discussion_language: 'de' });
+  assert.equal(getBrief(db, d.id).language, 'fr');
+  const e = createWithBrief(db, store, { prompt: 'x', language: 'en' }, [], 'owner');
+  assert.equal(getBrief(db, e.id).language, 'en', 'explicit choice wins');
+});
+
+test('AT-027 (audit F-027): notebook items must carry at least one valid link; unlinked or invalid links are rejected', async () => {
+  const x = setup({ cfg: (c) => { c.mode = 'manual'; } });
+  await start(x);
+  assert.throws(() => nbUpdate(x.db, x.id, [item({ refs: [] })]), /at least one reference/);
+  assert.throws(() => nbUpdate(x.db, x.id, [item({ refs: [{ kind: 'message', id: 'no-such-turn' }] })]), /not a committed turn/);
+  assert.equal(nbUpdate(x.db, x.id, [item()]).version, 1);
+});
+
+test('audit (disk/memory): artifact snapshots are bounded per file and per turn; skipped files are reported', () => {
+  const { db } = tempDb(); const base = mkdtempSync(join(tmpdir(), 'dlx-art-')); const store = new BlobStore(join(base, 'blobs'));
+  const d = createWithBrief(db, store, { prompt: 'x' }, [], 'owner');
+  const dir = join(base, 'pub'); mkdirSync(dir);
+  writeFileSync(join(dir, 'a.txt'), 'a'.repeat(60)); writeFileSync(join(dir, 'b.txt'), 'b'.repeat(60)); writeFileSync(join(dir, 'big.bin'), 'c'.repeat(200));
+  const out = recordArtifacts(db, store, d.id, 'analyst', 't1', dir, 100, 100);
+  assert.deepEqual(out.map((a) => a.name), ['a.txt']);
+  const ev = db.prepare("SELECT payload_json FROM event WHERE discussion_id = ? AND kind = 'artifact_skipped'").get(d.id) as { payload_json: string };
+  assert.deepEqual(JSON.parse(ev.payload_json).files, ['b.txt', 'big.bin']);
 });

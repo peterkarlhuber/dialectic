@@ -3,13 +3,13 @@
 // created before submission; ambiguous outcomes become UNKNOWN and are never repeated automatically.
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { type Db, tx, now, AppError } from './db.ts';
-import { getDiscussion, transition, busyGate, type DiscussionRow, type State } from './state.ts';
+import { getDiscussion, transition, busyGate, dropQueuedRefresh, type DiscussionRow, type State } from './state.ts';
 import { appendEvent } from './events.ts';
 import { getBrief } from './brief.ts';
 import { getConfig, type StoredConfig, type SessionConfig } from './config.ts';
 import { getPrompt, composePrompt, type Profile } from './prompts.ts';
 import { getPreferences } from './preferences.ts';
-import { claimForTurn, markDelivered, markUnknown, releaseClaims, recoverClaims, type Intervention } from './interventions.ts';
+import { claimForTurn, markDelivered, markUnknown, releaseClaims, recoverClaims, targetedDelivered, type Intervention } from './interventions.ts';
 import { initialPrompt, debatePrompt, languageLine, transcript, type CommittedTurn } from './context.ts';
 import { Workspaces } from './workspace.ts';
 import { specErrors } from './validate.ts';
@@ -111,6 +111,10 @@ export class Controller {
     for (const j of jobs) {
       this.db.prepare("UPDATE job SET state = 'failed', updated_at = ? WHERE id = ?").run(now(), j.id);
       appendEvent(this.db, j.discussion_id, 'job_failed', 'controller', { job_id: j.id, kind: j.kind, reason: 'server restarted while the job was running' });
+    }
+    // Queued refreshes of discussions that can no longer run them would otherwise wait (and block others) forever.
+    for (const q of this.db.prepare("SELECT DISTINCT j.discussion_id AS id, d.state FROM job j JOIN discussion d ON d.id = j.discussion_id WHERE j.kind = 'notebook_refresh' AND j.state = 'queued' AND (d.state NOT IN ('INITIAL','REVEAL','DEBATE','PAUSING','PAUSED','INTERRUPTING') OR d.archived_at IS NOT NULL)").all() as Array<{ id: string; state: string }>) {
+      tx(this.db, () => dropQueuedRefresh(this.db, q.id, q.state));
     }
     const live = this.db.prepare(`SELECT id, state FROM discussion WHERE state IN (${RUNNING_STATES.map(() => '?').join(',')})`).all(...RUNNING_STATES) as Array<{ id: string; state: State }>;
     for (const d of live) {
@@ -303,6 +307,12 @@ export class Controller {
     }
     const elapsed = Math.round(this.clock.now() - t0);
     const row = this.commitOutcome(d, role, turnId, session.id, outcome.result, outcome.submitted, o.schema, elapsed);
+    // F-013: a resumed turn that failed for a session-level reason (not login/quota/policy/model/user) drops the native
+    // session, so the next attempt rebuilds the context transparently from the transcript instead of retrying a dead session.
+    if (resumeRef && row.status === 'failed' && ['process', 'invalid_output', 'unknown', 'not_installed'].includes(outcome.result.reason)) {
+      this.db.prepare("UPDATE agent_session SET native_ref = NULL, continuity = 'reconstructed' WHERE id = ?").run(session.id);
+      appendEvent(this.db, d.id, 'session_reset', 'controller', { role, turn_id: turnId, reason: 'native resume failed; next turn reconstructs from the transcript' }, turnId);
+    }
     if (role !== 'observer' && (row.status === 'complete' || row.status === 'partial')) {
       try { registerSources(this.db, d.id, turnId, role, row.output); } catch (e) { appendEvent(this.db, d.id, 'controller_error', 'controller', { message: `source registration: ${sanitize((e as Error).message, 500)}` }, turnId); }
     }
@@ -480,7 +490,8 @@ export class Controller {
         if (sequentialInitial && role === 'analyst') return initialPrompt({ role, brief, inputs, language: lang, marker });
         if (sequentialInitial && role === 'explorer') return initialPrompt({ role, brief, inputs, language: lang, marker, sequentialPeer: newPeer[newPeer.length - 1] });
         const transcriptPath = canResume ? undefined : this.ws.writeContext(d.id, d.epoch, role, 'transcript.md', transcript(brief, committed, marker));
-        return debatePrompt({ role, round, brief, inputs, language: lang, marker, resumed: canResume, newPeerTurns: canResume ? newPeer : newPeer.slice(-2), interventions: claimed, transcriptPath, briefChanged: d.brief_version !== lastBriefSeen,
+        return debatePrompt({ role, round, brief, inputs, language: lang, marker, resumed: canResume, newPeerTurns: canResume ? newPeer : newPeer.slice(-2), interventions: claimed, transcriptPath,
+          peerInterventions: targetedDelivered(this.db, (canResume ? newPeer : newPeer.slice(-2)).map((x) => x.id)), briefChanged: d.brief_version !== lastBriefSeen,
           continuityNotice: change?.notice });
       } }));
     if (t.status !== 'complete') { this.afterFailure(d.id, t); return true; }

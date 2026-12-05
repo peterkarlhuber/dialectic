@@ -8,7 +8,6 @@ import { ErrorNotice, Loading, RoleTag, useLoad, fmtBytes } from '../ui.tsx';
 interface Artifact { id: string; turn_id: string | null; role: string; name: string; version: number; parent_version: number | null; blob_hash: string; bytes: number; mime: string; round: number | null; created_at: string }
 interface Source { id: string; url: string; access_state: string; claim_check_state: string; role: string | null; round: number | null; turn_id: string | null; retrieval_event_seq: number | null }
 
-const jump = (turnId: string | null) => { if (!turnId) return; const el = document.getElementById(`turn-${turnId}`); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } };
 
 function Preview({ id, a }: { id: string; a: Artifact }) {
   const p = useLoad(() => get<{ preview: { kind: string; text?: string; truncated?: boolean } }>(`/api/discussions/${id}/artifacts/${a.id}/preview`), [id, a.id]);
@@ -20,7 +19,8 @@ function Preview({ id, a }: { id: string; a: Artifact }) {
   return <p className="muted">No safe preview for this type; download it instead.</p>;
 }
 
-export function FilesPanel({ id }: { id: string }) {
+/** F-077: `onJump` switches to the discussion tab and focuses the originating turn. */
+export function FilesPanel({ id, onJump: jump }: { id: string; onJump: (turnId: string | null) => void }) {
   const a = useLoad(() => get<{ artifacts: Artifact[] }>(`/api/discussions/${id}/artifacts`), [id]);
   const s = useLoad(() => get<{ sources: Source[] }>(`/api/discussions/${id}/sources`), [id]);
   const [open, setOpen] = useState<string>();

@@ -39,6 +39,11 @@ test('run routes: start → completed discussion → turns, notebook, report, MD
   assert.equal(refresh.statusCode, 202); await controller.settled();
   const nb = (await c('GET', `/api/discussions/${d.id}/notebook`)).json();
   assert.ok(nb.notebook.version >= 1); assert.equal(nb.status, 'current');
+  // F-043 duplicate merge: a second refresh with no new debate material runs no further Observer turn.
+  const obsTurns = () => runner.calls.filter((x) => x.role === 'observer').length;
+  const before = obsTurns();
+  assert.equal((await c('POST', `/api/discussions/${d.id}/notebook/refresh`)).statusCode, 202); await controller.settled();
+  assert.equal(obsTurns(), before, 'no extra Observer turn without new material');
   snap = (await c('GET', `/api/discussions/${d.id}`)).json();
   await c('POST', `/api/discussions/${d.id}/end`, { expected_version: snap.discussion.version }); await controller.settled();
   snap = (await c('GET', `/api/discussions/${d.id}`)).json();

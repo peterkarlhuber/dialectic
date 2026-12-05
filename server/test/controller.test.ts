@@ -14,7 +14,7 @@ import { BlobStore } from '../src/files.ts';
 import { observerHooks, latestNotebook, applyNotebookUpdate, getReport } from '../src/observer.ts';
 import { createWithBrief } from '../src/brief.ts';
 import { draftConfig, saveConfig, getConfig, type SessionConfig } from '../src/config.ts';
-import { transition, getDiscussion } from '../src/state.ts';
+import { transition, getDiscussion, busyGate } from '../src/state.ts';
 import { enqueue } from '../src/interventions.ts';
 import { createExport } from '../src/exports.ts';
 import { startGate } from '../src/app.ts';
@@ -277,6 +277,22 @@ test('native resume unavailable → transparent reconstruction from the full tra
   assert.match(a2.prompt, /Original brief/);
 });
 
+test('audit F-013: a failed native resume drops the dead session; the next attempt reconstructs from the transcript', async () => {
+  let failed = false;
+  const x = setup({ script: scripted((req) => {
+    if (req.role === 'analyst' && req.resumeRef && !failed) { failed = true; return { result: { status: 'failed', reason: 'process', detail: 'session not found' }, submitted: false }; }
+    return undefined;
+  }), cfg: (c) => { c.max_rounds = 2; } });
+  let d = await start(x);
+  assert.ok(failed, 'the resume attempt happened'); assert.equal(d.state, 'BLOCKED');
+  assert.ok(kinds(x.db, x.id).includes('session_reset'));
+  transition(x.db, x.id, 'resume', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled();
+  d = getDiscussion(x.db, x.id);
+  const retry = x.runner.calls.filter((r) => r.role === 'analyst' && /round 2/.test(r.prompt)).at(-1)!;
+  assert.equal(retry.resumeRef, undefined); assert.match(retry.prompt, /transcript\.md/);
+  assert.equal(d.state, 'COMPLETED', d.block_reason ?? '');
+});
+
 test('AT-032: limit change after start is versioned; caps below progress rejected', async () => {
   const x = setup({ cfg: (c) => { c.mode = 'manual'; } });
   const d = await start(x);
@@ -347,6 +363,23 @@ test('review #5/#6: recovery fails stale running jobs; a paused refresh cannot r
   assert.equal(j.coalesced, false);
   // While that refresh is queued, starting another discussion waits.
   assert.throws(() => startGate(x.db, other.id), (e: unknown) => e instanceof AppError && (e.code === 'busy' || e.code === 'config_invalid'));
+});
+
+test('audit F-030 (HIGH): a refresh queued before End is dropped, never waits forever and never blocks another discussion', async () => {
+  const x = setup({ cfg: (c) => { c.mode = 'manual'; } });
+  await start(x);
+  transition(x.db, x.id, 'pause', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled();
+  // Queued while PAUSING-like timing: insert directly, then the owner ends before it ran.
+  x.db.prepare("INSERT INTO job (id, discussion_id, kind, state, idempotency_key, created_at, updated_at) VALUES ('j-q', ?, 'notebook_refresh', 'queued', 'nb-q', '2026-01-01', '2026-01-01')").run(x.id);
+  transition(x.db, x.id, 'end', { actor: 'owner' });
+  assert.equal((x.db.prepare("SELECT state FROM job WHERE id = 'j-q'").get() as { state: string }).state, 'failed');
+  const other = createWithBrief(x.db, x.store, { prompt: 'other', language: 'de' }, [], 'owner');
+  x.db.prepare("UPDATE discussion SET state = 'COMPLETED' WHERE id = ?").run(x.id);
+  assert.doesNotThrow(() => busyGate(x.db, other.id));
+  // A leftover queued refresh on a finished discussion (older data) is cleaned up on restart.
+  x.db.prepare("INSERT INTO job (id, discussion_id, kind, state, idempotency_key, created_at, updated_at) VALUES ('j-old', ?, 'notebook_refresh', 'queued', 'nb-old', '2026-01-01', '2026-01-01')").run(x.id);
+  new Controller({ clearance: TEST_CLEARANCE, db: x.db, runner: x.runner, store: x.store, workspaces: x.c.ws, hooks: observerHooks, clock: x.clock }).recover();
+  assert.equal((x.db.prepare("SELECT state FROM job WHERE id = 'j-old'").get() as { state: string }).state, 'failed');
 });
 
 test('AT-005 (owner decision 2026-12-05): model/effort go unchanged to the CLI; a CLI rejection blocks with a clear message, no retry, no substitution', async () => {

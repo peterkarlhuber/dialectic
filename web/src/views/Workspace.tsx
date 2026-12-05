@@ -174,7 +174,7 @@ export function Workspace({ id }: { id: string }) {
         {cfg && !['COMPLETED', 'FAILED'].includes(d.state) && <RunSettings key={`cfg-${d.version}`} id={id} cfg={cfg} version={d.version} onDone={refresh} />}
       </section>
       {observer}
-      {tab === 'files' && <FilesPanel id={id} />}
+      {tab === 'files' && <FilesPanel id={id} onJump={(tid) => { if (!tid) return; setTab('discussion'); setTimeout(() => { const el = document.getElementById(`turn-${tid}`); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 0); }} />}
       {tab === 'activity' && <section aria-label="Activity"><h2>Activity</h2>{turns.map((t) => <div key={t.id} className="card"><RoleTag role={t.role} /> <small>{t.kind} r{t.round} · {t.status}</small><ToolActivity id={id} turn={t} live={live[t.id] ?? []} /></div>)}</section>}
     </div>
     <Confirm open={confirm === 'interrupt'} title="Interrupt the running turn?" confirmLabel="Interrupt" danger onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void act('interrupt'); }}>

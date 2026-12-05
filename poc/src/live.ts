@@ -171,7 +171,7 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
     env.CODEX_HOME = '/auth/codex';
     mounts.push(...bind(join(cfg.configDir ?? join(REPO, 'poc', 'config'), 'codex.dialectic.config.toml'), '/auth/codex/dialectic.config.toml', true));
     const req: CodexTurnRequest = { workspace: '/work', prompt: t.prompt, model: t.model ?? cfg.models.codex, effort: t.effort ?? cfg.efforts.codex,
-      resumeSessionId: t.resumeSessionId, webSearch: t.webSearch, shell: t.codexShell !== false, readOnlyWorkspace: t.workspaceReadOnly === true };
+      resumeSessionId: t.resumeSessionId, webSearch: t.webSearch, shell: t.codexShell !== false, readOnlyWorkspace: t.workspaceReadOnly === true, noInterpreters: t.python === false };
     if (t.outputSchemaHostPath) { mounts.push(...bind(t.outputSchemaHostPath, '/etc/dialectic/output.schema.json', true)); req.outputSchemaPath = '/etc/dialectic/output.schema.json'; }
     cliArgs = codexArgs(req);
   } else {
