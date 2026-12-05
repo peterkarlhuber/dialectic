@@ -19,8 +19,9 @@ _Last updated: 2026-12-05 (session: Claude Code Web, Opus 5.5). Update this file
 * Offline evidence PASS for P02, P07–P12; sandbox evidence PASS for P09 (dev environment, AMD64).
 
 ## Pending owner actions / sign-offs
-1. **Terms acknowledgement** (docs/ANALYSIS.md §2.1): automated personal use of your own ChatGPT and Claude
-   subscriptions via the unmodified official CLIs, within "ordinary individual usage" limits.
+1. ~~Terms acknowledgement~~ — **accepted by owner 2026-12-05** (project thread): automated personal use of own
+   ChatGPT and Claude subscriptions via the unmodified official CLIs (docs/ANALYSIS.md §2.1). Owner also authorized
+   Claude to push and merge.
 2. **Run Phase 0 live on the target server** (`poc/README.md`): `scripts/poc-owner-setup.sh`, then
    `DIALECTIC_LIVE=1 npm run poc -- live-test --all --i-authorize-live-calls` (≈26 small turns on your subscriptions),
    `npm run poc -- report`, `scripts/p13-deploy-check.sh`; push or send back `evidence/poc/`.
