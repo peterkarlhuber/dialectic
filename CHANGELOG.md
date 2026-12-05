@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased] — 0.0.1-poc (Phase 0)
+## [Unreleased]
+### Added
+- W1 groundwork (`server/`): node:sqlite store with migrations, version-checked discussion state machine,
+  append-only event journal, SSE with Last-Event-ID replay/reset, durable idempotent intervention queue with
+  UNKNOWN handling (tests T-STATE, T-REPLAY, T-QUEUE).
+
+## 0.0.1-poc (Phase 0) — merged 2026-12-05 (PR #1)
 ### Added
 - Spec analysis with contradictions, risks and terms findings (`docs/ANALYSIS.md`), ADR-0001..0003.
 - Implementation plan with work packages to V1.0; generated requirements traceability (84 requirements).

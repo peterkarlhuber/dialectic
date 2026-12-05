@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["poc/src/**/*.ts", "poc/test/**/*.ts"]
+  "include": ["poc/src/**/*.ts", "poc/test/**/*.ts", "server/src/**/*.ts", "server/test/**/*.ts"]
 }

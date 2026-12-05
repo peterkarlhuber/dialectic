@@ -12,7 +12,8 @@
   ],
   "rule": "VERIFIED only when the acceptance test was executed and passed with recorded evidence; real-provider behaviour requires real-provider evidence.",
   "summary": {
-    "NOT_STARTED": 84
+    "NOT_STARTED": 80,
+    "IN_PROGRESS": 4
   },
   "requirements": [
     {
@@ -368,13 +369,23 @@
       "test_ids": [
         "AT-019"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/events.ts"
+      ],
       "test_result": "NOT_RUN",
-      "evidence": [],
+      "evidence": [
+        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) \u2014 not an acceptance-test pass"
+      ],
       "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": "poc/src/redact.ts + normalized events"
+      "limitations": [
+        "Append-only sanitized journal with per-discussion seq; provider-event ingestion pending (W3)."
+      ],
+      "poc_groundwork": "poc/src/redact.ts + normalized events",
+      "tests_partial": [
+        "server/test/state.test.ts",
+        "server/test/sse.test.ts"
+      ]
     },
     {
       "id": "F-020",
@@ -729,13 +740,22 @@
       "test_ids": [
         "AT-038"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/interventions.ts"
+      ],
       "test_result": "NOT_RUN",
-      "evidence": [],
+      "evidence": [
+        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) \u2014 not an acceptance-test pass"
+      ],
       "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null
+      "limitations": [
+        "Durable idempotent per-recipient queue; REST ack path pending (W2/W3)."
+      ],
+      "poc_groundwork": null,
+      "tests_partial": [
+        "server/test/queue.test.ts"
+      ]
     },
     {
       "id": "F-039",
@@ -1546,13 +1566,22 @@
       "test_ids": [
         "AT-081"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/state.ts"
+      ],
       "test_result": "NOT_RUN",
-      "evidence": [],
+      "evidence": [
+        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) \u2014 not an acceptance-test pass"
+      ],
       "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null
+      "limitations": [
+        "Server-side persistent state machine; runner execution pending (W3)."
+      ],
+      "poc_groundwork": null,
+      "tests_partial": [
+        "server/test/state.test.ts"
+      ]
     },
     {
       "id": "F-082",
@@ -1565,13 +1594,23 @@
       "test_ids": [
         "AT-082"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/sse.ts",
+        "server/src/events.ts"
+      ],
       "test_result": "NOT_RUN",
-      "evidence": [],
+      "evidence": [
+        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) \u2014 not an acceptance-test pass"
+      ],
       "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null
+      "limitations": [
+        "SSE replay/reset implemented; UI reconnect + snapshot route pending (W5)."
+      ],
+      "poc_groundwork": null,
+      "tests_partial": [
+        "server/test/sse.test.ts"
+      ]
     },
     {
       "id": "F-083",
