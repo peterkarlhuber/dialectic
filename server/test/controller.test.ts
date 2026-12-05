@@ -1,6 +1,7 @@
 // Controller tests with the deterministic FakeRunner (no provider): T-STATE, T-LIMIT, T-QUEUE, T-ISOLATION
 // (controller part), T-SCHEMA (notebook), AT-007..016, 018, 020, 030, 032, 041, 042, 081. These are mock
 // results and never count as real-provider evidence.
+import { TEST_CLEARANCE } from '../src/clearance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -12,23 +13,23 @@ import { Workspaces } from '../src/workspace.ts';
 import { BlobStore } from '../src/files.ts';
 import { observerHooks, latestNotebook, applyNotebookUpdate, getReport } from '../src/observer.ts';
 import { createWithBrief } from '../src/brief.ts';
-import { draftConfig, saveConfig, type SessionConfig } from '../src/config.ts';
-import { transition, getDiscussion } from '../src/state.ts';
+import { draftConfig, saveConfig, getConfig, type SessionConfig } from '../src/config.ts';
+import { transition, getDiscussion, busyGate } from '../src/state.ts';
 import { enqueue } from '../src/interventions.ts';
 import { createExport } from '../src/exports.ts';
 import { startGate } from '../src/app.ts';
 import { AppError, type Db } from '../src/db.ts';
-import { tempDb, seedVerified } from './helpers.ts';
+import { tempDb, seedModels } from './helpers.ts';
 import { scripted, FakeClock } from './scripts.ts';
 
 interface Ctx { db: Db; c: Controller; runner: FakeRunner; clock: FakeClock; id: string; store: BlobStore }
 function setup(o: { script?: FakeScript; cfg?: (c: SessionConfig) => void; clock?: FakeClock; prompt?: string } = {}): Ctx {
-  const { db, path } = tempDb(); seedVerified(db);
+  const { db, path } = tempDb(); seedModels(db);
   const base = mkdtempSync(join(tmpdir(), 'dlx-ctl-'));
   const store = new BlobStore(join(base, 'blobs'));
   const clock = o.clock ?? new FakeClock();
   const runner = new FakeRunner(o.script ?? scripted(undefined, clock));
-  const c = new Controller({ db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
+  const c = new Controller({ clearance: TEST_CLEARANCE, db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
   const d = createWithBrief(db, store, { prompt: o.prompt ?? 'Is n^2+n+41 always prime?', language: 'de' }, [{ name: 'data.csv', data: Buffer.from('n,v\n1,43\n') }], 'owner');
   const cfg = draftConfig(db, 'quick'); cfg.observer_interval = 'final'; cfg.final_review = false; o.cfg?.(cfg); // direct synthesis unless a test opts into reviews (w7.test.ts)
   saveConfig(db, d.id, cfg, { actor: 'owner', preset: 'quick' });
@@ -188,7 +189,7 @@ test('AT-081/T-STATE: restart recovery marks in-flight turns UNKNOWN and blocks;
   startGate(x.db, x.id); transition(x.db, x.id, 'start', { actor: 'owner' }); x.c.kick(x.id);
   while (turnRows(x.db, x.id).length < 4) await new Promise((r) => setTimeout(r, 5));
   // Simulate a crash: a fresh controller over the same DB while the old in-memory loop is discarded.
-  const c2 = new Controller({ db: x.db, runner: new FakeRunner(scripted()), store: x.store, workspaces: x.c.ws, hooks: observerHooks, clock: x.clock, perTurnCapMs: 60_000 });
+  const c2 = new Controller({ clearance: TEST_CLEARANCE, db: x.db, runner: new FakeRunner(scripted()), store: x.store, workspaces: x.c.ws, hooks: observerHooks, clock: x.clock, perTurnCapMs: 60_000 });
   const r = c2.recover();
   assert.equal(r.unknownTurns, 1);
   await c2.settled();
@@ -200,7 +201,7 @@ test('AT-081/T-STATE: restart recovery marks in-flight turns UNKNOWN and blocks;
 
   const y = setup({ cfg: (c) => { c.mode = 'manual'; } });
   await start(y);
-  const c3 = new Controller({ db: y.db, runner: y.runner, store: y.store, workspaces: y.c.ws, hooks: observerHooks, clock: y.clock });
+  const c3 = new Controller({ clearance: TEST_CLEARANCE, db: y.db, runner: y.runner, store: y.store, workspaces: y.c.ws, hooks: observerHooks, clock: y.clock });
   assert.equal(c3.recover().unknownTurns, 0);
   await c3.settled();
   assert.equal(getDiscussion(y.db, y.id).state, 'DEBATE');
@@ -276,6 +277,22 @@ test('native resume unavailable → transparent reconstruction from the full tra
   assert.match(a2.prompt, /Original brief/);
 });
 
+test('audit F-013: a failed native resume drops the dead session; the next attempt reconstructs from the transcript', async () => {
+  let failed = false;
+  const x = setup({ script: scripted((req) => {
+    if (req.role === 'analyst' && req.resumeRef && !failed) { failed = true; return { result: { status: 'failed', reason: 'process', detail: 'session not found' }, submitted: false }; }
+    return undefined;
+  }), cfg: (c) => { c.max_rounds = 2; } });
+  let d = await start(x);
+  assert.ok(failed, 'the resume attempt happened'); assert.equal(d.state, 'BLOCKED');
+  assert.ok(kinds(x.db, x.id).includes('session_reset'));
+  transition(x.db, x.id, 'resume', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled();
+  d = getDiscussion(x.db, x.id);
+  const retry = x.runner.calls.filter((r) => r.role === 'analyst' && /round 2/.test(r.prompt)).at(-1)!;
+  assert.equal(retry.resumeRef, undefined); assert.match(retry.prompt, /transcript\.md/);
+  assert.equal(d.state, 'COMPLETED', d.block_reason ?? '');
+});
+
 test('AT-032: limit change after start is versioned; caps below progress rejected', async () => {
   const x = setup({ cfg: (c) => { c.mode = 'manual'; } });
   const d = await start(x);
@@ -333,7 +350,7 @@ test('review #5/#6: recovery fails stale running jobs; a paused refresh cannot r
   transition(x.db, x.id, 'pause', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled();
   assert.equal(getDiscussion(x.db, x.id).state, 'PAUSED');
   x.db.prepare("INSERT INTO job (id, discussion_id, kind, state, idempotency_key, created_at, updated_at) VALUES ('j-stale', ?, 'notebook_refresh', 'running', 'nb-stale', '2026-01-01', '2026-01-01')").run(x.id);
-  const c2 = new Controller({ db: x.db, runner: x.runner, store: x.store, workspaces: x.c.ws, hooks: observerHooks, clock: x.clock });
+  const c2 = new Controller({ clearance: TEST_CLEARANCE, db: x.db, runner: x.runner, store: x.store, workspaces: x.c.ws, hooks: observerHooks, clock: x.clock });
   c2.recover(); await c2.settled();
   assert.equal((x.db.prepare("SELECT state FROM job WHERE id = 'j-stale'").get() as { state: string }).state, 'failed');
   assert.ok(kinds(x.db, x.id).includes('job_failed'));
@@ -346,4 +363,33 @@ test('review #5/#6: recovery fails stale running jobs; a paused refresh cannot r
   assert.equal(j.coalesced, false);
   // While that refresh is queued, starting another discussion waits.
   assert.throws(() => startGate(x.db, other.id), (e: unknown) => e instanceof AppError && (e.code === 'busy' || e.code === 'config_invalid'));
+});
+
+test('audit F-030 (HIGH): a refresh queued before End is dropped, never waits forever and never blocks another discussion', async () => {
+  const x = setup({ cfg: (c) => { c.mode = 'manual'; } });
+  await start(x);
+  transition(x.db, x.id, 'pause', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled();
+  // Queued while PAUSING-like timing: insert directly, then the owner ends before it ran.
+  x.db.prepare("INSERT INTO job (id, discussion_id, kind, state, idempotency_key, created_at, updated_at) VALUES ('j-q', ?, 'notebook_refresh', 'queued', 'nb-q', '2026-01-01', '2026-01-01')").run(x.id);
+  transition(x.db, x.id, 'end', { actor: 'owner' });
+  assert.equal((x.db.prepare("SELECT state FROM job WHERE id = 'j-q'").get() as { state: string }).state, 'failed');
+  const other = createWithBrief(x.db, x.store, { prompt: 'other', language: 'de' }, [], 'owner');
+  x.db.prepare("UPDATE discussion SET state = 'COMPLETED' WHERE id = ?").run(x.id);
+  assert.doesNotThrow(() => busyGate(x.db, other.id));
+  // A leftover queued refresh on a finished discussion (older data) is cleaned up on restart.
+  x.db.prepare("INSERT INTO job (id, discussion_id, kind, state, idempotency_key, created_at, updated_at) VALUES ('j-old', ?, 'notebook_refresh', 'queued', 'nb-old', '2026-01-01', '2026-01-01')").run(x.id);
+  new Controller({ clearance: TEST_CLEARANCE, db: x.db, runner: x.runner, store: x.store, workspaces: x.c.ws, hooks: observerHooks, clock: x.clock }).recover();
+  assert.equal((x.db.prepare("SELECT state FROM job WHERE id = 'j-old'").get() as { state: string }).state, 'failed');
+});
+
+test('AT-005 (owner decision 2026-12-05): model/effort go unchanged to the CLI; a CLI rejection blocks with a clear message, no retry, no substitution', async () => {
+  const x = setup({ script: (req, n) => req.role === 'explorer'
+    ? { result: { status: 'failed', reason: 'unsupported_model', detail: 'model "test-claude" not available' }, submitted: false }
+    : defaultScript(req, n) });
+  const d = await start(x);
+  assert.equal(d.state, 'BLOCKED'); assert.match(String(d.block_reason), /CLI rejected the configured model or effort/);
+  const ex = x.runner.calls.filter((c) => c.role === 'explorer');
+  assert.equal(ex.length, 1, 'never retried automatically');
+  assert.equal(ex[0]!.model, 'test-claude', 'exact owner choice passed through'); assert.equal(ex[0]!.effort, getConfig(x.db, x.id)!.session.roles.explorer.effort);
+  assert.ok(x.runner.calls.every((c) => c.role !== 'explorer' || c.model === 'test-claude'), 'no substitute model tried');
 });

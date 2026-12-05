@@ -29,6 +29,9 @@ export interface LiveConfig {
   configDir?: string;       // host path of poc/config copies (app in a container: must be a host-visible path)
 }
 
+/** AppArmor profile for runner containers (hosts with AppArmor need one that allows bubblewrap; see poc/docker/apparmor-dialectic-runner). */
+export const apparmorOpt = (): string[] => (process.env.DIALECTIC_RUNNER_APPARMOR ? ['--security-opt', `apparmor=${process.env.DIALECTIC_RUNNER_APPARMOR}`] : []);
+
 export function defaultLiveConfig(runId: string): LiveConfig {
   const e = process.env;
   return {
@@ -135,8 +138,14 @@ export interface TurnSpec {
   deadlineMs?: number;
   signal?: AbortSignal;
   onEvent?: (e: NormalizedEvent) => void;
-  webSearch?: boolean;               // codex: false disables the provider web tool for this turn   // streaming hook (app controller); called for every normalized event
+  webSearch?: boolean;               // codex: false disables the provider web tool for this turn
+  python?: boolean;                  // default true: add the dlxpython group so the interpreter is executable (A05)
+  workspaceReadOnly?: boolean;       // true: /work is mounted read-only (file writing disabled, A05)
+  codexShell?: boolean;              // default true: false switches the Codex shell tools off (A05)
 }
+
+/** GID of the group that may execute Python inside the runner image (poc/docker/Dockerfile.runner). */
+export const PYTHON_GID = '10002';
 
 export interface TurnOutcome {
   label: string; provider: Provider; containerName: string;
@@ -152,7 +161,9 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
   if (strip.code !== 0) throw new Error(`workspace preparation failed: ${strip.err}`);
   const volName = t.authVolumeOverride ?? cfg.authVolume[t.provider];
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/.test(volName)) throw new Error('invalid volume name');
-  const mounts: string[] = ['--mount', `type=volume,src=${volName},dst=/auth`, ...bind(t.workspace, '/work')];
+  // File writing disabled (A05): Claude → kernel-level read-only bind mount; Codex → its read-only permission profile
+  // (bubblewrap needs to create mount points inside the workspace root, so a read-only mount would stop every command).
+  const mounts: string[] = ['--mount', `type=volume,src=${volName},dst=/auth`, ...bind(t.workspace, '/work', t.workspaceReadOnly === true && t.provider === 'claude')];
   if (t.inputs) mounts.push(...bind(t.inputs, '/inputs', true));
   if (t.published) mounts.push(...bind(t.published, '/published', true));
   const env: Record<string, string> = { ...PRIVACY_ENV, HOME: '/home/agent', TERM: 'dumb' };
@@ -163,7 +174,7 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
     env.CODEX_HOME = '/auth/codex';
     mounts.push(...bind(join(cfg.configDir ?? join(REPO, 'poc', 'config'), 'codex.dialectic.config.toml'), '/auth/codex/dialectic.config.toml', true));
     const req: CodexTurnRequest = { workspace: '/work', prompt: t.prompt, model: t.model ?? cfg.models.codex, effort: t.effort ?? cfg.efforts.codex,
-      resumeSessionId: t.resumeSessionId, webSearch: t.webSearch };
+      resumeSessionId: t.resumeSessionId, webSearch: t.webSearch, shell: t.codexShell !== false, readOnlyWorkspace: t.workspaceReadOnly === true, noInterpreters: t.python === false };
     if (t.outputSchemaHostPath) { mounts.push(...bind(t.outputSchemaHostPath, '/etc/dialectic/output.schema.json', true)); req.outputSchemaPath = '/etc/dialectic/output.schema.json'; }
     cliArgs = codexArgs(req);
   } else {
@@ -177,9 +188,9 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
   }
   const envArgs = Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
   const args = ['run', '--rm', '-i', '--name', name, '--label', RUN_LABEL, '--user', '10001:10001', '--cap-drop', 'ALL',
-    '--security-opt', 'no-new-privileges', '--security-opt', `seccomp=${cfg.seccompProfile}`,
+    '--security-opt', 'no-new-privileges', '--security-opt', `seccomp=${cfg.seccompProfile}`, ...apparmorOpt(),
     '--read-only', '--tmpfs', '/tmp:rw,size=512m', '--tmpfs', '/home/agent:rw,uid=10001,gid=10001,size=128m',
-    '--pids-limit', String(cfg.pids), '--memory', cfg.memory, '--cpus', cfg.cpus,
+    '--pids-limit', String(cfg.pids), '--memory', cfg.memory, '--cpus', cfg.cpus, ...(t.python === false ? [] : ['--group-add', PYTHON_GID]),
     '--network', cfg.network, ...mounts, ...envArgs, cfg.image, cli, ...cliArgs];
   const hostEnv: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !forbiddenPresent({ [k]: v }).length) hostEnv[k] = v;

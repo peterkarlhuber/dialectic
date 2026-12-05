@@ -16,7 +16,7 @@
   },
   "permissions": {
     "defaultMode": "dontAsk",
-    "allow": ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch"],
+    "allow": ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch", "TodoWrite"],
     "deny": [
       "Read(//auth/**)", "Edit(//auth/**)", "Write(//auth/**)",
       "Read(//home/agent/**)", "Edit(//home/agent/**)",

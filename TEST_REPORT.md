@@ -75,3 +75,17 @@ Mock provider only; no real provider pass.
 | Typecheck · secret scan · dependency audit | `npm run typecheck` · `npm run scan:secrets` · `npm run scan:deps` | clean · no findings · 0 vulnerabilities |
 Mock provider only; **no real provider pass**. V1.0 release still requires the owner-run live gates, deployment on
 the target, a real-provider end-to-end run and a restore rehearsal there (see DEVELOPMENT_STATUS.md).
+
+
+## 1.0.0-rc.1 final audit — 2026-12-05
+| Suite | Command | Result | Provider calls |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | PASS | none |
+| Unit + integration (TEST-ONLY FakeRunner) | `npm test` | 140/140 PASS | none |
+| Browser T-UX (Playwright, axe WCAG 2.2 AA light+dark, 320–1440 px, XSS probe, jump-to-turn) | `npm run test:ui` | 1/1 PASS | none |
+| Container + native sandbox (incl. A05 tool switches) | `npm run poc -- sandbox-test` | 15/15 PASS (dev env, and CI Ubuntu 24.04 with AppArmor profile) | none |
+| Secret scan / dependency audit / traceability | `npm run scan:secrets`, `npm run scan:deps`, `node scripts/check-traceability.mjs` | PASS | none |
+| GitHub Actions CI | `.github/workflows/ci.yml` | 3/3 jobs green on the release branch | none |
+| Live P01–P10, P12, P14; P13 | owner-run | NOT_RUN | — |
+
+A FakeRunner pass is never a real-provider pass; requirement-level status: REQUIREMENTS_VERIFICATION_REPORT.md.

@@ -1,13 +1,13 @@
 // Session configuration (F-005, F-016 groundwork, UJ-05): presets → explicit config, validated against the
-// session-config schema, budget rules and the VERIFIED capability table. Stored as immutable versions with
-// prompt hashes and the capability snapshot used (DATA_MODEL config). No silent defaults or substitution.
+// session-config schema and budget rules. Stored as immutable versions with prompt hashes (DATA_MODEL config).
+// Model and effort are passed unchanged to the official CLI, which decides support (owner decision 2026-12-05).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Db, tx, now, AppError } from './db.ts';
 import { SPEC_DIR } from '../../poc/src/schema.ts';
 import { validateBudget, plannedFinalTurns } from '../../poc/src/budget.ts';
 import { specErrors } from './validate.ts';
-import { getCapability, EFFORT_LABELS, type ProviderId } from './capabilities.ts';
+import { CLI_EFFORTS, EFFORT_LABELS, MODEL_RE, type ProviderId } from './models.ts';
 import { getPrompt, ROLES, type Role } from './prompts.ts';
 import { getPreferences } from './preferences.ts';
 import { getDiscussion } from './state.ts';
@@ -21,7 +21,7 @@ export interface SessionConfig {
   roles: { analyst: RoleCfg; explorer: RoleCfg; observer: RoleCfg & { final_effort: string } };
   tools: { web: boolean; read_inputs: boolean; python: boolean; write_artifacts: boolean };
 }
-export interface StoredConfig { session: SessionConfig; preset: string | null; prompts: Record<Role, { version: number; sha256: string }>; capabilities: Record<string, { status: string; cli_version: string | null; checked_at: string } | null> }
+export interface StoredConfig { session: SessionConfig; preset: string | null; prompts: Record<Role, { version: number; sha256: string }> }
 
 interface Preset { mode: string; max_rounds: number; max_active_minutes: number; final_reserve_minutes: number; analyst_effort: string; explorer_effort: string; observer_effort: string; final_effort: string; observer_interval: number | 'final'; final_review: boolean }
 export const PRESETS = JSON.parse(readFileSync(join(SPEC_DIR, 'presets.json'), 'utf8')) as Record<'quick' | 'balanced' | 'deep', Preset>;
@@ -54,7 +54,7 @@ export function draftConfig(db: Db, presetName: keyof typeof PRESETS, profile?: 
 
 /** All reasons this config cannot start. Empty = startable. */
 export function configErrors(db: Db, c: SessionConfig): string[] {
-  const missing = ROLES.filter((r) => !c?.roles?.[r]?.model).map((r) => `${r}: no model selected — choose a verified model in Settings`);
+  const missing = ROLES.filter((r) => !c?.roles?.[r]?.model).map((r) => `${r}: no model selected — choose a model in Settings`);
   const errs = specErrors('session-config', c);
   if (errs.length) return [...missing, ...errs];
   errs.push(...validateBudget({ maxActiveMs: c.max_active_ms, finalReserveMs: c.final_reserve_ms, maxRounds: c.max_rounds }));
@@ -69,13 +69,8 @@ export function configErrors(db: Db, c: SessionConfig): string[] {
     ['observer final', c.roles.observer.provider, c.roles.observer.model, c.roles.observer.final_effort],
   ];
   for (const [who, prov, model, effort] of pairs) {
-    const cap = getCapability(db, prov, model, effort);
-    if (!cap || cap.status !== 'verified') errs.push(`${who}: ${prov} model "${model}" with effort "${effort}" is not a verified capability on this server${cap ? ` (status ${cap.status})` : ''}`);
-  }
-  // Tool permissions must be technically enforceable per provider (no pretend switches).
-  for (const r of ROLES) {
-    if (c.roles[r].provider === 'openai' && (!c.tools.python || !c.tools.write_artifacts))
-      errs.push(`${r}: disabling Python or file writing is not enforceable for Codex in this release (its shell runs in a no-network sandbox); keep them enabled or use Claude for this role`);
+    if (!MODEL_RE.test(model)) errs.push(`${who}: model id "${model}" contains unsupported characters`);
+    if (!CLI_EFFORTS[prov].includes(effort)) errs.push(`${who}: effort "${effort}" is not accepted by the ${prov === 'openai' ? 'Codex' : 'Claude Code'} CLI (${CLI_EFFORTS[prov].join(', ')})`);
   }
   for (const r of ROLES) { try { getPrompt(db, r, Number(c.roles[r].prompt_version)); } catch { errs.push(`${r}: prompt version ${c.roles[r].prompt_version} does not exist`); } }
   return errs;
@@ -84,15 +79,7 @@ export function configErrors(db: Db, c: SessionConfig): string[] {
 export function snapshot(db: Db, c: SessionConfig, preset: string | null): StoredConfig {
   const prompts = {} as StoredConfig['prompts'];
   for (const r of ROLES) { const p = getPrompt(db, r, Number(c.roles[r].prompt_version)); prompts[r] = { version: p.version, sha256: p.sha256 }; }
-  const capabilities: StoredConfig['capabilities'] = {};
-  for (const r of ROLES) {
-    const efforts = r === 'observer' ? [c.roles.observer.effort, c.roles.observer.final_effort] : [c.roles[r].effort];
-    for (const e of efforts) {
-      const cap = getCapability(db, c.roles[r].provider, c.roles[r].model, e);
-      capabilities[`${c.roles[r].provider}/${c.roles[r].model}/${e}`] = cap ? { status: cap.status, cli_version: cap.cli_version, checked_at: cap.checked_at } : null;
-    }
-  }
-  return { session: c, preset, prompts, capabilities };
+  return { session: c, preset, prompts };
 }
 
 /** Fields that may change after start (at a safe boundary, versioned + audited — F-032). */
@@ -113,7 +100,7 @@ export function saveConfig(db: Db, discussionId: string, c: SessionConfig, o: { 
         if (k === 'roles') continue;
         if (JSON.stringify(c[k]) !== JSON.stringify(prev.session[k]) && !RUNTIME_MUTABLE.has(k)) throw new AppError(409, 'immutable_field', `${k} cannot change after start`);
       }
-      // F-044: model/effort may change at a safe boundary (next turn); provider and prompt stay fixed; the pair must be verified.
+      // F-044: model/effort may change at a safe boundary (next turn); provider and prompt stay fixed.
       for (const r of ['analyst', 'explorer', 'observer'] as const) {
         const a = c.roles[r] as unknown as Record<string, unknown>, b = prev.session.roles[r] as unknown as Record<string, unknown>;
         for (const f of Object.keys({ ...a, ...b })) if (!ROLE_RUNTIME_MUTABLE.has(f) && JSON.stringify(a[f]) !== JSON.stringify(b[f])) throw new AppError(409, 'immutable_field', `roles.${r}.${f} cannot change after start`);

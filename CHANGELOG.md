@@ -1,6 +1,35 @@
 # Changelog
 
-## [Unreleased]
+## 1.0.0-rc.1 — 2026-12-05 (release candidate; not released — owner live gates pending)
+### Security
+- A01: technical security clearance — provider turns run only with a clearance imported from a live P09 PASS whose
+  environment fingerprint (Docker host, arch, runner image, policy files incl. seccomp/AppArmor, runner code,
+  runner settings, network `internal` flag) matches; enforced inside the controller for every turn kind; revocable.
+- A05: tool switches enforced technically (Python/Perl group lock, Node denied in the Codex sandbox when code
+  execution is off, read-only workspace profiles, web tools off, Codex shell off when unused).
+- Runner AppArmor profile for AppArmor hosts (Docker's default profile made the CLI sandboxes fail closed; found by CI).
+- Artifact snapshots bounded (20 MB per file, 100 MB per turn).
+### Changed
+- Models/effort: passed unchanged to the CLIs, CLI rejection blocks with a clear message, no verification system,
+  no substitution (owner decision; capability registry, probes and their UI removed).
+- A04: egress network/proxy owned by one compose file (`deploy/compose.infra.yaml`), shared by PoC and app.
+- A07: version 1.0.0-rc.1 everywhere; status page shows it.
+- One owner command `scripts/dialectic.sh` (install / login / poc / up / status).
+- Requirements traceability with separate implementation / offline / live / acceptance status, validated in CI.
+### Fixed
+- Notebook refresh queued before End waited forever and blocked other discussions (HIGH).
+- Observer ran an extra turn without new material; targeted instructions now public to the peer (PROTOCOL);
+  default output language pinned at creation; failed native resume falls back to transcript reconstruction;
+  notebook items need a reference; PDF/DOCX tables; jump to originating turn; discovery map semantics; report
+  revision route rejected all requests; redone attempts no longer reported as incomplete.
+### Added
+- A06: GitHub Actions CI (typecheck, tests, scans, traceability, compose checks, browser + axe in both themes with
+  screenshots, image builds, sandbox checks, app smoke test); provisional live progress in running turns;
+  "Remaining disagreements" in the provenance appendix; XSS probe in the browser test; collapsible desktop nav and
+  notebook sidebar; docs FINAL_ENGINEERING_AUDIT, RELEASE_READINESS, OWNER_ACCEPTANCE_GUIDE,
+  REQUIREMENTS_VERIFICATION_REPORT.
+
+## Pre-release development (W1–W9)
 ### Added
 - W1 groundwork (`server/`): node:sqlite store with migrations, version-checked discussion state machine,
   append-only event journal, SSE with Last-Event-ID replay/reset, durable idempotent intervention queue with

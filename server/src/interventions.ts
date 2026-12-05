@@ -81,6 +81,13 @@ export function claimForTurn(db: Db, discussionId: string, role: Role, turnId: s
   });
 }
 
+/** Instructions delivered to one agent alone in the given turns (PROTOCOL: targeted requests are public to the debate after reveal). */
+export function targetedDelivered(db: Db, turnIds: string[]): Intervention[] {
+  if (!turnIds.length) return [];
+  return db.prepare(`SELECT i.* FROM delivery d JOIN intervention i ON i.id = d.intervention_id
+    WHERE d.state = 'delivered' AND i.target IN ('analyst','explorer') AND d.turn_id IN (${turnIds.map(() => '?').join(',')}) ORDER BY i.created_at, i.rowid`).all(...turnIds) as unknown as Intervention[];
+}
+
 /** Turn committed successfully: its claimed deliveries are delivered. */
 export function markDelivered(db: Db, discussionId: string, turnId: string): number {
   return tx(db, () => {

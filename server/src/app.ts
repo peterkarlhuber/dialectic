@@ -17,6 +17,7 @@ import { registerLibraryRoutes } from './routes-library.ts';
 import { systemStatus } from './status.ts';
 import { configErrors, getConfig } from './config.ts';
 import { getBrief } from './brief.ts';
+import { requireClearance, clearanceHistory } from './clearance.ts';
 import { checkSession, sessionStillValid, createSession, deleteSession, verifyPassword, ownerConfigured, parseCookies, safeEqual, LoginLimiter } from './auth.ts';
 
 export interface AppConfig {
@@ -111,6 +112,10 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
   registerLibraryRoutes(app, db, { store: deps.store, controller: deps.controller, backupRoot: deps.backupRoot, gcLock: deps.gcLock ?? { held: false } });
 
   app.get('/api/health', async () => ({ ok: true }));
+  app.get('/api/setup/clearance', async () => {
+    const g = deps.controller?.clearance ?? deps.clearance;
+    return { clearance: g ? await g.check() : null, history: clearanceHistory(db) };
+  });
 
   app.get('/api/session', async (req) => {
     const s = checkSession(db, parseCookies(req.headers.cookie)[COOKIE]);
@@ -156,7 +161,10 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
     body: { type: 'object', additionalProperties: false, required: ['expected_version'], properties: { expected_version: { type: 'integer', minimum: 1 }, acknowledge_unknown: { type: 'boolean' } } } } },
   async (req: FastifyRequest<{ Params: { id: string; action: string }; Body: { expected_version: number; acknowledge_unknown?: boolean } }>) => {
     const action = USER_ACTIONS[req.params.action]!;
-    const d = tx(db, () => {
+    // A01: actions that lead to new provider turns need a valid production security clearance (checked again per turn).
+    if (action === 'start') startGate(db, req.params.id); // owner-fixable brief/config problems are reported first
+    if (action === 'start' || action === 'resume') await requireClearance(deps.controller?.clearance ?? deps.clearance);
+    tx(db, () => {
       if (action === 'start') startGate(db, req.params.id);
       if (action === 'resume') { busyGate(db, req.params.id); deps.controller?.acknowledgeUnknown(req.params.id, req.body.acknowledge_unknown === true); }
       const r = transition(db, req.params.id, action, { actor: 'owner', expectedVersion: req.body.expected_version });
@@ -204,7 +212,7 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
   return app;
 }
 
-/** Preconditions for leaving DRAFT: valid brief, valid config with verified capabilities, one active debate (V0.1). */
+/** Preconditions for leaving DRAFT: valid brief, valid config, one active debate (V0.1). */
 export function startGate(db: Db, id: string): void {
   const brief = getBrief(db, id);
   if (!brief.original_prompt.trim() && brief.attachments.length === 0) throw new AppError(409, 'blank_brief', 'the brief has neither text nor files');

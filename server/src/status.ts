@@ -1,16 +1,17 @@
-// System status (F-083): setup/auth check results, verified capabilities, quota/usage signals actually reported by
+// System status (F-083): setup/auth check results, quota/usage signals actually reported by
 // the CLIs (never invented), discussions needing attention, recent errors, last restart recovery, storage and backups.
 // Everything shown is sanitized; no credentials, tokens, environment values or raw filesystem paths are returned.
-import { statfsSync, statSync, existsSync } from 'node:fs';
+import { statfsSync, statSync, existsSync, readFileSync } from 'node:fs';
 import { type Db, now } from './db.ts';
 import { loadSetup } from './setup.ts';
-import { listCapabilities } from './capabilities.ts';
 import { listBackups } from './backup.ts';
 import { MIGRATIONS } from './migrations.ts';
 import { sanitize } from '../../poc/src/redact.ts';
 
 const ERROR_KINDS = ['controller_error', 'turn_failed', 'turn_unknown', 'turn_cancelled', 'notebook_rejected', 'review_invalid', 'job_failed', 'limit_reached'];
 const STARTED = Date.now();
+/** Single source of the application version (package.json, audit A07). */
+export const APP_VERSION = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 export function recordRecovery(db: Db, r: { unknownTurns: number; reaped: number }): void {
   db.prepare("INSERT INTO preferences (key, json) VALUES ('last_recovery', ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json").run(JSON.stringify({ at: now(), unknown_turns: r.unknownTurns, reaped_containers: r.reaped }));
@@ -21,7 +22,6 @@ export interface StatusOptions { dataDir?: string; backupRoot?: string; dbPath?:
 export function systemStatus(db: Db, o: StatusOptions = {}) {
   const setup = loadSetup(db);
   const check = (id: string) => setup.checks.find((c) => c.id === id);
-  const caps = listCapabilities(db);
   const providerSignal = (provider: 'openai' | 'anthropic') => {
     const row = db.prepare(`SELECT t.ended_at, json_extract(t.metadata_json, '$.reason') AS reason, json_extract(t.metadata_json, '$.usage') AS usage
       FROM turn t JOIN agent_session s ON s.id = t.session_id WHERE s.provider = ? AND t.ended_at IS NOT NULL ORDER BY t.ended_at DESC LIMIT 1`).get(provider) as { ended_at: string; reason: string | null; usage: string | null } | undefined;
@@ -34,7 +34,6 @@ export function systemStatus(db: Db, o: StatusOptions = {}) {
       last_turn: row ? { at: row.ended_at, outcome: row.reason ?? 'none', usage: row.usage ? JSON.parse(row.usage) as unknown : null } : null,
       quota: { remaining: 'unknown', note: 'Neither CLI reports remaining subscription quota; only usage-limit errors are shown.', last_limit_at: limited?.ended_at ?? null },
       last_auth_failure_at: authFail?.ended_at ?? null,
-      verified_models: caps.filter((c) => c.provider === provider && c.status === 'verified').map((c) => `${c.model} (${c.effort})`),
     };
   };
   const attention = db.prepare(`SELECT id, title, state, block_reason, updated_at FROM discussion WHERE state IN ('BLOCKED','PAUSED','PAUSING','INTERRUPTING','FAILED','PREFLIGHT','INITIAL','REVEAL','DEBATE','FINALIZING') AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 20`)
@@ -50,12 +49,12 @@ export function systemStatus(db: Db, o: StatusOptions = {}) {
   if (o.dataDir && existsSync(o.dataDir)) { try { const s = statfsSync(o.dataDir); disk = { free_bytes: s.bavail * s.bsize, total_bytes: s.blocks * s.bsize }; } catch { disk = null; } }
   const backups = o.backupRoot ? listBackups(o.backupRoot) : [];
   return {
+    version: APP_VERSION,
     generated_at: now(),
     server: { uptime_s: Math.round((Date.now() - STARTED) / 1000), node: process.version, schema_version: schema, app_schema_version: MIGRATIONS.length },
     setup: { checked_at: setup.checked_at, ready: setup.ready, failing: setup.checks.filter((c) => c.status === 'fail').map((c) => ({ id: c.id, label: c.label, detail: c.detail, action: c.action })),
       unknown: setup.checks.filter((c) => c.status === 'unknown').map((c) => ({ id: c.id, label: c.label, detail: c.detail, action: c.action })) },
     providers: [providerSignal('openai'), providerSignal('anthropic')],
-    capabilities: { verified: caps.filter((c) => c.status === 'verified').length, unverified: caps.filter((c) => c.status !== 'verified').length },
     attention: attention.map((d) => ({ ...d, block_reason: d.block_reason ? sanitize(d.block_reason, 500) : null })),
     recent_errors: errors,
     recovery: recovery ? JSON.parse(recovery.json) as { at: string; unknown_turns: number; reaped_containers: number } : null,

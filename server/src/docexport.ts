@@ -9,7 +9,7 @@ import { type Db, AppError } from './db.ts';
 import { getDiscussion } from './state.ts';
 import { getBrief } from './brief.ts';
 import { latestNotebook, type ReportRow } from './observer.ts';
-import { listSources, listArtifacts } from './knowledge.ts';
+import { listSources, listArtifacts, isDisagreement } from './knowledge.ts';
 import { listFindings } from './synthesis.ts';
 import { transcript } from './context.ts';
 import type { BlobStore } from './files.ts';
@@ -20,7 +20,9 @@ const FONT_DIR = join(dirname(require.resolve('dejavu-fonts-ttf/package.json')),
 
 // ---------------------------------------------------------------- provenance (F-053)
 export interface Provenance { statement: string; user_input: Array<{ kind: string; id: string; text: string; at: string }>; sources: Array<{ id: string; url: string; access_state: string; claim_check_state: string; origin: string | null }>;
-  discussion_ideas: Array<{ id: string; type: string; title: string; lifecycle: string; evidence_status: string; actors: string[] }> }
+  discussion_ideas: Array<{ id: string; type: string; title: string; lifecycle: string; evidence_status: string; actors: string[] }>;
+  /** F-052: unresolved conflicting positions, each with its references (app-generated, independent of Observer prose). */
+  disagreements: Array<{ id: string; title: string; positions: Array<{ actor: string; statement: string; refs: string[] }> }> }
 
 export function provenance(db: Db, discussionId: string): Provenance {
   const b1 = getBrief(db, discussionId, 1);
@@ -34,6 +36,7 @@ export function provenance(db: Db, discussionId: string): Provenance {
       ...iv.map((i) => ({ kind: `intervention → ${i.target}`, id: i.id, text: i.text, at: i.created_at }))],
     sources: listSources(db, discussionId).map((s) => ({ id: s.id, url: s.url, access_state: s.access_state, claim_check_state: s.claim_check_state, origin: s.role ? `${s.role}${s.round ? ` r${s.round}` : ''}` : null })),
     discussion_ideas: nb.items.map((i) => ({ id: i.id, type: i.type, title: i.title, lifecycle: i.lifecycle, evidence_status: i.evidence_status, actors: [...new Set(i.positions.map((p) => p.actor))] })),
+    disagreements: nb.items.filter(isDisagreement).map((i) => ({ id: i.id, title: i.title, positions: i.positions.map((p) => ({ actor: p.actor, statement: p.statement, refs: p.refs.map((r) => `${r.kind}:${r.id}`) })) })),
   };
 }
 
@@ -46,6 +49,12 @@ export function provenanceMarkdown(p: Provenance): string {
   out.push('', '### Ideas developed in the discussion (notebook)', '');
   if (!p.discussion_ideas.length) out.push('- none recorded');
   for (const i of p.discussion_ideas) out.push(`- ${i.id} [${i.type}, ${i.lifecycle}, evidence: ${i.evidence_status}${i.actors.length ? `, positions: ${i.actors.join('/')}` : ''}] ${i.title}`);
+  out.push('', '### Remaining disagreements', '');
+  if (!p.disagreements?.length) out.push('- none recorded');
+  for (const x of p.disagreements ?? []) {
+    out.push(`- ${x.id} ${x.title}`);
+    for (const q of x.positions) out.push(`  - ${q.actor}: ${q.statement.replace(/\s+/g, ' ').slice(0, 400)}${q.refs.length ? ` (refs: ${q.refs.join(', ')})` : ''}`);
+  }
   return out.join('\n');
 }
 
@@ -58,9 +67,9 @@ export function reviewMarkdown(db: Db, discussionId: string, r: ReportRow): stri
 }
 
 // ---------------------------------------------------------------- block model shared by PDF and DOCX
-type Block = { t: 'h'; level: number; text: string } | { t: 'p'; text: string } | { t: 'li'; text: string } | { t: 'code'; text: string } | { t: 'math'; text: string } | { t: 'quote'; text: string };
+type Block = { t: 'h'; level: number; text: string } | { t: 'p'; text: string } | { t: 'li'; text: string } | { t: 'code'; text: string } | { t: 'math'; text: string } | { t: 'quote'; text: string } | { t: 'table'; rows: string[][] };
 
-/** Minimal, deterministic Markdown → blocks (headings, paragraphs, bullets, code, display math, quotes). */
+/** Minimal, deterministic Markdown → blocks (headings, paragraphs, bullets, code, display math, quotes, pipe tables). */
 export function blocks(md: string): Block[] {
   const out: Block[] = []; const lines = md.replace(/\r\n/g, '\n').split('\n');
   let para: string[] = [];
@@ -69,6 +78,11 @@ export function blocks(md: string): Block[] {
     const l = lines[i]!;
     if (/^```/.test(l)) { flush(); const buf: string[] = []; for (i++; i < lines.length && !/^```/.test(lines[i]!); i++) buf.push(lines[i]!); out.push({ t: 'code', text: buf.join('\n') }); continue; }
     if (/^\$\$/.test(l.trim())) { flush(); const buf: string[] = [l.trim().replace(/^\$\$/, '')]; if (!/\$\$$/.test(l.trim().slice(2))) { for (i++; i < lines.length && !/\$\$\s*$/.test(lines[i]!); i++) buf.push(lines[i]!); if (i < lines.length) buf.push(lines[i]!.replace(/\$\$\s*$/, '')); } else buf[0] = buf[0]!.replace(/\$\$$/, ''); out.push({ t: 'math', text: buf.join('\n').trim() }); continue; }
+    if (/^\s*\|/.test(l) && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1] ?? '')) { // GFM table: header row + separator + body rows
+      flush(); const cells = (r: string) => r.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
+      const rows = [cells(l)]; for (i += 2; i < lines.length && /^\s*\|/.test(lines[i]!); i++) rows.push(cells(lines[i]!)); i--;
+      out.push({ t: 'table', rows }); continue;
+    }
     const h = /^(#{1,6})\s+(.*)$/.exec(l); if (h) { flush(); out.push({ t: 'h', level: h[1]!.length, text: h[2]! }); continue; }
     const li = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(l); if (li) { flush(); out.push({ t: 'li', text: li[1]! }); continue; }
     if (/^>\s?/.test(l)) { flush(); out.push({ t: 'quote', text: l.replace(/^>\s?/, '') }); continue; }
@@ -97,6 +111,18 @@ export async function toPdf(title: string, md: string, createdAt: string): Promi
     else if (b.t === 'p') doc.font('body').fontSize(10).text(inline(b.text), { align: 'left' }).moveDown(0.4);
     else if (b.t === 'li') doc.font('body').fontSize(10).text(`• ${inline(b.text)}`, { indent: 10 }).moveDown(0.1);
     else if (b.t === 'quote') doc.font('body').fontSize(9).fillColor('#333').text(inline(b.text), { indent: 12 }).fillColor('black').moveDown(0.2);
+    else if (b.t === 'table') {
+      const n = Math.max(...b.rows.map((r) => r.length)); const left = doc.page.margins.left; const w = (doc.page.width - left - doc.page.margins.right) / n;
+      b.rows.forEach((r, ri) => {
+        doc.font(ri === 0 ? 'bold' : 'body').fontSize(9);
+        const hgt = Math.max(...Array.from({ length: n }, (_, c) => doc.heightOfString(inline(r[c] ?? ''), { width: w - 6 }))) + 4;
+        if (doc.y + hgt > doc.page.height - doc.page.margins.bottom) doc.addPage();
+        const y = doc.y;
+        for (let c = 0; c < n; c++) { doc.rect(left + c * w, y, w, hgt).strokeColor('#999').stroke(); doc.text(inline(r[c] ?? ''), left + c * w + 3, y + 2, { width: w - 6 }); }
+        doc.x = left; doc.y = y + hgt;
+      });
+      doc.moveDown(0.4);
+    }
     else doc.font('mono').fontSize(9).text(b.t === 'math' ? `$$ ${b.text} $$` : b.text, { indent: 12 }).moveDown(0.4);
   }
   doc.end();
@@ -114,6 +140,8 @@ export async function toDocx(title: string, md: string, createdAt: string): Prom
       : b.t === 'code' ? new d.Paragraph({ children: mono(b.text) })
       : b.t === 'math' ? new d.Paragraph({ children: mono(`$$ ${b.text} $$`) })
       : b.t === 'quote' ? new d.Paragraph({ indent: { left: 360 }, children: [new d.TextRun({ text: inline(b.text), italics: true })] })
+      : b.t === 'table' ? new d.Table({ width: { size: 100, type: d.WidthType.PERCENTAGE }, rows: b.rows.map((r, ri) => new d.TableRow({ tableHeader: ri === 0,
+          children: Array.from({ length: Math.max(...b.rows.map((x) => x.length)) }, (_, c) => new d.TableCell({ children: [new d.Paragraph({ children: [new d.TextRun({ text: inline(r[c] ?? ''), bold: ri === 0 })] })] })) })) })
       : new d.Paragraph({ children: [new d.TextRun(inline(b.text))] }))];
   const doc = new d.Document({ creator: 'Levuvo Dialectic', title, description: 'Levuvo Dialectic report', styles: { default: { document: { run: { font: 'DejaVu Sans' } } } }, sections: [{ children }] });
   const buf = await d.Packer.toBuffer(doc);

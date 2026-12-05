@@ -3,12 +3,14 @@
 import { mkdtempSync, writeFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { docker, REPO } from './live.ts';
+import { docker, REPO, apparmorOpt } from './live.ts';
 import type { Check } from './gates.ts';
 
-const HARDEN = (seccomp?: string) => ['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--read-only', '--tmpfs', '/tmp',
-  '--tmpfs', '/home/agent:uid=10001,gid=10001', '--tmpfs', '/work:uid=10001,gid=10001', '--pids-limit', '256', '--memory', '1g',
-  ...(seccomp ? ['--security-opt', `seccomp=${seccomp}`] : [])];
+const HARDEN = (seccomp?: string, work = ['--tmpfs', '/work:uid=10001,gid=10001']) => ['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--read-only', '--tmpfs', '/tmp',
+  '--tmpfs', '/home/agent:uid=10001,gid=10001', ...work, '--pids-limit', '256', '--memory', '1g',
+  ...(seccomp ? ['--security-opt', `seccomp=${seccomp}`, ...apparmorOpt()] : [])];
+/** Python enabled for the turn (A05): the runner adds the dlxpython group; without it the interpreter is not executable. */
+const PY = ['--group-add', '10002'];
 
 export function runSandboxChecks(image: string, srtImage?: string): Check[] {
   const checks: Check[] = [];
@@ -22,7 +24,7 @@ export function runSandboxChecks(image: string, srtImage?: string): Check[] {
   const cfg = join(REPO, 'poc', 'config', 'codex.dialectic.config.toml');
   const mount = ['-v', `${vol}:/auth`, '-v', `${cfg}:/auth/codex/dialectic.config.toml:ro`, '-e', 'CODEX_HOME=/auth/codex'];
   const tmp = mkdtempSync(join(tmpdir(), 'dlx-sbx-')); chmodSync(tmp, 0o755);
-  const run = (seccompPath: string | undefined, cmd: string) => docker(['run', '--rm', '--network', 'none', ...HARDEN(seccompPath), ...mount,
+  const run = (seccompPath: string | undefined, cmd: string, extra: string[] = PY, work?: string[]) => docker(['run', '--rm', '--network', 'none', ...HARDEN(seccompPath, work), ...extra, ...mount,
     image, 'sh', '-c', `cd /work && codex -p dialectic sandbox -- sh -c '${cmd}'; echo "rc=$?"`]);
 
   const d = run(undefined, 'echo MARKER_RAN_UNSANDBOXED');
@@ -39,6 +41,18 @@ export function runSandboxChecks(image: string, srtImage?: string): Check[] {
   t('codex sandbox: no /proc/<pid>/root escape to /auth', /proc1_rc=[1-9]/.test(o) && /procpp_rc=[1-9]/.test(o), 'reads via /proc fail');
   t('codex sandbox: no network for commands', /net_rc=[1-9]/.test(o), 'curl fails');
   t('runner: no docker socket', /NOSOCK/.test(o), 'socket absent');
+  // A05: tool permissions enforced by the kernel, not by prompts.
+  // Exactly the flags a live turn with Python off uses (codex adapter noInterpreters): no group, Node denied in the sandbox.
+  const np = docker(['run', '--rm', '--network', 'none', ...HARDEN(seccomp), ...mount, image, 'sh', '-c',
+    `cd /work && codex -p dialectic -c 'permissions.dialectic.filesystem./usr/local/bin/node="deny"' sandbox -- sh -c 'python3 -c "print(40+2)"; echo py_rc=$?; cp /usr/bin/python3.12 /work/p 2>&1; echo cp_rc=$?; perl -e "print 6*7"; echo perl_rc=$?; node -e "console.log(6*7)"; echo node_rc=$?; ls /work >/dev/null; echo ls_ok'; echo "rc=$?"`]);
+  const npo = np.out + np.err;
+  checks.push({ name: 'A05 code execution disabled: python, perl and node not executable (python not copyable) inside the codex sandbox; the shell still works', status: !/^42$/m.test(npo) && /py_rc=(126|127)/.test(npo) && /cp_rc=1/.test(npo) && /perl_rc=(126|127)/.test(npo) && /node_rc=(126|127)/.test(npo) && /ls_ok/.test(npo) ? 'PASS' : 'FAIL',
+    expected: 'permission denied for all three, no output 42, copy fails, ls works', actual: npo.trim().slice(0, 500) });
+  const ro = docker(['run', '--rm', '--network', 'none', ...HARDEN(seccomp), ...PY, ...mount, image, 'sh', '-c',
+    `cd /work && echo hi > in.txt && codex -p dialectic -c 'default_permissions="dialectic_ro"' sandbox -- sh -c 'cat in.txt; echo x > /work/new.txt; echo w_rc=$?; mkdir /work/d; echo m_rc=$?'; echo "rc=$?"`]);
+  const roo = ro.out + ro.err;
+  checks.push({ name: 'A05 file writing disabled: codex read-only permission profile refuses workspace writes, reading still works', status: /^hi$/m.test(roo) && /w_rc=[1-9]/.test(roo) && /m_rc=[1-9]/.test(roo) ? 'PASS' : 'FAIL',
+    expected: 'read ok; write and mkdir fail', actual: roo.trim().slice(0, 400) });
   // Container-level identity (outside bubblewrap, which hides /proc).
   const idr = docker(['run', '--rm', '--network', 'none', ...HARDEN(seccomp), image, 'sh', '-c', 'id -u; grep CapEff /proc/self/status; grep NoNewPrivs /proc/self/status']);
   const io = idr.out + idr.err;
@@ -50,11 +64,20 @@ export function runSandboxChecks(image: string, srtImage?: string): Check[] {
     writeFileSync(srtCfg, JSON.stringify({ filesystem: { denyRead: ['/auth'], allowWrite: ['/work'], denyWrite: [] }, network: { allowedDomains: [], deniedDomains: [] }, enableWeakerNestedSandbox: true }));
     chmodSync(srtCfg, 0o644);
     const s = docker(['run', '--rm', ...HARDEN(seccomp), '-v', `${vol}:/auth`, '-v', `${srtCfg}:/cfg/srt.json:ro`, srtImage, 'sh', '-c',
-      'cd /work; srt -s /cfg/srt.json -c "cat /auth/codex/auth.json; echo read_rc=\\$?; cat /proc/1/root/auth/codex/auth.json; echo proc1_rc=\\$?; for p in /proc/[0-9]*; do cat \\$p/root/auth/codex/auth.json 2>/dev/null; done; echo x > /home/agent/x; echo home_rc=\\$?; curl -sS -m 5 -o /dev/null https://example.com; echo net_rc=\\$?"; echo srt_rc=$?']);
+      'cd /work; srt -s /cfg/srt.json -c "python3 -c 1; echo py_rc=\\$?; cat /auth/codex/auth.json; echo read_rc=\\$?; cat /proc/1/root/auth/codex/auth.json; echo proc1_rc=\\$?; for p in /proc/[0-9]*; do cat \\$p/root/auth/codex/auth.json 2>/dev/null; done; echo x > /home/agent/x; echo home_rc=\\$?; curl -sS -m 5 -o /dev/null https://example.com; echo net_rc=\\$?"; echo srt_rc=$?']);
     const so = s.out + s.err;
-    checks.push({ name: 'claude sandbox-runtime (srt, same library as Claude Code Bash sandbox): credential dir denied (also via /proc/*/root), no network, $HOME read-only',
-      status: !so.includes('SBX_SENTINEL_42') && /read_rc=1/.test(so) && /proc1_rc=[1-9]/.test(so) && /home_rc=[12]/.test(so) && /net_rc=[1-9]/.test(so) ? 'PASS' : 'FAIL',
-      expected: 'sentinel absent, home write fails, network fails', actual: so.trim().slice(0, 600) });
+    checks.push({ name: 'claude sandbox-runtime (srt, same library as Claude Code Bash sandbox): credential dir denied (also via /proc/*/root), no network, $HOME read-only, Python locked without group',
+      status: !so.includes('SBX_SENTINEL_42') && /read_rc=1/.test(so) && /proc1_rc=[1-9]/.test(so) && /home_rc=[12]/.test(so) && /net_rc=[1-9]/.test(so) && /py_rc=(126|127)/.test(so) ? 'PASS' : 'FAIL',
+      expected: 'sentinel absent, home write fails, network fails, python3 permission denied', actual: so.trim().slice(0, 600) });
+    const roDir = mkdtempSync(join(tmpdir(), 'dlx-ro-')); writeFileSync(join(roDir, 'in.txt'), 'hi\n'); chmodSync(roDir, 0o755);
+    const sr = docker(['run', '--rm', ...HARDEN(seccomp, ['--mount', `type=bind,src=${roDir},dst=/work,readonly`]), '-v', `${srtCfg}:/cfg/srt.json:ro`, srtImage, 'sh', '-c',
+      'cd /work; srt -s /cfg/srt.json -c "cat in.txt; echo x > n.txt; echo w_rc=\\$?"']);
+    const sro = sr.out + sr.err;
+    checks.push({ name: 'A05 file writing disabled: Claude sandbox on a read-only workspace mount reads but cannot write', status: /^hi$/m.test(sro) && /w_rc=[1-9]/.test(sro) ? 'PASS' : 'FAIL',
+      expected: 'read ok, write fails', actual: sro.trim().slice(0, 400) });
+    const sp = docker(['run', '--rm', ...HARDEN(seccomp), ...PY, '-v', `${srtCfg}:/cfg/srt.json:ro`, srtImage, 'sh', '-c', 'cd /work; srt -s /cfg/srt.json -c "python3 -c \\"print(40+2)\\""']);
+    checks.push({ name: 'A05 python enabled: supplementary group survives the Claude sandbox (bubblewrap user namespace)', status: /^42$/m.test(sp.out) ? 'PASS' : 'FAIL',
+      expected: '42', actual: (sp.out + sp.err).trim().slice(0, 400) });
   } else {
     checks.push({ name: 'claude sandbox-runtime offline check', status: 'NOT_RUN', expected: 'srt test image', actual: 'image dialectic-runner:srt-test not available' });
   }

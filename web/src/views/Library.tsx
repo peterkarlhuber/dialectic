@@ -35,10 +35,10 @@ function MapTree() {
   const Node = ({ n, depth }: { n: MapNode; depth: number }): React.ReactElement => <li>
     {n.parent_missing && <div><small className="chip warn">parent deleted: “{n.parent_title}”</small></div>}
     <a {...linkProps(`/d/${n.id}`)}>{n.title || 'Untitled'}</a> <small className="muted">{STATE_LABEL[n.state] ?? n.state}{n.archived ? ' · archived' : ''}{n.origin_type ? ` · branched from ${n.origin_type}` : ''}</small>
-    {(kids.get(n.id) ?? []).length > 0 && depth < 50 && <ul role="group">{kids.get(n.id)!.map((c) => <Node key={c.id} n={c} depth={depth + 1} />)}</ul>}
+    {(kids.get(n.id) ?? []).length > 0 && depth < 50 && <ul>{kids.get(n.id)!.map((c) => <Node key={c.id} n={c} depth={depth + 1} />)}</ul>}
   </li>;
   return <section aria-label="Discovery map"><p className="muted">Each discussion with the branches created from it. Branches keep their own context copies; a deleted parent is shown explicitly.</p>
-    {roots.length ? <ul className="tree" role="tree">{roots.map((n) => <Node key={n.id} n={n} depth={0} />)}</ul> : <p className="muted">No discussions yet.</p>}</section>;
+    {roots.length ? <ul className="tree">{roots.map((n) => <Node key={n.id} n={n} depth={0} />)}</ul> : <p className="muted">No discussions yet.</p>}</section>;
 }
 
 export function Library() {

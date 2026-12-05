@@ -1,5 +1,6 @@
 // V0.2 Living Knowledge (W6): AT-021..026, 028, 029, 033..037, 039, 040, 043, 044, 077, 078 with the deterministic
 // FakeRunner. Mock results only — never real-provider evidence.
+import { TEST_CLEARANCE } from '../src/clearance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -11,26 +12,28 @@ import { Workspaces } from '../src/workspace.ts';
 import { BlobStore } from '../src/files.ts';
 import { observerHooks, latestNotebook, applyNotebookUpdate, type NotebookUpdate } from '../src/observer.ts';
 import { createWithBrief, reviseBrief, getBrief } from '../src/brief.ts';
+import { provenance, provenanceMarkdown } from '../src/docexport.ts';
+import { getReport } from '../src/observer.ts';
 import { draftConfig, saveConfig, getConfig, type SessionConfig } from '../src/config.ts';
 import { transition, getDiscussion } from '../src/state.ts';
 import { enqueue, claimForTurn } from '../src/interventions.ts';
 import { appendEvent, seqBounds } from '../src/events.ts';
-import { categoryOf, itemViews, searchItems, setPin, itemHistory, registerSources, deriveClaimChecks, listSources, listArtifacts, isDisagreement } from '../src/knowledge.ts';
-import { recordCapability } from '../src/capabilities.ts';
+import { categoryOf, itemViews, searchItems, setPin, itemHistory, registerSources, deriveClaimChecks, listSources, listArtifacts, isDisagreement, recordArtifacts } from '../src/knowledge.ts';
 import { startGate, buildApp } from '../src/app.ts';
 import { setOwnerPassword } from '../src/auth.ts';
 import { AppError, type Db } from '../src/db.ts';
-import { tempDb, seedVerified } from './helpers.ts';
+import { tempDb, seedModels } from './helpers.ts';
+import { patchPreferences } from '../src/preferences.ts';
 import { scripted, FakeClock } from './scripts.ts';
 
 interface Ctx { db: Db; c: Controller; runner: FakeRunner; clock: FakeClock; id: string; store: BlobStore; base: string }
 function setup(o: { script?: FakeScript; cfg?: (c: SessionConfig) => void; prompt?: string } = {}): Ctx {
-  const { db } = tempDb(); seedVerified(db);
+  const { db } = tempDb(); seedModels(db);
   const base = mkdtempSync(join(tmpdir(), 'dlx-w6-'));
   const store = new BlobStore(join(base, 'blobs'));
   const clock = new FakeClock();
   const runner = new FakeRunner(o.script ?? scripted(undefined, clock));
-  const c = new Controller({ db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
+  const c = new Controller({ clearance: TEST_CLEARANCE, db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
   const d = createWithBrief(db, store, { prompt: o.prompt ?? 'Is n^2+n+41 always prime?', language: 'de' }, [], 'owner');
   const cfg = draftConfig(db, 'quick'); cfg.observer_interval = 'final'; cfg.final_review = false; o.cfg?.(cfg); // direct synthesis unless a test opts into reviews (w7.test.ts)
   saveConfig(db, d.id, cfg, { actor: 'owner', preset: 'quick' });
@@ -39,7 +42,7 @@ function setup(o: { script?: FakeScript; cfg?: (c: SessionConfig) => void; promp
 async function start(x: Ctx) { startGate(x.db, x.id); transition(x.db, x.id, 'start', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled(); return getDiscussion(x.db, x.id); }
 const ev = (db: Db, id: string, kind: string) => (db.prepare('SELECT payload_json FROM event WHERE discussion_id = ? AND kind = ? ORDER BY seq').all(id, kind) as Array<{ payload_json: string }>).map((r) => JSON.parse(r.payload_json));
 const item = (o: Partial<NotebookUpdate['changes'][number]> = {}): NotebookUpdate['changes'][number] => ({ operation: 'create', item_id: null, expected_revision: null, type: 'hypothesis', title: 'H', body: 'b',
-  lifecycle: 'active', evidence_status: 'unverified', positions: [], refs: [], reason: 'new', ...o });
+  lifecycle: 'active', evidence_status: 'unverified', positions: [], refs: [{ kind: 'brief', id: 'v1' }], reason: 'new', ...o });
 /** Apply an update at the current watermark (as the Observer would). */
 function nbUpdate(db: Db, id: string, changes: NotebookUpdate['changes']) {
   const ts = seqBounds(db, id).max; const base = latestNotebook(db, id).version;
@@ -117,7 +120,7 @@ test('AT-023: sources keep mentioned / retrieved / claim-checked apart; retrieva
   assert.equal(registerSources(x.db, x.id, t, 'explorer', 'https://oeis.org/A005846'), 0);
 });
 
-test('AT-033/034: targeted agent gets the instruction; Observer instructions go only to the Observer', async () => {
+test('AT-033/034: targeted agent gets the instruction, the peer sees it as public context; Observer instructions go only to the Observer', async () => {
   const x = setup({ cfg: (c) => { c.max_rounds = 3; c.observer_interval = 2; } });
   enqueue(x.db, { discussionId: x.id, target: 'analyst', text: 'Prüfe n = 40', idempotencyKey: 'iv-w6-0001', actor: 'owner' });
   enqueue(x.db, { discussionId: x.id, target: 'observer', text: 'Dokumentiere alle Gegenbeispiele', idempotencyKey: 'iv-w6-0002', actor: 'owner' });
@@ -126,7 +129,10 @@ test('AT-033/034: targeted agent gets the instruction; Observer instructions go 
   const calls = x.runner.calls;
   const a2 = calls.find((r) => r.role === 'analyst' && /round 2/.test(r.prompt))!;
   const e2 = calls.find((r) => r.role === 'explorer' && /round 2/.test(r.prompt))!;
-  assert.match(a2.prompt, /Prüfe n = 40/); assert.ok(!e2.prompt.includes('Prüfe n = 40'), 'peer sees only public contributions, not the instruction');
+  assert.match(a2.prompt, /Prüfe n = 40/);
+  // PROTOCOL.md: targeted requests are public to the debate context after reveal; only the target is tasked.
+  assert.match(e2.prompt, /Owner instructions that the peer answered above[\s\S]*Prüfe n = 40/, 'peer sees the targeted instruction as public context');
+  assert.ok(!/Owner interventions addressed to you[\s\S]*Prüfe n = 40/.test(e2.prompt), 'the peer is not tasked with it');
   assert.ok(e2.prompt.includes('analyst says hello'), 'peer receives the targeted agent\'s public answer');
   const obs = calls.filter((r) => r.role === 'observer');
   assert.ok(obs.some((r) => r.prompt.includes('Dokumentiere alle Gegenbeispiele') && /not debate tasks/.test(r.prompt)));
@@ -206,7 +212,6 @@ test('AT-043: cadence change applies to future rounds without duplicate watermar
 
 test('AT-044: model change → new native session + continuity notice; effort change keeps the session', async () => {
   const x = setup({ cfg: (c) => { c.max_rounds = 4; c.mode = 'manual'; } });
-  recordCapability(x.db, { provider: 'openai', model: 'test-gpt-2', effort: 'medium', status: 'verified', cli_version: 'test', detail: 'TEST FIXTURE' });
   await start(x);
   let cfg = getConfig(x.db, x.id)!.session; const oldModel = cfg.roles.analyst.model;
   cfg.roles.analyst.model = 'test-gpt-2'; cfg.roles.analyst.effort = 'medium';
@@ -218,13 +223,13 @@ test('AT-044: model change → new native session + continuity notice; effort ch
   assert.equal(ev(x.db, x.id, 'session_changed')[0].new_native_session, true);
   // Effort only: same session resumed, notice given.
   x.c.authorizeNext(x.id, getDiscussion(x.db, x.id).version); x.c.kick(x.id); await x.c.settled();
-  cfg = getConfig(x.db, x.id)!.session; cfg.roles.analyst.effort = 'high'; recordCapability(x.db, { provider: 'openai', model: 'test-gpt-2', effort: 'high', status: 'verified', cli_version: 'test', detail: 'TEST FIXTURE' });
+  cfg = getConfig(x.db, x.id)!.session; cfg.roles.analyst.effort = 'high';
   saveConfig(x.db, x.id, cfg, { actor: 'owner' });
   x.c.authorizeNext(x.id, getDiscussion(x.db, x.id).version); x.c.kick(x.id); await x.c.settled();
   const a3 = x.runner.calls.find((c) => c.role === 'analyst' && /round 3/.test(c.prompt))!;
   assert.ok(a3.resumeRef, 'session kept'); assert.match(a3.prompt, /reasoning effort from medium to high/);
-  // Provider and unverified pairs cannot change at runtime.
-  cfg = getConfig(x.db, x.id)!.session; cfg.roles.analyst.model = 'never-verified';
+  // Provider cannot change at runtime; an effort the CLI does not accept is rejected.
+  cfg = getConfig(x.db, x.id)!.session; cfg.roles.analyst.effort = 'max';
   assert.throws(() => saveConfig(x.db, x.id, cfg, { actor: 'owner' }), (e: unknown) => e instanceof AppError && e.code === 'config_invalid');
   cfg = getConfig(x.db, x.id)!.session; (cfg.roles.analyst as { provider: string }).provider = 'anthropic';
   assert.throws(() => saveConfig(x.db, x.id, cfg, { actor: 'owner' }), (e: unknown) => e instanceof AppError && ['immutable_field', 'validation'].includes(e.code));
@@ -268,4 +273,62 @@ test('AT-077/078: published files become immutable versions with parents; previe
   assert.ok(Array.isArray(src.sources));
   const items = await get(`/api/discussions/${x.id}/notebook/items?q=x`);
   assert.equal(items.statusCode, 200);
+});
+
+test('audit F-004/F-017: the default output language is pinned into the brief at creation; later setting changes do not alter it', () => {
+  const { db } = tempDb(); const store = new BlobStore(join(mkdtempSync(join(tmpdir(), 'dlx-lang-')), 'blobs'));
+  patchPreferences(db, { discussion_language: 'fr' });
+  const d = createWithBrief(db, store, { prompt: 'Bonjour' }, [], 'owner');
+  patchPreferences(db, { discussion_language: 'de' });
+  assert.equal(getBrief(db, d.id).language, 'fr');
+  const e = createWithBrief(db, store, { prompt: 'x', language: 'en' }, [], 'owner');
+  assert.equal(getBrief(db, e.id).language, 'en', 'explicit choice wins');
+});
+
+test('AT-027 (audit F-027): notebook items must carry at least one valid link; unlinked or invalid links are rejected', async () => {
+  const x = setup({ cfg: (c) => { c.mode = 'manual'; } });
+  await start(x);
+  assert.throws(() => nbUpdate(x.db, x.id, [item({ refs: [] })]), /at least one reference/);
+  assert.throws(() => nbUpdate(x.db, x.id, [item({ refs: [{ kind: 'message', id: 'no-such-turn' }] })]), /not a committed turn/);
+  assert.equal(nbUpdate(x.db, x.id, [item()]).version, 1);
+});
+
+test('audit (disk/memory): artifact snapshots are bounded per file and per turn; skipped files are reported', () => {
+  const { db } = tempDb(); const base = mkdtempSync(join(tmpdir(), 'dlx-art-')); const store = new BlobStore(join(base, 'blobs'));
+  const d = createWithBrief(db, store, { prompt: 'x' }, [], 'owner');
+  const dir = join(base, 'pub'); mkdirSync(dir);
+  writeFileSync(join(dir, 'a.txt'), 'a'.repeat(60)); writeFileSync(join(dir, 'b.txt'), 'b'.repeat(60)); writeFileSync(join(dir, 'big.bin'), 'c'.repeat(200));
+  const out = recordArtifacts(db, store, d.id, 'analyst', 't1', dir, 100, 100);
+  assert.deepEqual(out.map((a) => a.name), ['a.txt']);
+  const ev = db.prepare("SELECT payload_json FROM event WHERE discussion_id = ? AND kind = 'artifact_skipped'").get(d.id) as { payload_json: string };
+  assert.deepEqual(JSON.parse(ev.payload_json).files, ['b.txt', 'big.bin']);
+});
+
+test('AT-052 (audit F-052): the report appendix lists remaining disagreements with every position and its references', async () => {
+  const x = setup({ cfg: (c) => { c.mode = 'manual'; } });
+  await start(x);
+  const t = x.db.prepare("SELECT id FROM turn WHERE discussion_id = ? AND status = 'complete' AND role = 'analyst' LIMIT 1").get(x.id) as { id: string };
+  nbUpdate(x.db, x.id, [item({ type: 'disagreement', title: 'Is the pattern meaningful?', lifecycle: 'unresolved',
+    positions: [{ actor: 'analyst', statement: 'coincidence', refs: [{ kind: 'message', id: t.id }] }, { actor: 'explorer', statement: 'Heegner numbers', refs: [{ kind: 'brief', id: 'v1' }] }] }),
+    item({ title: 'settled', lifecycle: 'resolved' })]);
+  const md = provenanceMarkdown(provenance(x.db, x.id));
+  assert.match(md, /### Remaining disagreements\n\n- K1 Is the pattern meaningful\?/);
+  assert.ok(md.includes(`analyst: coincidence (refs: message:${t.id})`)); assert.ok(md.includes('explorer: Heegner numbers (refs: brief:v1)'));
+  assert.ok(!/- K2 settled\n  -/.test(md), 'resolved items are not listed as disagreements');
+});
+
+test('AT-045 (audit F-045): a failed attempt that was redone successfully is not reported as incomplete work', async () => {
+  let failed = false;
+  const x = setup({ script: scripted((req) => {
+    if (req.role === 'explorer' && /round 2/.test(req.prompt) && !failed) { failed = true; return { result: { status: 'failed', reason: 'process', detail: 'crash' }, submitted: false }; }
+    return undefined;
+  }), cfg: (c) => { c.max_rounds = 2; } });
+  let d = await start(x);
+  assert.equal(d.state, 'BLOCKED');
+  transition(x.db, x.id, 'resume', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled();
+  d = getDiscussion(x.db, x.id); assert.equal(d.state, 'COMPLETED', d.block_reason ?? '');
+  const meta = JSON.parse(getReport(x.db, x.id).meta_json) as { incomplete_turns: unknown[] };
+  assert.deepEqual(meta.incomplete_turns, []);
+  const obs = x.runner.calls.filter((r) => r.role === 'observer' && /Frozen watermark/.test(r.prompt) && /profile = /.test(r.prompt));
+  assert.ok(obs.length > 0 && !obs.some((r) => /Incomplete work to label/.test(r.prompt)));
 });

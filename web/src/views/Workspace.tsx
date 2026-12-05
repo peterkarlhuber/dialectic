@@ -54,6 +54,15 @@ function ToolActivity({ id, turn, live }: { id: string; turn: Turn; live: AgentE
   </details>;
 }
 
+/** F-014: while a turn runs, show the latest complete interim message / reasoning summary / tool step the CLI reported
+ * (provisional; the committed answer replaces it). Token deltas are not shown: structured turns stream raw JSON. */
+function LiveProgress({ live }: { live: AgentEvent[] }) {
+  const last = [...live].reverse().find((e) => (e.kind === 'message_final' || e.kind === 'reasoning_summary') && e.text);
+  const tool = [...live].reverse().find((e) => e.kind === 'tool_start');
+  return <div aria-live="polite"><p className="muted">Working…{live.length ? ` ${live.length} event(s)` : ''}{tool ? ` · last step: ${tool.provider_type}` : ''}</p>
+    {last && <div className="body provisional"><small className="chip">provisional</small><Markdown text={last.text!.slice(-4000)} /></div>}</div>;
+}
+
 function TurnCard({ id, t, live, onBranch }: { id: string; t: Turn; live: AgentEvent[]; onBranch?: (o: BranchOrigin) => void }) {
   const meta = t.metadata as { recommendation?: string; metadata_invalid?: boolean; new_insights?: string[]; unresolved_issues?: string[] } | null;
   const label = t.kind === 'initial' ? 'Initial position' : t.kind === 'notebook' ? 'Notebook update' : t.kind === 'final' ? 'Final synthesis (draft)' : t.kind === 'review' ? 'Independent review of the draft report'
@@ -62,8 +71,9 @@ function TurnCard({ id, t, live, onBranch }: { id: string; t: Turn; live: AgentE
     <header><RoleTag role={t.role} provider={PROVIDER_LABEL[t.role]} /><small className="muted">{label} · {t.ended_at ? new Date(t.ended_at).toLocaleTimeString() : 'running'} · {fmtMs(t.active_ms)}</small>
       {t.status !== 'complete' && <span className={`chip ${t.status === 'running' ? '' : 'warn'}`}>{t.status === 'running' ? 'working…' : t.status}</span>}
       {meta?.recommendation && <span className="chip">recommends: {meta.recommendation}</span>}{meta?.metadata_invalid && <span className="chip warn" title="Structured metadata missing or invalid; defaulted to continue">metadata invalid</span>}</header>
-    {t.kind === 'notebook' || t.kind === 'final' ? <p className="muted">{t.status === 'complete' ? (t.kind === 'final' ? 'Report created.' : 'Notebook updated (see sidebar).') : t.error}</p>
-      : t.output ? <div className="body"><Markdown text={t.output} /></div> : t.status === 'running' ? <p className="muted" aria-live="polite">Working… {live.length ? `${live.length} event(s)` : ''}</p> : <p className="muted">{t.error ?? 'No output.'}</p>}
+    {t.kind === 'notebook' || t.kind === 'final' || t.kind === 'revision' || t.kind === 'report_revision' ? <p className="muted">{t.status === 'complete' ? (t.kind === 'notebook' ? 'Notebook updated (see sidebar).' : 'Report version created — open it from the report link above.') : t.error}</p>
+      : t.kind === 'review' && t.output ? <ReviewSummary text={t.output} />
+      : t.output ? <div className="body"><Markdown text={t.output} /></div> : t.status === 'running' ? <LiveProgress live={live} /> : <p className="muted">{t.error ?? 'No output.'}</p>}
     {t.status !== 'complete' && t.output && <p className="muted"><small>This output is {t.status} and labelled as such everywhere.</small></p>}
     <div className="row"><ToolActivity id={id} turn={t} live={live} />
       {onBranch && t.status === 'complete' && ['initial', 'debate'].includes(t.kind) && t.role !== 'observer' && <button className="link" onClick={() => onBranch({ type: 'message', id: t.id, label: `${t.role} ${label}` })}>Branch from here</button>}</div>
@@ -74,6 +84,7 @@ export function Workspace({ id }: { id: string }) {
   const [snap, setSnap] = useState<Snapshot | null>(null); const [turns, setTurns] = useState<Turn[]>([]); const [nb, setNb] = useState<NotebookResp | null>(null);
   const [live, setLive] = useState<Record<string, AgentEvent[]>>({}); const [err, setErr] = useState<unknown>(); const [cursor, setCursor] = useState<number>();
   const [tab, setTab] = useState<'discussion' | 'notebook' | 'activity' | 'files'>('discussion'); const [confirm, setConfirm] = useState<null | 'interrupt' | 'end'>(null);
+  const [barHidden, setBarHidden] = useState(() => !!localStorage.getItem('dlx-nb-hidden'));
   const [text, setText] = useState(''); const [target, setTarget] = useState('both'); const [timing, setTiming] = useState<'next' | 'pause_first'>('next'); const [busy, setBusy] = useState(false);
   const [reports, setReports] = useState<Array<{ version: number; status_label: string }>>([]);
   const [branch, setBranch] = useState<BranchOrigin | null>(() => { const p = new URLSearchParams(location.search).get('branch'); const m = p ? /^item:(K\d{1,6})(?::(\d{1,6}))?$/.exec(p) : null; return m ? { type: 'item', id: m[1]!, ...(m[2] ? { revision: Number(m[2]) } : {}) } : null; });
@@ -119,6 +130,7 @@ export function Workspace({ id }: { id: string }) {
   // Mirrors the server rule (controller needsAck): submitted, non-complete attempts need explicit acknowledgement.
   const needsAck = turns.some((t) => { const m = (t.metadata ?? {}) as { acknowledged?: number; submitted?: number };
     return !m.acknowledged && (t.status === 'unknown' || (['failed', 'cancelled', 'partial'].includes(t.status) && m.submitted === 1)); });
+  const wide = window.innerWidth > 1100; // F-074: the sidebar can be collapsed on wide screens; below 1100 px it is a tab
   const observer = <aside className={`observer ${tab === 'notebook' ? 'show' : ''}`} aria-label="Observer notebook">
     <div className="card role-bar-observer"><RoleTag role="observer" />
       <p><small className="muted">{nb?.notebook.version ? `Version ${nb.notebook.version} · covers events through #${nb.notebook.through_seq}` : 'No notebook version yet'} · <span className={nb?.status === 'current' ? '' : 'chip warn'}>{nb?.status}</span></small></p>
@@ -149,14 +161,15 @@ export function Workspace({ id }: { id: string }) {
     <DiscoveryActions key={d.version} d={d} onChanged={() => void refresh()} onBranch={() => setBranch({ type: 'discussion' })} />
     <BranchDialog id={id} origin={branch} turns={turns} onClose={() => { setBranch(null); if (location.search) history.replaceState(null, '', location.pathname); }} />
     <div className="tabs" role="tablist">{(['discussion', 'notebook', 'activity', 'files'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}</button>)}</div>
-    <div className="ws">
+    {wide && <div className="row" style={{ justifyContent: 'flex-end' }}><button className="link" aria-pressed={barHidden} onClick={() => { localStorage.setItem('dlx-nb-hidden', barHidden ? '' : '1'); setBarHidden(!barHidden); }}>{barHidden ? 'Show notebook sidebar' : 'Hide notebook sidebar'}</button></div>}
+    <div className={`ws ${barHidden && wide ? 'nobar' : ''}`}>
       <section aria-label="Discussion" hidden={tab === 'activity' || tab === 'files' || (tab === 'notebook' && window.innerWidth < 1100)}>
         <details className="card"><summary>Brief (v{snap.brief.version})</summary><pre style={{ whiteSpace: 'pre-wrap' }}>{snap.brief.original_prompt || '(file-only brief)'}</pre>
           {snap.brief.objective && <p><strong>Objective:</strong> {snap.brief.objective}</p>}
           {snap.brief.attachments.map((a) => <div key={a.id}><a href={`/api/discussions/${id}/attachments/${a.id}/download`}>{a.name}</a> <small className="muted">{a.extraction === 'native' ? 'read by agent tools' : 'text'}</small></div>)}</details>
         {!revealed && <><h2>Independent initial analysis</h2><p className="muted">Both agents work separately on the same brief. Neither sees the other until both have finished; outputs are revealed together.</p>
           <div className="pair">{(['analyst', 'explorer'] as const).map((r) => { const t = initial.filter((x) => x.role === r).at(-1); return <div key={r} className={`card role-bar-${r}`}><RoleTag role={r} provider={PROVIDER_LABEL[r]} />
-            <p className="muted" aria-live="polite">{!t ? 'waiting' : t.status === 'running' ? `working… ${(live[t.id] ?? []).length} event(s)` : t.status === 'complete' ? 'finished — waiting for reveal' : `${t.status}: ${t.error ?? ''}`}</p>
+            {t?.status === 'running' ? <LiveProgress live={live[t.id] ?? []} /> : <p className="muted" aria-live="polite">{!t ? 'waiting' : t.status === 'complete' ? 'finished — waiting for reveal' : `${t.status}: ${t.error ?? ''}`}</p>}
             {t && <ToolActivity id={id} turn={t} live={live[t.id] ?? []} />}</div>; })}</div></>}
         {revealed && turns.some((t) => t.kind === 'initial') && <p className="muted" style={{ textAlign: 'center' }}>— revealed: both initial positions were committed before either was shared —</p>}
         {stream.map((s) => s.node)}
@@ -172,8 +185,8 @@ export function Workspace({ id }: { id: string }) {
         {!['COMPLETED', 'FAILED', 'DRAFT'].includes(d.state) && <DirectionPanel key={`dir-${snap.brief.version}`} id={id} snap={snap} onDone={refresh} />}
         {cfg && !['COMPLETED', 'FAILED'].includes(d.state) && <RunSettings key={`cfg-${d.version}`} id={id} cfg={cfg} version={d.version} onDone={refresh} />}
       </section>
-      {observer}
-      {tab === 'files' && <FilesPanel id={id} />}
+      {!(barHidden && wide) && observer}
+      {tab === 'files' && <FilesPanel id={id} onJump={(tid) => { if (!tid) return; setTab('discussion'); setTimeout(() => { const el = document.getElementById(`turn-${tid}`); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 0); }} />}
       {tab === 'activity' && <section aria-label="Activity"><h2>Activity</h2>{turns.map((t) => <div key={t.id} className="card"><RoleTag role={t.role} /> <small>{t.kind} r{t.round} · {t.status}</small><ToolActivity id={id} turn={t} live={live[t.id] ?? []} /></div>)}</section>}
     </div>
     <Confirm open={confirm === 'interrupt'} title="Interrupt the running turn?" confirmLabel="Interrupt" danger onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void act('interrupt'); }}>
@@ -181,4 +194,14 @@ export function Workspace({ id }: { id: string }) {
     <Confirm open={confirm === 'end'} title="End the discussion?" confirmLabel="End and write report" danger onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void act('end'); }}>
       <p>No new debate turns start. The current turn finishes, then the Observer writes the final report within the reserved time.</p></Confirm>
   </div>;
+}
+
+/** Structured review output as a readable list instead of raw JSON (the full table is on the report page). */
+function ReviewSummary({ text }: { text: string }) {
+  type Review = { findings?: Array<{ code?: string; severity?: string; description?: string }> };
+  let r: Review | null;
+  try { r = JSON.parse(text) as Review; } catch { r = null; }
+  if (!r || !Array.isArray(r.findings)) return <div className="body"><Markdown text={text} /></div>;
+  return <div className="body">{r.findings.length ? <ul>{r.findings.map((f, i) => <li key={i}><strong>{f.severity ?? '?'}</strong> — {f.description ?? f.code}</li>)}</ul> : <p className="muted">No findings.</p>}
+    <small className="muted">Dispositions are listed on the report page.</small></div>;
 }

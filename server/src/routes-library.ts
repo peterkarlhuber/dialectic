@@ -1,5 +1,6 @@
 // V0.4 Connected Discovery routes: library (FTS, filters, saved view), favorites/tags, archive/restore,
 // confirmed deletion, reopen, branches with context preview, discovery map, backups.
+import { requireClearance } from './clearance.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Db } from './db.ts';
 import type { BlobStore } from './files.ts';
@@ -56,6 +57,7 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db, deps: Librar
   app.post('/api/discussions/:id/reopen', { schema: { params: idParam, body: { type: 'object', additionalProperties: false, required: ['expected_version', 'add_rounds', 'add_minutes'], properties: {
     expected_version: { type: 'integer', minimum: 1 }, add_rounds: { type: 'integer', minimum: 1, maximum: 20 }, add_minutes: { type: 'integer', minimum: 5, maximum: 600 } } } } },
   async (req: FastifyRequest<{ Params: { id: string }; Body: { expected_version: number; add_rounds: number; add_minutes: number } }>) => {
+    await requireClearance(deps.controller?.clearance); // A01: reopening starts new provider turns immediately
     const d = reopen(db, req.params.id, req.body); deps.controller?.kick(d.id); return { discussion: d };
   });
 

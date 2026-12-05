@@ -1,4 +1,5 @@
 // V0.3 Reviewed Synthesis (W7): AT-047..050, 053, 054, 056, 057 and T-EXPORT/T-PROVENANCE parts, FakeRunner only.
+import { TEST_CLEARANCE } from '../src/clearance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -17,20 +18,20 @@ import { transition, getDiscussion } from '../src/state.ts';
 import { enqueue } from '../src/interventions.ts';
 import { createExport } from '../src/exports.ts';
 import { listFindings, requestReportRevision } from '../src/synthesis.ts';
-import { blocks, safePath } from '../src/docexport.ts';
+import { blocks, safePath, toDocx, toPdf } from '../src/docexport.ts';
 import { startGate } from '../src/app.ts';
 import { AppError, type Db } from '../src/db.ts';
-import { tempDb, seedVerified } from './helpers.ts';
+import { tempDb, seedModels } from './helpers.ts';
 import { scripted, FakeClock } from './scripts.ts';
 
 const require = createRequire(import.meta.url);
 interface Ctx { db: Db; c: Controller; runner: FakeRunner; clock: FakeClock; id: string; store: BlobStore }
 function setup(o: { script?: (clock: FakeClock) => FakeScript; cfg?: (c: SessionConfig) => void } = {}): Ctx {
-  const { db } = tempDb(); seedVerified(db);
+  const { db } = tempDb(); seedModels(db);
   const base = mkdtempSync(join(tmpdir(), 'dlx-w7-'));
   const store = new BlobStore(join(base, 'blobs')); const clock = new FakeClock();
   const runner = new FakeRunner(o.script ? o.script(clock) : scripted(undefined, clock));
-  const c = new Controller({ db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
+  const c = new Controller({ clearance: TEST_CLEARANCE, db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, clock, perTurnCapMs: 60_000, checkpointMs: 1_000_000 });
   const d = createWithBrief(db, store, { prompt: 'Ist n²+n+41 immer prim? ✓ Grüße', language: 'de' }, [], 'owner');
   const cfg = draftConfig(db, 'quick'); cfg.observer_interval = 'final'; cfg.max_rounds = 2; o.cfg?.(cfg);
   saveConfig(db, d.id, cfg, { actor: 'owner', preset: 'quick' });
@@ -159,4 +160,16 @@ test('AT-057/T-EXPORT: ZIP research package with SHA-256 manifest, no path escap
   for (const want of ['report/report.md', 'report/report.json', 'report/report.pdf', 'report/report.docx', 'transcript.md', 'notebook.json', 'sources.json', 'reviews.json']) assert.ok(manifest.files.some((f) => f.path === want), want);
   for (const n of names) { const s = await z.file(n)!.async('string'); assert.ok(!s.includes('ghp_ABCDEFGHIJ'), `secret in ${n}`); }
   assert.equal(safePath('a/../../b', '/c'), 'a/b/c');
+});
+
+test('audit F-056: Markdown tables survive as real tables in PDF and DOCX', async () => {
+  const md = '# T\n\n| n | n²+n+41 | prime |\n|---|---:|---|\n| 39 | 1601 | yes |\n| 40 | 1681 | no (41²) |\n\nafter';
+  const b = blocks(md);
+  assert.deepEqual(b.find((x) => x.t === 'table'), { t: 'table', rows: [['n', 'n²+n+41', 'prime'], ['39', '1601', 'yes'], ['40', '1681', 'no (41²)']] });
+  assert.equal(b.at(-1)!.t, 'p');
+  const JSZip = createRequire(import.meta.url)('jszip') as typeof import('jszip');
+  const xml = await (await JSZip.loadAsync(await toDocx('T', md, '2026-01-01T00:00:00Z'))).file('word/document.xml')!.async('string');
+  assert.equal((xml.match(/<w:tr[ >]/g) ?? []).length, 3); assert.match(xml, /no \(41²\)/);
+  const pdf = await toPdf('T', md, '2026-01-01T00:00:00Z');
+  assert.ok(pdf.subarray(0, 5).toString() === '%PDF-' && pdf.length > 1000);
 });

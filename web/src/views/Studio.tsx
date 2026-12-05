@@ -28,7 +28,7 @@ export function Studio() {
     } catch (e) { setErr(e); } finally { setBusy(false); }
   };
   return <div>
-    {setup.data && !setup.data.preferences.setup_completed && <div className="banner">Finish <a {...linkProps('/setup')}>setup</a> first: check the environment, verify models and save defaults.</div>}
+    {setup.data && !setup.data.preferences.setup_completed && <div className="banner">Finish <a {...linkProps('/setup')}>setup</a> first: check the environment, import the security clearance and save defaults.</div>}
     <h1>What do you want to explore?</h1>
     <form onSubmit={(e) => { e.preventDefault(); if (canSubmit) void submit(); }}>
       <label htmlFor="prompt" className="sr-only">Your question or task</label>

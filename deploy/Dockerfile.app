@@ -22,8 +22,10 @@ COPY package.json ./
 COPY server/src ./server/src
 COPY poc/src ./poc/src
 COPY poc/config ./poc/config
-COPY poc/docker/seccomp-bwrap.json ./poc/docker/seccomp-bwrap.json
+COPY poc/docker/seccomp-bwrap.json poc/docker/apparmor-dialectic-runner ./poc/docker/
 COPY spec ./spec
+ARG DIALECTIC_VERSION=1.0.0-rc.1
+LABEL org.opencontainers.image.title="Levuvo Dialectic" org.opencontainers.image.version="${DIALECTIC_VERSION}"
 ENV NODE_ENV=production DISABLE_TELEMETRY=1
 HEALTHCHECK --interval=60s --timeout=5s CMD node -e "fetch('http://127.0.0.1:'+(process.env.DLX_PORT||8787)+'/api/health',{headers:{host:'127.0.0.1:'+(process.env.DLX_PORT||8787)}}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 ENTRYPOINT ["node", "--disable-warning=ExperimentalWarning", "server/src/main.ts"]

@@ -9,7 +9,7 @@ import { runTurn, prepareDirsAsync, reapContainers, REPO, type LiveConfig } from
 import { schemaText } from '../../poc/src/schema.ts';
 import { toStrictSchema } from '../../poc/src/strict-schema.ts';
 import type { RunnerEnv } from './setup.ts';
-import type { ProviderId } from './capabilities.ts';
+import type { ProviderId } from './models.ts';
 
 export type AgentRole = 'analyst' | 'explorer' | 'observer';
 export type OutputSchema = 'turn' | 'notebook-update' | 'report' | 'review';
@@ -42,13 +42,39 @@ export interface ProviderRunner {
   prepare(dirs: string[]): Promise<void>;
 }
 
-/** Claude tools from the owner's tool permissions; Codex tools are governed by its permission profile. */
+/**
+ * Technical enforcement of the owner's tool permissions (F-010/F-011/F-012, audit A05). Every switch maps to a
+ * mechanism outside the model's control — never to a prompt instruction:
+ *  - python:          kernel file permissions — the interpreter is executable only with the supplementary group
+ *                     dlxpython, added to the container only when enabled (both providers, every shell route).
+ *                     Claude additionally gets no Bash tool without Python.
+ *  - write_artifacts: Claude: the role workspace is bind-mounted READ-ONLY (kernel) and Write/Edit are absent;
+ *                     Codex: permission profile "dialectic_ro" — the CLI sandbox mounts the workspace read-only
+ *                     (a read-only bind mount would stop bubblewrap, which creates mount points in the workspace).
+ *  - web:             Claude: no WebSearch/WebFetch tools; Codex: web_search="disabled" for the turn. Agent shell
+ *                     commands never have network (CLI sandboxes + internal Docker network).
+ *  - read_inputs:     the original attachments are not mounted at all when disabled.
+ *  - shell:           Codex reads files through its shell; the shell tool is switched off (features.shell_tool /
+ *                     unified_exec) when Python, file writing and input reading are all disabled.
+ *  - native planning: always available (Claude TodoWrite, Codex plan tool) — no side effects (F-009).
+ */
+export interface ToolPolicy { claudeTools: string; python: boolean; workspaceReadOnly: boolean; codexShell: boolean; web: boolean }
+export function toolPolicy(t: TurnRequest['tools']): ToolPolicy {
+  return { claudeTools: claudeTools(t), python: t.python, workspaceReadOnly: !t.write_artifacts, codexShell: t.python || t.write_artifacts || t.read_inputs, web: t.web };
+}
 export function claudeTools(t: TurnRequest['tools']): string {
-  const tools = ['Read', 'Glob', 'Grep'];
-  if (t.python || t.write_artifacts) tools.push('Bash');
+  const tools = ['Read', 'Glob', 'Grep', 'TodoWrite'];
+  if (t.python) tools.push('Bash');
   if (t.write_artifacts) tools.push('Write', 'Edit');
   if (t.web) tools.push('WebSearch', 'WebFetch');
   return tools.join(',');
+}
+
+/** Copy the runner policy files under the (host-visible) data dir; these copies are mounted AND fingerprinted. */
+export function syncRuntimeConfig(dataDir: string): string {
+  const dir = join(dataDir, 'runtime-config'); mkdirSync(dir, { recursive: true });
+  for (const f of ['codex.dialectic.config.toml', 'claude.settings.json']) copyFileSync(join(REPO, 'poc', 'config', f), join(dir, f));
+  return dir;
 }
 
 export class DockerRunner implements ProviderRunner {
@@ -57,8 +83,7 @@ export class DockerRunner implements ProviderRunner {
   constructor(env: RunnerEnv, dataDir: string) {
     this.env = env; this.dataDir = dataDir;
     // Runner policy files are bind-mounted into runner containers; copy them under the (host-visible) data dir.
-    this.configDir = join(dataDir, 'runtime-config'); mkdirSync(this.configDir, { recursive: true });
-    for (const f of ['codex.dialectic.config.toml', 'claude.settings.json']) copyFileSync(join(REPO, 'poc', 'config', f), join(this.configDir, f));
+    this.configDir = syncRuntimeConfig(dataDir);
   }
   private cfg(discussionId: string): LiveConfig {
     return {
@@ -73,6 +98,7 @@ export class DockerRunner implements ProviderRunner {
   reap(): string[] { return reapContainers(); }
   async run(r: TurnRequest): Promise<TurnOutcome> {
     const cfg = this.cfg(r.discussionId);
+    const policy = toolPolicy(r.tools);
     const provider = r.provider === 'openai' ? 'codex' : 'claude';
     let outputSchemaHostPath: string | undefined; let jsonSchema: string | undefined;
     if (r.schema) {
@@ -91,7 +117,8 @@ export class DockerRunner implements ProviderRunner {
       prompt: provider === 'codex' && !r.resumeRef ? `${r.systemPrompt}\n\n---\n\n${r.prompt}` : r.prompt,
       systemPrompt: provider === 'claude' ? r.systemPrompt : undefined,
       sessionId: provider === 'claude' && !r.resumeRef ? r.newSessionId : undefined, resumeSessionId: r.resumeRef,
-      jsonSchema, outputSchemaHostPath, webSearch: r.tools.web, tools: provider === 'claude' ? claudeTools(r.tools) : undefined,
+      jsonSchema, outputSchemaHostPath, webSearch: policy.web, tools: provider === 'claude' ? policy.claudeTools : undefined,
+      python: policy.python, workspaceReadOnly: policy.workspaceReadOnly, codexShell: policy.codexShell,
       deadlineMs: r.deadlineMs, signal: r.signal,
       onEvent: (e) => { if (e.kind === 'session_ref' || e.kind === 'init') submitted = true; r.onEvent(e); },
     });

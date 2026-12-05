@@ -1,0 +1,74 @@
+# Owner acceptance guide (Peter)
+
+Your steps only, in order. Everything else is done. Each step says what it costs and what "good" looks like.
+If a step fails, stop and send the printed output (it never contains tokens).
+
+You need: your Linux server (AMD64 or ARM64) with Docker Engine ≥ 24, Docker Compose ≥ 2.20, Node.js 22, Git and
+Tailscale (signed in). Your ChatGPT and Claude subscriptions. About 60–90 minutes in total.
+
+## 1. Get the code (2 min)
+```sh
+sudo mkdir -p /srv/dialectic && sudo chown "$USER" /srv/dialectic
+git clone https://github.com/peterkarlhuber/dialectic /srv/dialectic/app && cd /srv/dialectic/app
+```
+
+## 2. Install (10–20 min, no provider call)
+```sh
+scripts/dialectic.sh install
+```
+Builds the images, loads the runner AppArmor profile (Ubuntu/Debian; asks for sudo), creates the two credential
+volumes, the private runner network and `deploy/.env` (from your Tailscale name and login).
+Good: ends with `install complete`. Running it again changes nothing.
+
+## 3. Sign in to both providers (5 min, no paid call)
+```sh
+scripts/dialectic.sh login
+```
+Official sign-ins only: Codex shows a device code for your **ChatGPT** account; Claude Code shows a link for your
+**claude.ai** account. Tokens stay in the Docker volumes; Dialectic never reads or shows them.
+Good: both sign-ins end without an error; running `login` again says "already signed in" for both.
+
+## 4. Run the proof of concept (20–40 min, ≈26 small turns on your subscriptions)
+```sh
+scripts/dialectic.sh poc
+```
+First the offline sandbox checks (must be 15× PASS), then it **asks** before starting the live gates.
+Good: P01–P10, P12, P14 show PASS; `evidence/poc/REPORT.md` is written; the P13 check shows PASS for ports,
+volumes and "no Tailscale Funnel".
+Then send the evidence back (only the JSON summaries and the report: the PoC test prompts and answers, no credentials; raw event captures stay on the server):
+```sh
+git checkout -b owner-evidence && git add -f evidence/poc/live-*/*.json evidence/poc/REPORT.md \
+  && git commit -m "Owner live evidence" && git push -u origin owner-evidence
+```
+
+## 5. Start the app (5 min)
+```sh
+scripts/dialectic.sh up
+```
+Asks once for your Dialectic passphrase (≥ 12 characters), starts the app on 127.0.0.1 only, imports the security
+clearance from your P09 evidence and publishes it inside your tailnet with Tailscale Serve (never Funnel).
+Good: `security clearance granted` and the printed `https://<host>.<tailnet>.ts.net` opens the sign-in page.
+If the clearance is refused, the message says what differs (for example: the image was rebuilt after the PoC);
+re-run step 4, then step 5.
+
+## 6. Check privacy of the server (5 min)
+1. Tailscale admin console → Access controls: only your own user may reach this machine.
+2. Reboot the server, then: `scripts/dialectic.sh status` → app healthy, clearance valid, P13 checks PASS.
+
+## 7. Real end-to-end use (20–40 min)
+In the app: **Setup → Run checks** (all green) → save defaults. Then one *Quick* discussion each in two different
+profiles (for example mathematics and research). For one of them also: send a message to one agent, End, read the
+reviewed report, export PDF and ZIP, reopen it once, and create one branch.
+Good: both reports are labelled "Reviewed by Analyst and Explorer", exports open, nothing shows "BLOCKED".
+
+## 8. Backup and restore rehearsal (10 min)
+Settings → *Create backup now*. Then follow `BACKUP_RESTORE_GUIDE.md` → "Verified restore" (restore into an empty staging
+directory and open it). Good: the restored copy shows your discussions.
+
+## 9. Decide
+* Read `RELEASE_READINESS.md` (open risks) and `KNOWN_LIMITATIONS.md`.
+* Tell Claude in the project thread: **"Abnahme erteilt"** (or what failed). Claude then records your acceptance
+  per requirement, marks live tests PASS only where your evidence shows it, and tags `v1.0.0`.
+
+Nothing in steps 1–8 sends data anywhere except to OpenAI and Anthropic through their official CLIs, and to
+websites the agents look up when you allow web access for a discussion.

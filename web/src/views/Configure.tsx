@@ -3,18 +3,16 @@ import { useEffect, useState } from 'react';
 import { get, put, post, type Snapshot, type SessionConfig } from '../api.ts';
 import { navigate, linkProps } from '../router.ts';
 import { ErrorNotice, Loading, Markdown } from '../ui.tsx';
-
-interface Cap { provider: string; model: string; effort: string; status: string }
+import { EFFORTS, ModelInput } from './Setup.tsx';
 
 export function Configure({ id }: { id: string }) {
   const [snap, setSnap] = useState<Snapshot | null>(null); const [cfg, setCfg] = useState<SessionConfig | null>(null); const [preset, setPreset] = useState<string>('balanced');
-  const [errors, setErrors] = useState<string[]>([]); const [caps, setCaps] = useState<Cap[]>([]); const [err, setErr] = useState<unknown>(); const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]); const [err, setErr] = useState<unknown>(); const [busy, setBusy] = useState(false);
   const [reviewAvailable, setReviewAvailable] = useState(false);
   useEffect(() => { void (async () => {
     try {
       const s = await get<Snapshot>(`/api/discussions/${id}`); setSnap(s);
-      const [c, p] = await Promise.all([get<{ capabilities: Cap[] }>('/api/capabilities'), get<{ review_available: boolean }>('/api/presets')]);
-      setCaps(c.capabilities.filter((x) => x.status === 'verified')); setReviewAvailable(p.review_available);
+      const p = await get<{ review_available: boolean }>('/api/presets'); setReviewAvailable(p.review_available);
       if (s.config) { setCfg(s.config.session); setPreset(s.config.preset ?? 'custom'); setErrors(s.config_errors); }
       else { const prefs = await get<{ preferences: { default_preset: string } }>('/api/preferences'); await loadPreset(prefs.preferences.default_preset, s.discussion.profile); }
     } catch (e) { setErr(e); }
@@ -28,8 +26,6 @@ export function Configure({ id }: { id: string }) {
   if (snap.discussion.state !== 'DRAFT') return <div><h1>Configuration</h1><p>This discussion has started; change limits from the workspace.</p><a {...linkProps(`/d/${id}`)}>Open workspace</a></div>;
   const set = (f: (c: SessionConfig) => void) => { const n = structuredClone(cfg); f(n); setCfg(n); setPreset('custom'); };
   const min = (ms: number) => Math.round(ms / 60_000);
-  const efforts = (prov: string, model: string) => caps.filter((c) => c.provider === prov && c.model === model).map((c) => c.effort);
-  const models = (prov: string) => [...new Set(caps.filter((c) => c.provider === prov).map((c) => c.model))];
   const save = async (): Promise<{ ok: boolean; version: number }> => {
     const r = await put<{ errors: string[]; discussion: { version: number } }>(`/api/discussions/${id}/config`, { config: cfg, preset: preset === 'custom' ? null : preset, expected_version: snap.discussion.version });
     setErrors(r.errors); setSnap({ ...snap, discussion: { ...snap.discussion, version: r.discussion.version } });
@@ -43,12 +39,11 @@ export function Configure({ id }: { id: string }) {
   const Role = ({ role }: { role: 'analyst' | 'explorer' | 'observer' }) => {
     const r = cfg.roles[role];
     return <div className={`card role-bar-${role}`}><strong className={`role-${role}`}>{role[0]!.toUpperCase() + role.slice(1)}</strong> <small className="muted">{r.provider === 'openai' ? 'Codex CLI' : 'Claude Code'}</small>
-      <div className="grid2"><div><label htmlFor={`${role}-model`}>Model</label><select id={`${role}-model`} value={r.model} onChange={(e) => set((c) => { c.roles[role].model = e.target.value; })}>
-        <option value="">—</option>{models(r.provider).map((m) => <option key={m}>{m}</option>)}</select></div>
+      <div className="grid2"><div><label htmlFor={`${role}-model`}>Model</label><ModelInput id={`${role}-model`} provider={r.provider} value={r.model} onChange={(v) => set((c) => { c.roles[role].model = v; })} /></div>
         <div><label htmlFor={`${role}-effort`}>Effort</label><select id={`${role}-effort`} value={r.effort} onChange={(e) => set((c) => { c.roles[role].effort = e.target.value; })}>
-          {[...new Set([r.effort, ...efforts(r.provider, r.model)])].map((m) => <option key={m}>{m}</option>)}</select></div></div>
+          {EFFORTS[r.provider].map((m) => <option key={m}>{m}</option>)}</select></div></div>
       {role === 'observer' && <><label htmlFor="obs-final">Final report effort</label><select id="obs-final" value={cfg.roles.observer.final_effort} onChange={(e) => set((c) => { c.roles.observer.final_effort = e.target.value; })}>
-        {[...new Set([cfg.roles.observer.final_effort, ...efforts(r.provider, r.model)])].map((m) => <option key={m}>{m}</option>)}</select></>}
+        {EFFORTS[r.provider].map((m) => <option key={m}>{m}</option>)}</select></>}
     </div>;
   };
   return <div>
@@ -76,7 +71,7 @@ export function Configure({ id }: { id: string }) {
       <Role role="analyst" /><Role role="explorer" /><Role role="observer" />
     </details>
     {errors.length > 0 && <div className="notice error" role="alert"><strong>Cannot start yet:</strong><ul>{errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
-      <a {...linkProps('/setup')}>Open setup to verify models</a></div>}
+      <a {...linkProps('/setup')}>Open setup to choose default models</a></div>}
     <ErrorNotice error={err} />
     <div className="row end"><button onClick={() => save().catch(setErr)}>Save</button><button className="primary" disabled={busy} onClick={start}>{busy ? 'Starting…' : 'Start discussion'}</button></div>
   </div>;

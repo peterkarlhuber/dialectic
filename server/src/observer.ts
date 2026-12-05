@@ -49,7 +49,7 @@ export function refErrors(db: Db, discussionId: string, refs: Ref[], throughSeq:
       const n = Number(r.id);
       if (!Number.isInteger(n) || n < 1 || n > throughSeq || !db.prepare('SELECT 1 FROM event WHERE discussion_id = ? AND seq = ?').get(discussionId, n)) errs.push(`event ${r.id} is outside the watermark`);
     } else if (r.kind === 'brief') {
-      const v = Number(String(r.id).replace(/^brief[:-]?v?/i, '') || r.revision || 1);
+      const v = Number(String(r.id).replace(/^(brief[:-]?)?v?/i, '') || r.revision || 1);
       if (!db.prepare('SELECT 1 FROM brief WHERE discussion_id = ? AND version = ?').get(discussionId, v)) errs.push(`brief ${r.id} does not exist`);
     } else if (r.kind === 'knowledge') {
       if (!nb.items.some((i) => i.id === r.id) && !newIds.has(r.id)) errs.push(`knowledge item ${r.id} does not exist`);
@@ -89,6 +89,7 @@ export function applyNotebookUpdate(db: Db, discussionId: string, u: NotebookUpd
         if (c.item_id) seen.add(c.item_id);
       }
       if (!c.reason.trim()) errs.push(`change ${i}: reason required`);
+      if (!c.refs.length && !c.positions.some((p) => p.refs.length)) errs.push(`change ${i}: at least one reference to a turn, source, artifact or item is required (F-027)`);
     }
     const newIds = new Set(allocated);
     for (const c of u.changes) errs.push(...refErrors(db, discussionId, [...c.refs, ...c.positions.flatMap((p) => p.refs)], u.through_seq, cur, newIds));
@@ -115,6 +116,13 @@ export function applyNotebookUpdate(db: Db, discussionId: string, u: NotebookUpd
   });
 }
 
+/** Debate contributions, owner instructions or brief changes after the notebook's watermark. Bookkeeping events
+ * (the Observer's own turn, state changes, controller notes) are not new material. */
+function hasNewMaterial(db: Db, discussionId: string, throughSeq: number): boolean {
+  return !!db.prepare(`SELECT 1 FROM event WHERE discussion_id = ? AND seq > ? AND (
+    (kind IN ('turn_completed','turn_partial') AND actor != 'observer') OR kind IN ('intervention_queued','brief_revised','files_attached')) LIMIT 1`).get(discussionId, throughSeq);
+}
+
 function committedTurns(c: Controller, d: DiscussionRow) { return c.committed(d.id, d.epoch); }
 
 /** Run one Observer notebook update at the current committed watermark (serial; counts against the budget). */
@@ -122,7 +130,7 @@ export async function notebookUpdate(c: Controller, d: DiscussionRow, cfg: Store
   const db = c.db;
   const watermark = seqBounds(db, d.id).max;
   const nb = latestNotebook(db, d.id);
-  if (nb.through_seq >= watermark) return true;
+  if (!hasNewMaterial(db, d.id, nb.through_seq)) return true; // F-043: nothing new to document → no extra Observer turn
   const deadline = debateTurnDeadlineMs(c.budget(cfg.session), c.usage(d.id), c.perTurnCapMs);
   if (deadline <= 0) { appendEvent(db, d.id, 'notebook_stale', 'controller', { reason: 'no budget before final reserve', covered_through: nb.through_seq, trigger }); return false; }
   const brief = getBrief(db, d.id, d.brief_version);
@@ -190,7 +198,7 @@ export const observerHooks: ControllerHooks = {
   async reportRevision(c, d, cfg, job) { return runReportRevision(c, d, cfg, job); },
   async finalize(c, d, cfg) {
     const nb = latestNotebook(c.db, d.id);
-    if (nb.through_seq < seqBounds(c.db, d.id).max) await notebookUpdate(c, d, cfg, 'final reconciliation');
+    await notebookUpdate(c, d, cfg, 'final reconciliation'); // no-op when nothing new since the last notebook
     if (getDiscussion(c.db, d.id).state !== 'FINALIZING') return false;
     return finalize(c, getDiscussion(c.db, d.id), cfg);
   },

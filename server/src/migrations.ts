@@ -341,4 +341,15 @@ export const MIGRATIONS: string[] = [
   ) STRICT;
   CREATE INDEX branch_parent ON branch(parent_id);
   `,
+  /* v9 — 1.0.0-rc.1: persistent security clearance log (audit A01). The capability table is dropped: model and effort
+     are passed unchanged to the official CLIs, which decide support (owner decision 2026-12-05). */
+  `
+  CREATE TABLE security_clearance (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    action TEXT NOT NULL CHECK (action IN ('grant','revoke')),
+    json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  ) STRICT;
+  DROP TABLE capability;
+  `,
 ];

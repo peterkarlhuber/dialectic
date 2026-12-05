@@ -1,30 +1,30 @@
 # Development status
 
-_Last updated: 2026-12-05 (session: Claude Code Web, Opus 5.5). Update this file at the end of every session._
+_Last updated: 2026-12-05, final engineering audit (session: Claude Code Web, Opus 5.5). Update this file at the end of every session._
 
 | Item | Value |
 |---|---|
-| Current phase | **V1.0 code complete (unreleased)** — all owner-dependent gates pending (live PoC, target deployment, real E2E, sign-offs) |
-| Current release version | none released; code at 1.0.0-dev (no release before live gates pass) |
-| Last completed work packages | P0-A..C (offline parts), W1–W9 (server, brief/config, controller, observer/report/export, web UI, deploy, guides, Living Knowledge, reviewed synthesis + document exports, connected discovery, V1.0 hardening) |
-| In progress | nothing in code; waiting for owner-run gates (deferred by owner) |
-| Last stable commit | see `git log` on branch `claude/project-thread-xrwafd` (evidence JSON records the exact SHA) |
-| Requirements implemented / verified | 0 / 84 VERIFIED; 84 IMPLEMENTED (none VERIFIED: verification needs real-provider evidence on the target) (see REQUIREMENTS_TRACEABILITY.json) |
-| Failing tests | none (`npm test` 128/128, `npm run test:ui` 1/1 T-UX, `npm run typecheck` clean; all offline / fake provider) |
+| Current phase | **1.0.0-rc.1 release candidate (unreleased)** — final engineering audit done; all owner-dependent gates pending |
+| Current release version | none released; code at **1.0.0-rc.1** (no 1.0.0 before the owner live gates and acceptance) |
+| Last completed work | Final engineering audit: A01–A07, 4-agent requirement/security review, all HIGH/MEDIUM fixed, CI, `scripts/dialectic.sh`, docs |
+| In progress | nothing in code; waiting for the owner steps in OWNER_ACCEPTANCE_GUIDE.md |
+| Last stable commit | `main` after the final-audit PR (evidence JSON records the exact SHA) |
+| Requirements | 83 IMPLEMENTED / 1 PARTIAL (F-031); offline PASS 84; live PASS 0 (58 NOT_RUN, 26 NOT_REQUIRED); acceptance PENDING 84 |
+| Failing tests | none (`npm test` 140/140, `npm run test:ui` 1/1, sandbox-test 15/15, typecheck clean, CI 3/3 green) |
 
 ## PoC gate status (details: `evidence/poc/REPORT.md`)
 * Live (real provider): **NOT_RUN** for P01–P10, P12, P14 (owner credentials + authorization required). P11 executed
   with real CLIs against empty credential volumes: auth/preflight checks PASS, quota part NOT_RUN → gate NOT_RUN.
-* P13: BLOCKED here (needs target host + Tailscale) → `scripts/p13-deploy-check.sh`.
-* Offline evidence PASS for P02, P07–P12; sandbox evidence PASS for P09 (dev environment, AMD64).
+* P13: NOT_RUN (needs target host + Tailscale) → `scripts/dialectic.sh status`.
+* Offline evidence PASS for P02, P07–P12; sandbox evidence PASS for P09 (dev environment AMD64, and every CI run on
+  Ubuntu 24.04 with the runner AppArmor profile).
 
 ## Pending owner actions / sign-offs
 1. ~~Terms acknowledgement~~ — **accepted by owner 2026-12-05** (project thread): automated personal use of own
    ChatGPT and Claude subscriptions via the unmodified official CLIs (docs/ANALYSIS.md §2.1). Owner also authorized
    Claude to push and merge.
-2. **Run Phase 0 live on the target server** (`poc/README.md`): `scripts/poc-owner-setup.sh`, then
-   `DIALECTIC_LIVE=1 npm run poc -- live-test --all --i-authorize-live-calls` (≈26 small turns on your subscriptions),
-   `npm run poc -- report`, `scripts/p13-deploy-check.sh`; push or send back `evidence/poc/`.
+2. **Everything in `OWNER_ACCEPTANCE_GUIDE.md`** (install, login, live PoC ≈26 small subscription turns, start with
+   security clearance, privacy check, real use, restore rehearsal, decision).
 3. **M0 acceptance** after reviewing the report.
 4. Later at M1: accept the interim *direct, not reviewed* report in V0.1 (spec conflict C3).
 
@@ -85,19 +85,26 @@ empty staging (`npm run server -- restore <backup> <staging>`). FakeRunner tests
 System status page (F-083), profile validation, AT-003/AT-019 tests, 30-round long-run test, secret scan + dependency
 audit (clean), independent review of V0.2–V0.4 code with 8 findings fixed (SECURITY_REPORT.md "V1.0").
 
-## V1.0 release checklist (all owner-dependent, in this order)
-1. Phase 0 live gates on the target (`poc/README.md`), then M0 acceptance.
-2. Deploy on the target (`DEPLOYMENT_GUIDE.md`, `scripts/p13-deploy-check.sh`), run Setup checks until all verified,
-   verify the model/effort pairs you want (one tiny real call each).
-3. Real-provider end-to-end runs: one Quick discussion per profile family incl. review, reopen and branch; record
-   evidence (`npm run poc -- report`) — only then may requirements move to VERIFIED.
-4. Restore rehearsal on the target (`BACKUP_RESTORE_GUIDE.md`).
-5. Owner release approval (M1…M5 sign-offs) → tag v1.0.0.
+## Owner decision 2026-12-05 13:54: simplify models, minimal own code
+No own model/effort verification: the chosen values go unchanged to the CLI, its errors are shown, nothing is
+substituted. Standing principle: as little own code and abstraction as possible, native CLI features first, no
+redundant checks; keep all approved features, security and the PoC. (Replaces the per-model verification requirement.)
+
+## Final engineering audit — 2026-12-05 (1.0.0-rc.1)
+External audit A01–A07 fixed (FINAL_ENGINEERING_AUDIT.md). Four review agents verified F-001–F-084 one by one and the
+security model; 1 HIGH + 13 MEDIUM fixed with regression tests; CI added and green; it also found that Docker's
+AppArmor profile blocks the CLI sandboxes on Ubuntu hosts (fixed with `poc/docker/apparmor-dialectic-runner`).
+Release blockers and residual risks: RELEASE_READINESS.md.
+
+## Release checklist (owner, in this order)
+OWNER_ACCEPTANCE_GUIDE.md steps 1–9. After "Abnahme erteilt": record acceptance and live results per requirement in
+REQUIREMENTS_TRACEABILITY.json (live PASS only with `evidence/poc/live-*`), regenerate the verification report, set
+the version to 1.0.0, tag `v1.0.0`.
 
 ## Next concrete tasks
-1. Owner: the release checklist above. Code: fix whatever the live gates reveal (adapter event shapes, Codex model
-   echo, effort flags on resume, quota/auth classification).
-2. Owner (later): live gates, deployment on target, real-provider E2E; replace synthetic Codex fixtures (P07).
+1. Owner: OWNER_ACCEPTANCE_GUIDE.md.
+2. Code, after the live run: fix whatever the live gates reveal (event shapes, resume, effort flags, source events,
+   quota/auth classification); re-run P09 and re-import the clearance after any runner change.
 
 ## Key decisions
 ADR-0001 runner isolation · ADR-0002 egress proxy · ADR-0003 runtime stack. Plan: `IMPLEMENTATION_PLAN.md`.

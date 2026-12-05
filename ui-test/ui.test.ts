@@ -11,7 +11,9 @@ let chromium: { launch: () => Promise<any> } | undefined; // eslint-disable-line
 try { chromium = require('playwright').chromium; } catch { try { chromium = require('/opt/node-tools/node_modules/playwright').chromium; } catch { chromium = undefined; } }
 const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
-test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe), reconnect', { skip: !chromium && 'Playwright not installed (BLOCKED, not PASS)', timeout: 120_000 }, async () => {
+// In CI a missing browser is a FAILURE, never a skip (audit A06). Screenshots: set DLX_SCREENSHOT_DIR.
+const shots = process.env.DLX_SCREENSHOT_DIR;
+test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe), reconnect', { skip: !chromium && !process.env.CI && 'Playwright not installed (BLOCKED, not PASS)', timeout: 180_000 }, async () => {
   const srv = await startUiServer(0, 150);
   const browser = await chromium!.launch();
   try {
@@ -37,6 +39,11 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     const msgs = await page.$$eval('article.msg', (a: Element[]) => a.map((x) => x.getAttribute('aria-label')));
     assert.equal(new Set(msgs).size, msgs.length, 'no duplicated messages after reconnect');
     const discussionUrl = page.url();
+    // F-075: dangerous HTML/URLs in agent Markdown are removed (no handlers, no javascript: links, no script ran)
+    await page.waitForSelector('text=XSS-PROBE');
+    assert.deepEqual(await page.evaluate(() => ({ xss: (window as unknown as { __xss?: number }).__xss ?? null, handlers: document.querySelectorAll('[onerror],[onclick],[onload]').length,
+      jsLinks: [...document.querySelectorAll('a')].filter((a) => /^\s*javascript:/i.test(a.getAttribute('href') ?? '')).length, scripts: document.querySelectorAll('.body script, .msg script').length })),
+      { xss: null, handlers: 0, jsLinks: 0, scripts: 0 });
     // V0.2: notebook categories, pin, history; files tab with versioned artifacts and preview
     await page.goto(`${discussionUrl}/notebook`); await page.waitForSelector('h2:has-text("Conjectures")');
     await page.click('article#K1 button:has-text("Pin")'); await page.waitForSelector('article#K1 button:has-text("Unpin")');
@@ -45,6 +52,9 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     await page.goto(`${discussionUrl}/reports/2`); await page.waitForSelector('text=Independent review findings'); await page.waitForSelector('text=Research package');
     await page.goto(discussionUrl); await page.click('button[role="tab"]:has-text("Files")');
     await page.waitForSelector('text=check.py'); await page.click('li:has-text("check.py") >> nth=0 >> button:has-text("Preview")'); await page.waitForSelector('pre.preview');
+    // F-077: "jump to originating turn" switches to the discussion and focuses that turn
+    await page.click('li:has-text("check.py") >> nth=0 >> button:has-text("Turn")');
+    await page.waitForFunction(() => document.activeElement?.id.startsWith('turn-') && (document.activeElement as HTMLElement).offsetParent !== null);
     // V0.4: full-text search with highlighted hit, favorite, tags, branch from a notebook item with previewed context, map, reopen
     await page.goto(`${srv.url}/library`); await page.fill('#lq', 'irrational'); await page.waitForSelector('mark:has-text("irrational")');
     await page.click('button[aria-label^="Add"][aria-label$="to favorites"]'); await page.waitForSelector('button[aria-pressed="true"]:has-text("★")');
@@ -53,17 +63,22 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     await page.waitForSelector('dialog[open] >> text=Branch into a new discussion'); await page.click('dialog[open] button:has-text("Preview context")');
     await page.waitForSelector('dialog[open] [aria-label="Context preview"] >> text=immutable snapshot'); await page.click('dialog[open] button:has-text("Create branch")');
     await page.waitForSelector('text=Configure discussion'); const branchUrl = page.url().replace(/\/config$/, '');
-    await page.goto(`${srv.url}/library`); await page.click('button[role="tab"]:has-text("Map")'); await page.waitForSelector('[role="tree"] [role="group"] >> text=/Branch:/');
+    await page.goto(`${srv.url}/library`); await page.click('button[role="tab"]:has-text("Map")'); await page.waitForSelector('ul.tree ul >> text=/Branch:/');
     await page.goto(discussionUrl); await page.click('button:has-text("Reopen…")'); await page.waitForSelector('dialog[open] >> text=Reopen this completed discussion');
     await page.keyboard.press('Escape'); await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
     await page.goto(`${srv.url}/status`); await page.waitForSelector('h2:has-text("Providers")'); await page.waitForSelector('text=Setup checks have not been run');
     await page.goto(`${srv.url}/settings`); await page.click('button:has-text("Create backup now")'); await page.waitForSelector('text=/Backup backup-.* created/');
-    for (const theme of ['light', 'dark']) {
-      await page.evaluate((t: string) => { document.documentElement.dataset.theme = t; }, theme);
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme }); // owner theme is "system" → the app follows the OS scheme
       for (const width of [320, 375, 768, 1440]) {
         await page.setViewportSize({ width, height: 800 });
         for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/1`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/settings`, `${srv.url}/library`, `${branchUrl}/config`, `${srv.url}/status`]) {
-          await page.goto(path); await page.evaluate((t: string) => { document.documentElement.dataset.theme = t; }, theme); await page.waitForTimeout(150);
+          await page.goto(path); await page.waitForTimeout(150);
+          assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), theme, `theme ${theme} applied on ${path}`);
+          if (shots && (width === 375 || width === 1440)) {
+            const name = path.replace(srv.url, '').replace(/\/[0-9a-f-]{36}/g, '/discussion').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'studio';
+            await page.screenshot({ path: `${shots}/${width === 375 ? 'mobile' : 'desktop'}-${theme}-${name}.png`, fullPage: true });
+          }
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           assert.ok(overflow <= 0, `horizontal overflow ${overflow}px at ${width}px on ${path} (${theme})`);
         }
@@ -71,12 +86,14 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
     }
     // automated accessibility check (WCAG 2.x A/AA rules) on the main views
     await page.setViewportSize({ width: 1440, height: 900 });
-    for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/setup`, `${srv.url}/library`, `${srv.url}/settings`, `${srv.url}/status`]) {
-      await page.goto(path); await page.waitForTimeout(250);
+    for (const theme of ['light', 'dark'] as const) for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/setup`, `${srv.url}/library`, `${srv.url}/library#map`, `${srv.url}/settings`, `${srv.url}/status`]) {
+      await page.emulateMedia({ colorScheme: theme }); await page.goto(path);
+      if (path.endsWith('#map')) await page.click('[role="tab"]:has-text("Map")');
+      await page.waitForTimeout(250);
       await page.evaluate(axeSource); // evaluate bypasses CSP by design of the devtools protocol; the app itself allows no inline script
       const res = await page.evaluate(async () => (window as unknown as { axe: { run: (c: unknown, o: unknown) => Promise<{ violations: Array<{ id: string; impact: string; nodes: unknown[] }> }> } }).axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } }));
       const serious = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-      assert.deepEqual(serious.map((v) => `${v.id} (${v.nodes.length})`), [], `axe violations on ${path}`);
+      assert.deepEqual(serious.map((v) => `${v.id} (${v.nodes.length})`), [], `axe violations on ${path} (${theme})`);
     }
     // reduced motion honoured (no CSS animations), skip link and focus visible
     await page.emulateMedia({ reducedMotion: 'reduce' });

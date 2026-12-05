@@ -3,13 +3,13 @@
 // created before submission; ambiguous outcomes become UNKNOWN and are never repeated automatically.
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { type Db, tx, now, AppError } from './db.ts';
-import { getDiscussion, transition, busyGate, type DiscussionRow, type State } from './state.ts';
+import { getDiscussion, transition, busyGate, dropQueuedRefresh, type DiscussionRow, type State } from './state.ts';
 import { appendEvent } from './events.ts';
 import { getBrief } from './brief.ts';
 import { getConfig, type StoredConfig, type SessionConfig } from './config.ts';
 import { getPrompt, composePrompt, type Profile } from './prompts.ts';
 import { getPreferences } from './preferences.ts';
-import { claimForTurn, markDelivered, markUnknown, releaseClaims, recoverClaims, type Intervention } from './interventions.ts';
+import { claimForTurn, markDelivered, markUnknown, releaseClaims, recoverClaims, targetedDelivered, type Intervention } from './interventions.ts';
 import { initialPrompt, debatePrompt, languageLine, transcript, type CommittedTurn } from './context.ts';
 import { Workspaces } from './workspace.ts';
 import { specErrors } from './validate.ts';
@@ -21,6 +21,7 @@ import { sanitize, sanitizeValue } from '../../poc/src/redact.ts';
 import type { NormalizedEvent, TurnResult } from '../../poc/src/events.ts';
 import type { BlobStore } from './files.ts';
 import type { ProviderRunner, AgentRole, OutputSchema } from './providers.ts';
+import { ClearanceRequired, requireClearance, type ClearanceGuard } from './clearance.ts';
 
 export interface Clock { now(): number }
 export const monotonic: Clock = { now: () => performance.now() };
@@ -37,13 +38,15 @@ export interface ControllerHooks {
   reportRevision?(c: Controller, d: DiscussionRow, cfg: StoredConfig, job: { id: string; payload_json: string }): Promise<boolean>;
 }
 
-export interface ControllerDeps { db: Db; runner: ProviderRunner; store: BlobStore; workspaces: Workspaces; clock?: Clock; perTurnCapMs?: number; hooks?: ControllerHooks; checkpointMs?: number }
+export interface ControllerDeps { db: Db; runner: ProviderRunner; store: BlobStore; workspaces: Workspaces; clock?: Clock; perTurnCapMs?: number; hooks?: ControllerHooks; checkpointMs?: number;
+  /** Production security clearance (A01). Missing → every provider turn is refused (fail closed). */
+  clearance?: ClearanceGuard }
 
 const RUNNING_STATES: State[] = ['PREFLIGHT', 'INITIAL', 'REVEAL', 'DEBATE', 'PAUSING', 'INTERRUPTING', 'FINALIZING'];
 export interface TurnRow extends CommittedTurn { epoch: number; session_id: string | null; error: string | null; started_at: string; active_ms: number }
 
 export class Controller {
-  db: Db; runner: ProviderRunner; store: BlobStore; ws: Workspaces; clock: Clock; perTurnCapMs: number; hooks: ControllerHooks; checkpointMs: number;
+  db: Db; runner: ProviderRunner; store: BlobStore; ws: Workspaces; clock: Clock; perTurnCapMs: number; hooks: ControllerHooks; checkpointMs: number; clearance: ClearanceGuard | undefined;
   private loops = new Map<string, Promise<void>>();
   private again = new Set<string>();
   private aborts = new Map<string, Set<AbortController>>();
@@ -52,6 +55,7 @@ export class Controller {
   constructor(d: ControllerDeps) {
     this.db = d.db; this.runner = d.runner; this.store = d.store; this.ws = d.workspaces;
     this.clock = d.clock ?? monotonic; this.perTurnCapMs = d.perTurnCapMs ?? 20 * 60_000; this.hooks = d.hooks ?? {}; this.checkpointMs = d.checkpointMs ?? 10_000;
+    this.clearance = d.clearance;
   }
 
   // ---------------------------------------------------------------- scheduling
@@ -81,9 +85,9 @@ export class Controller {
 
   private fail(id: string, e: Error): void {
     try {
-      appendEvent(this.db, id, 'controller_error', 'controller', { message: sanitize(e.message, 2000) });
+      appendEvent(this.db, id, 'controller_error', 'controller', { message: sanitize(e.message, 2000), code: e instanceof ClearanceRequired ? e.code : undefined });
       const d = getDiscussion(this.db, id);
-      if (['PREFLIGHT', 'INITIAL', 'REVEAL', 'DEBATE', 'PAUSING', 'PAUSED', 'FINALIZING'].includes(d.state)) this.block(id, `internal error: ${e.message}`);
+      if (['PREFLIGHT', 'INITIAL', 'REVEAL', 'DEBATE', 'PAUSING', 'PAUSED', 'FINALIZING'].includes(d.state)) this.block(id, e instanceof ClearanceRequired ? e.message : `internal error: ${e.message}`);
     } catch { /* journal unavailable: nothing more we can do safely */ }
   }
 
@@ -107,6 +111,10 @@ export class Controller {
     for (const j of jobs) {
       this.db.prepare("UPDATE job SET state = 'failed', updated_at = ? WHERE id = ?").run(now(), j.id);
       appendEvent(this.db, j.discussion_id, 'job_failed', 'controller', { job_id: j.id, kind: j.kind, reason: 'server restarted while the job was running' });
+    }
+    // Queued refreshes of discussions that can no longer run them would otherwise wait (and block others) forever.
+    for (const q of this.db.prepare("SELECT DISTINCT j.discussion_id AS id, d.state FROM job j JOIN discussion d ON d.id = j.discussion_id WHERE j.kind = 'notebook_refresh' AND j.state = 'queued' AND (d.state NOT IN ('INITIAL','REVEAL','DEBATE','PAUSING','PAUSED','INTERRUPTING') OR d.archived_at IS NOT NULL)").all() as Array<{ id: string; state: string }>) {
+      tx(this.db, () => dropQueuedRefresh(this.db, q.id, q.state));
     }
     const live = this.db.prepare(`SELECT id, state FROM discussion WHERE state IN (${RUNNING_STATES.map(() => '?').join(',')})`).all(...RUNNING_STATES) as Array<{ id: string; state: State }>;
     for (const d of live) {
@@ -256,6 +264,8 @@ export class Controller {
   async runAgentTurn(o: { d: DiscussionRow; cfg: StoredConfig; role: AgentRole; round: number; kind: string; prompt: (turnId: string, claimed: Intervention[]) => string;
     schema: OutputSchema | null; deadlineMs: number; published: boolean; claimInterventions: boolean; resume?: boolean; effortOverride?: string }): Promise<TurnRow> {
     const { d, cfg, role } = o;
+    // A01: checked BEFORE the turn row exists, so a refusal is never mistaken for an UNKNOWN provider outcome.
+    await requireClearance(this.clearance);
     const rc = cfg.session.roles[role];
     const turnId = randomUUID();
     const session = this.ensureSession(d, role, rc.provider);
@@ -289,12 +299,20 @@ export class Controller {
         onEvent: (e) => this.journalProviderEvent(d.id, role, turnId, e),
       });
     } catch (e) {
-      outcome = { result: { status: 'unknown', reason: 'unknown', detail: `runner error: ${(e as Error).message}` }, submitted: true };
+      // A refusal before submission (clearance revoked/stale between the two checks) is a clean failure, not UNKNOWN.
+      outcome = e instanceof ClearanceRequired ? { result: { status: 'failed', reason: 'policy', detail: e.message }, submitted: false }
+        : { result: { status: 'unknown', reason: 'unknown', detail: `runner error: ${(e as Error).message}` }, submitted: true };
     } finally {
       this.aborts.get(d.id)?.delete(ac);
     }
     const elapsed = Math.round(this.clock.now() - t0);
     const row = this.commitOutcome(d, role, turnId, session.id, outcome.result, outcome.submitted, o.schema, elapsed);
+    // F-013: a resumed turn that failed for a session-level reason (not login/quota/policy/model/user) drops the native
+    // session, so the next attempt rebuilds the context transparently from the transcript instead of retrying a dead session.
+    if (resumeRef && row.status === 'failed' && ['process', 'invalid_output', 'unknown', 'not_installed'].includes(outcome.result.reason)) {
+      this.db.prepare("UPDATE agent_session SET native_ref = NULL, continuity = 'reconstructed' WHERE id = ?").run(session.id);
+      appendEvent(this.db, d.id, 'session_reset', 'controller', { role, turn_id: turnId, reason: 'native resume failed; next turn reconstructs from the transcript' }, turnId);
+    }
     if (role !== 'observer' && (row.status === 'complete' || row.status === 'partial')) {
       try { registerSources(this.db, d.id, turnId, role, row.output); } catch (e) { appendEvent(this.db, d.id, 'controller_error', 'controller', { message: `source registration: ${sanitize((e as Error).message, 500)}` }, turnId); }
     }
@@ -306,7 +324,7 @@ export class Controller {
     if (s) return s;
     const id = randomUUID();
     this.db.prepare('INSERT INTO agent_session (id, discussion_id, epoch, role, provider, workspace_id, capability_snapshot, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, d.id, d.epoch, role, provider, `e${d.epoch}/${role}`, JSON.stringify(getConfig(this.db, d.id)?.capabilities ?? {}), now());
+      .run(id, d.id, d.epoch, role, provider, `e${d.epoch}/${role}`, JSON.stringify({ model: getConfig(this.db, d.id)?.session.roles[role].model ?? null }), now());
     return { id, native_ref: null };
   }
 
@@ -364,7 +382,9 @@ export class Controller {
     const meta = JSON.parse(t.metadata_json ?? '{}') as { reason?: string };
     const d = getDiscussion(this.db, id);
     if (d.state === 'INTERRUPTING' || d.state === 'PAUSING' || d.state === 'FINALIZING') return; // user action wins; step handles it
-    const why = meta.reason === 'auth' ? 'provider login missing or expired — sign in again on the server (official CLI login), then resume'
+    const why = meta.reason === 'policy' ? `refused before submission: ${t.error ?? 'security policy'}`
+      : meta.reason === 'unsupported_model' ? `the CLI rejected the configured model or effort (${t.error ?? ''}) — choose another one in the run settings, then resume`
+      : meta.reason === 'auth' ? 'provider login missing or expired — sign in again on the server (official CLI login), then resume'
       : meta.reason === 'quota' ? 'provider usage limit reached — resume when your subscription quota is available'
       : meta.reason === 'timeout' ? 'turn reached its time limit'
       : t.status === 'unknown' ? 'provider outcome unknown — review, then resume with acknowledgement to allow a new attempt'
@@ -470,7 +490,8 @@ export class Controller {
         if (sequentialInitial && role === 'analyst') return initialPrompt({ role, brief, inputs, language: lang, marker });
         if (sequentialInitial && role === 'explorer') return initialPrompt({ role, brief, inputs, language: lang, marker, sequentialPeer: newPeer[newPeer.length - 1] });
         const transcriptPath = canResume ? undefined : this.ws.writeContext(d.id, d.epoch, role, 'transcript.md', transcript(brief, committed, marker));
-        return debatePrompt({ role, round, brief, inputs, language: lang, marker, resumed: canResume, newPeerTurns: canResume ? newPeer : newPeer.slice(-2), interventions: claimed, transcriptPath, briefChanged: d.brief_version !== lastBriefSeen,
+        return debatePrompt({ role, round, brief, inputs, language: lang, marker, resumed: canResume, newPeerTurns: canResume ? newPeer : newPeer.slice(-2), interventions: claimed, transcriptPath,
+          peerInterventions: targetedDelivered(this.db, (canResume ? newPeer : newPeer.slice(-2)).map((x) => x.id)), briefChanged: d.brief_version !== lastBriefSeen,
           continuityNotice: change?.notice });
       } }));
     if (t.status !== 'complete') { this.afterFailure(d.id, t); return true; }

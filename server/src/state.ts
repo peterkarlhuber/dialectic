@@ -77,8 +77,19 @@ export function transition(db: Db, id: string, action: Action, o: { actor: strin
     db.prepare('UPDATE discussion SET state = ?, resume_state = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?')
       .run(to, resume, now(), id, d.version);
     appendEvent(db, id, 'state_changed', o.actor, { action, from: d.state, to, reason: o.reason ?? null });
+    if (['FINALIZING', 'COMPLETED', 'BLOCKED', 'FAILED'].includes(to)) dropQueuedRefresh(db, id, to);
     return getDiscussion(db, id);
   });
+}
+
+/** A queued notebook refresh only runs in DEBATE/PAUSED; leaving those for good makes it obsolete (the final
+ * reconciliation covers ending). Dropping it keeps it from waiting forever and from blocking other discussions. */
+export function dropQueuedRefresh(db: Db, id: string, state: string): void {
+  const jobs = db.prepare("SELECT id FROM job WHERE discussion_id = ? AND kind = 'notebook_refresh' AND state = 'queued'").all(id) as Array<{ id: string }>;
+  for (const j of jobs) {
+    db.prepare("UPDATE job SET state = 'failed', updated_at = ? WHERE id = ?").run(now(), j.id);
+    appendEvent(db, id, 'job_failed', 'controller', { job_id: j.id, kind: 'notebook_refresh', reason: `discussion moved to ${state}; request a new refresh if still needed` });
+  }
 }
 
 /**

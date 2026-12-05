@@ -1,17 +1,25 @@
-// Smart setup (UJ-02, F-070..072): environment checks, verified model capabilities, saved defaults.
+// Smart setup (UJ-02, F-070..072): environment checks and saved defaults. Model and effort are passed unchanged to the
+// official CLIs, which decide support (owner decision 2026-12-05) — there is no separate verification step.
 import { useState } from 'react';
-import { get, post, del, patch } from '../api.ts';
-import { ErrorNotice, Loading, useLoad, Confirm } from '../ui.tsx';
+import { get, post, patch } from '../api.ts';
+import { ErrorNotice, Loading, useLoad } from '../ui.tsx';
 import { navigate } from '../router.ts';
 import { applyTheme } from '../App.tsx';
 
 interface Check { id: string; label: string; status: 'verified' | 'unknown' | 'fail'; detail: string; action: string | null }
-interface Cap { provider: 'openai' | 'anthropic'; model: string; effort: string; status: string; cli_version: string | null; checked_at: string; detail: string | null }
 export interface Prefs { theme: 'light' | 'dark' | 'system'; discussion_language: string; default_preset: string; default_profile: string; mode: string; initial_mode: string;
   roles: { analyst: { model: string; effort: string }; explorer: { model: string; effort: string }; observer: { provider: 'openai' | 'anthropic'; model: string; effort: string; final_effort: string } };
   tools: { web: boolean; read_inputs: boolean; python: boolean; write_artifacts: boolean }; setup_completed: boolean }
 
-const EFFORTS = { openai: ['minimal', 'low', 'medium', 'high', 'xhigh'], anthropic: ['low', 'medium', 'high', 'xhigh', 'max'] };
+/** Effort values accepted by the pinned CLIs (mirrors server/src/models.ts). */
+export const EFFORTS: Record<'openai' | 'anthropic', string[]> = { openai: ['minimal', 'low', 'medium', 'high', 'xhigh'], anthropic: ['low', 'medium', 'high', 'xhigh', 'max'] };
+export const MODEL_HINTS: Record<'openai' | 'anthropic', string[]> = { openai: [], anthropic: ['opus', 'sonnet', 'haiku'] };
+
+/** Model id as accepted by the CLI (free text with suggestions). */
+export function ModelInput({ id, provider, value, onChange }: { id: string; provider: 'openai' | 'anthropic'; value: string; onChange: (v: string) => void }) {
+  return <><input id={id} list={`${id}-list`} value={value} onChange={(e) => onChange(e.target.value.trim())} placeholder={provider === 'openai' ? 'Codex model id' : 'e.g. opus, sonnet'} autoComplete="off" spellCheck={false} />
+    <datalist id={`${id}-list`}>{MODEL_HINTS[provider].map((m) => <option key={m} value={m} />)}</datalist></>;
+}
 const PROVIDER = { openai: 'OpenAI · Codex CLI', anthropic: 'Anthropic · Claude Code' };
 
 export function Checks() {
@@ -31,64 +39,26 @@ export function Checks() {
   </section>;
 }
 
-export function Capabilities() {
-  const caps = useLoad(() => get<{ capabilities: Cap[] }>('/api/capabilities'), []);
-  const [form, setForm] = useState<{ provider: 'openai' | 'anthropic'; model: string; effort: string }>({ provider: 'openai', model: '', effort: 'high' });
-  const [err, setErr] = useState<unknown>(); const [verify, setVerify] = useState<Cap | null>(null); const [busy, setBusy] = useState<string | null>(null);
-  const key = (c: { provider: string; model: string; effort: string }) => `${c.provider}/${c.model}/${c.effort}`;
-  return <section aria-labelledby="caps-h">
-    <h2 id="caps-h">2 · Models and effort levels</h2>
-    <p className="muted">Only pairs verified by a real call on this server can be used. Model IDs are never assumed or substituted.</p>
-    <form className="card" onSubmit={async (e) => { e.preventDefault(); setErr(undefined); try { await post('/api/capabilities', form); setForm({ ...form, model: '' }); caps.reload(); } catch (x) { setErr(x); } }}>
-      <div className="grid3">
-        <div><label htmlFor="cp">Provider</label><select id="cp" value={form.provider} onChange={(e) => { const p = e.target.value as 'openai' | 'anthropic'; setForm({ provider: p, model: form.model, effort: EFFORTS[p].includes(form.effort) ? form.effort : 'high' }); }}>
-          <option value="openai">{PROVIDER.openai}</option><option value="anthropic">{PROVIDER.anthropic}</option></select></div>
-        <div><label htmlFor="cm">Model ID</label><input id="cm" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="exact CLI model id" required /></div>
-        <div><label htmlFor="ce">Effort</label><select id="ce" value={form.effort} onChange={(e) => setForm({ ...form, effort: e.target.value })}>{EFFORTS[form.provider].map((x) => <option key={x}>{x}</option>)}</select></div>
-      </div>
-      <div className="row end"><button>Add candidate</button></div>
-    </form>
-    <ErrorNotice error={err ?? caps.error} />
-    {caps.data && !caps.data.capabilities.length && <p className="muted">No candidates yet.</p>}
-    <ul className="plain">{caps.data?.capabilities.map((c) => <li key={key(c)}>
-      <div className="row"><span className={`chip ${c.status === 'verified' ? 'ok' : c.status === 'unsupported' ? 'fail' : 'warn'}`}>{c.status}</span>
-        <strong>{c.model}</strong><span className="muted">{c.provider} · effort {c.effort}</span>
-        <span style={{ flex: 1 }} />
-        <button onClick={() => setVerify(c)} disabled={busy === key(c)}>{busy === key(c) ? 'Verifying…' : 'Verify'}</button>
-        <button className="danger" onClick={async () => { await del('/api/capabilities', { provider: c.provider, model: c.model, effort: c.effort }).catch(setErr); caps.reload(); }}>Remove</button></div>
-      {c.detail && <small className="muted">{c.detail}</small>}</li>)}</ul>
-    <Confirm open={!!verify} title="Verify with a real call?" confirmLabel="Make one real call" onCancel={() => setVerify(null)} onConfirm={async () => {
-      const c = verify!; setVerify(null); setBusy(key(c)); setErr(undefined);
-      try { await post('/api/capabilities/verify', { provider: c.provider, model: c.model, effort: c.effort, authorize_live_call: true }); } catch (x) { setErr(x); } finally { setBusy(null); caps.reload(); } }}>
-      <p>This sends one very small request through the official {verify ? PROVIDER[verify.provider] : ''} with your subscription (it counts toward your usage limits). No API billing is used.</p>
-    </Confirm>
-  </section>;
-}
-
 export function Defaults({ onSaved }: { onSaved?: () => void }) {
-  const p = useLoad(() => Promise.all([get<{ preferences: Prefs }>('/api/preferences'), get<{ capabilities: Cap[] }>('/api/capabilities')]), []);
+  const p = useLoad(() => get<{ preferences: Prefs }>('/api/preferences'), []);
   const [draft, setDraft] = useState<Prefs | null>(null); const [err, setErr] = useState<unknown>(); const [saved, setSaved] = useState(false);
   if (p.error) return <ErrorNotice error={p.error} />;
   if (!p.data) return <Loading />;
-  const prefs = draft ?? p.data[0].preferences;
-  const verified = p.data[1].capabilities.filter((c) => c.status === 'verified');
-  const models = (prov: string) => [...new Set(verified.filter((c) => c.provider === prov).map((c) => c.model))];
-  const efforts = (prov: string, model: string) => verified.filter((c) => c.provider === prov && c.model === model).map((c) => c.effort);
+  const prefs = draft ?? p.data.preferences;
   const set = (f: (x: Prefs) => void) => { const n = structuredClone(prefs); f(n); setDraft(n); setSaved(false); };
   const RoleSel = ({ role, prov }: { role: 'analyst' | 'explorer' | 'observer'; prov: 'openai' | 'anthropic' }) => {
     const r = prefs.roles[role];
     return <div className="grid2">
       <div><label htmlFor={`${role}-m`}>{role[0]!.toUpperCase() + role.slice(1)} model</label>
-        <select id={`${role}-m`} value={r.model} onChange={(e) => set((x) => { x.roles[role].model = e.target.value; x.roles[role].effort = ''; })}>
-          <option value="">— choose a verified model —</option>{models(prov).map((m) => <option key={m}>{m}</option>)}</select></div>
+        <ModelInput id={`${role}-m`} provider={prov} value={r.model} onChange={(v) => set((x) => { x.roles[role].model = v; })} /></div>
       <div><label htmlFor={`${role}-e`}>Effort</label>
         <select id={`${role}-e`} value={r.effort} onChange={(e) => set((x) => { x.roles[role].effort = e.target.value; })}>
-          <option value="">preset default</option>{efforts(prov, r.model).map((m) => <option key={m}>{m}</option>)}</select></div>
+          <option value="">preset default</option>{EFFORTS[prov].map((m) => <option key={m}>{m}</option>)}</select></div>
     </div>;
   };
   return <section aria-labelledby="def-h">
-    <h2 id="def-h">3 · Defaults</h2>
-    {!verified.length && <div className="notice warn">No verified models yet — verify at least one model per role above.</div>}
+    <h2 id="def-h">2 · Defaults</h2>
+    <p className="muted">Model and effort are passed unchanged to the official CLI. If the CLI does not accept them, the discussion stops with the CLI's message — Dialectic never switches to another model.</p>
     <fieldset><legend>Agents</legend>
       <RoleSel role="analyst" prov="openai" /><RoleSel role="explorer" prov="anthropic" />
       <label htmlFor="op">Observer provider</label>
@@ -97,7 +67,7 @@ export function Defaults({ onSaved }: { onSaved?: () => void }) {
       <RoleSel role="observer" prov={prefs.roles.observer.provider} />
       <label htmlFor="ofe">Observer final-report effort</label>
       <select id="ofe" value={prefs.roles.observer.final_effort} onChange={(e) => set((x) => { x.roles.observer.final_effort = e.target.value; })}>
-        <option value="">preset default</option>{efforts(prefs.roles.observer.provider, prefs.roles.observer.model).map((m) => <option key={m}>{m}</option>)}</select>
+        <option value="">preset default</option>{EFFORTS[prefs.roles.observer.provider].map((m) => <option key={m}>{m}</option>)}</select>
     </fieldset>
     <fieldset><legend>Discussion</legend><div className="grid3">
       <div><label htmlFor="dp">Default preset</label><select id="dp" value={prefs.default_preset} onChange={(e) => set((x) => { x.default_preset = e.target.value; })}><option value="quick">Quick</option><option value="balanced">Balanced</option><option value="deep">Deep</option></select></div>
@@ -119,5 +89,5 @@ export function Defaults({ onSaved }: { onSaved?: () => void }) {
 }
 
 export function Setup() {
-  return <div><h1>Setup</h1><Checks /><Capabilities /><Defaults onSaved={() => navigate('/')} /></div>;
+  return <div><h1>Setup</h1><Checks /><Defaults onSaved={() => navigate('/')} /></div>;
 }
