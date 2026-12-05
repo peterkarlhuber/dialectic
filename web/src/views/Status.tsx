@@ -6,7 +6,7 @@ import { ErrorNotice, Loading, useLoad, STATE_LABEL, fmtBytes } from '../ui.tsx'
 interface Fix { id: string; label: string; detail: string; action: string | null }
 interface Provider { provider: string; cli: string; auth: { status: string; detail: string; action: string | null; checked_at: string | null };
   last_turn: { at: string; outcome: string; usage: unknown } | null; quota: { remaining: string; note: string; last_limit_at: string | null }; last_auth_failure_at: string | null }
-interface Status { generated_at: string; server: { uptime_s: number; node: string; schema_version: number; app_schema_version: number };
+interface Status { version: string; generated_at: string; server: { uptime_s: number; node: string; schema_version: number; app_schema_version: number };
   setup: { checked_at: string | null; ready: boolean; failing: Fix[]; unknown: Fix[] }; providers: Provider[];
   attention: Array<{ id: string; title: string; state: string; block_reason: string | null; updated_at: string }>; recent_errors: Array<{ discussion_id: string; title: string; kind: string; at: string; message: string }>;
   recovery: { at: string; unknown_turns: number; reaped_containers: number } | null;
@@ -45,7 +45,7 @@ export function StatusView() {
     </section>
     <section><h2>Recovery and storage</h2>
       <p><small>Last server start: {s.recovery ? `${when(s.recovery.at)} — ${s.recovery.unknown_turns} in-flight turn(s) marked unknown, ${s.recovery.reaped_containers} leftover runner container(s) removed` : 'not recorded'} · uptime {Math.floor(s.server.uptime_s / 3600)} h {Math.floor((s.server.uptime_s % 3600) / 60)} min</small></p>
-      <p><small>Database schema v{s.server.schema_version} (app v{s.server.app_schema_version}) · {s.storage.database_bytes !== null ? fmtBytes(s.storage.database_bytes) : 'size unknown'} · {s.storage.files} stored file(s), {fmtBytes(s.storage.file_bytes)}
+      <p><small>Levuvo Dialectic {s.version} · Database schema v{s.server.schema_version} (app v{s.server.app_schema_version}) · {s.storage.database_bytes !== null ? fmtBytes(s.storage.database_bytes) : 'size unknown'} · {s.storage.files} stored file(s), {fmtBytes(s.storage.file_bytes)}
         {s.storage.disk && <> · disk free {fmtBytes(s.storage.disk.free_bytes)} of {fmtBytes(s.storage.disk.total_bytes)}</>}</small> {s.storage.low_disk && <span className="chip fail">low disk space</span>}</p>
       <p><small>Backups: {s.backups.configured ? `${s.backups.count} · last ${s.backups.last ? when(s.backups.last.created_at) : 'never'}` : 'not configured'} · <a {...linkProps('/settings')}>Create a backup</a></small></p>
     </section>

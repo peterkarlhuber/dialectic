@@ -1,0 +1,112 @@
+# Levuvo Dialectic CI (audit A06). No provider credentials, no real provider calls: every provider-facing test uses
+# the TEST-ONLY FakeRunner or Docker without a login. Minimal permissions, no untrusted inputs interpolated into shell.
+# A failing mandatory check fails the workflow; checks the runner cannot execute are reported as NOT_RUN in the
+# job summary and never as passed.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+  DISABLE_TELEMETRY: '1'
+
+jobs:
+  checks:
+    name: Typecheck, tests, scans, matrix, deploy config
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.x', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: TypeScript typecheck (server, PoC, web)
+        run: npm run typecheck
+      - name: Unit + integration tests (FakeRunner only)
+        run: |
+          mkdir -p reports
+          node --disable-warning=ExperimentalWarning --test --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=reports/junit.xml poc/test/*.test.ts server/test/*.test.ts
+      - name: Secret scan (tracked files)
+        run: npm run scan:secrets
+      - name: Dependency audit
+        run: npm run scan:deps
+      - name: Requirements matrix validation (84 requirements, status rules)
+        run: node scripts/check-traceability.mjs
+      - name: Deployment configuration (compose, no public ports, no Funnel)
+        run: |
+          printf 'DLX_DATA_DIR=/srv/dialectic/data\nDOCKER_GID=999\n' > deploy/.env
+          docker compose -f deploy/compose.yaml config --quiet
+          docker compose -f deploy/compose.infra.yaml config --quiet
+          ! docker compose -f deploy/compose.yaml config | grep -E '^\s+published:'
+          bash -n scripts/*.sh
+          rm deploy/.env
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: test-reports-${{ github.sha }}, path: reports/, retention-days: 30 }
+
+  ui:
+    name: Frontend build, browser + accessibility tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.x', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Build web UI + T-UX browser suite (Playwright, axe WCAG 2.2 AA, 320–1440 px, light/dark)
+        run: mkdir -p screenshots && DLX_SCREENSHOT_DIR=screenshots npm run test:ui
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ui-screenshots-${{ github.sha }}, path: screenshots/, retention-days: 30 }
+
+  docker:
+    name: Images, container sandbox and egress checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.x', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Allow unprivileged user namespaces for bubblewrap (runner kernel setting, CI only)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Build runner image (pinned official CLIs)
+        run: docker build -t dialectic-runner:poc -f poc/docker/Dockerfile.runner poc/docker
+      - name: Build sandbox-runtime test image
+        run: docker build -t dialectic-runner:srt-test -f poc/docker/Dockerfile.srt-test poc/docker
+      - name: Build application image
+        run: docker build -t dialectic-app:ci -f deploy/Dockerfile.app .
+      - name: Runner infrastructure via Compose (idempotent)
+        run: npm run poc -- net-up && npm run poc -- net-up
+      - name: P09 sandbox checks (no provider account, no provider call)
+        run: npm run poc -- sandbox-test
+      - name: App image smoke test (health endpoint, loopback only)
+        run: |
+          docker run -d --name dlx-smoke --network host -e DLX_DATA_DIR=/tmp/data -e DLX_PORT=18787 --tmpfs /tmp dialectic-app:ci
+          for i in $(seq 1 30); do curl -fsS -H 'host: 127.0.0.1:18787' http://127.0.0.1:18787/api/health && break; sleep 1; done
+          curl -fsS -H 'host: 127.0.0.1:18787' http://127.0.0.1:18787/api/health
+          docker logs dlx-smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: sandbox-evidence-${{ github.sha }}, path: evidence/poc/sandbox-*/, retention-days: 30 }
+      - name: Summary
+        if: always()
+        run: |
+          echo '### Not executable in CI (reported, never counted as PASS)' >> "$GITHUB_STEP_SUMMARY"
+          echo '- Live provider gates P01–P10, P12, P14: NOT_RUN (need owner subscriptions + authorization)' >> "$GITHUB_STEP_SUMMARY"
+          echo '- P13 target deployment (Tailscale, reboot): NOT_RUN (needs the owner server)' >> "$GITHUB_STEP_SUMMARY"

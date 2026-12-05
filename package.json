@@ -1,8 +1,8 @@
 {
   "name": "levuvo-dialectic",
-  "version": "0.0.1-poc",
+  "version": "1.0.0-rc.1",
   "private": true,
-  "description": "Levuvo Dialectic \u2014 Two minds. New perspectives. (Phase 0 PoC harness)",
+  "description": "Levuvo Dialectic — Two minds. New perspectives.",
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -44,6 +44,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "axe-core": "4.14.1",
     "pdfjs-dist": "^6.5.438",
+    "playwright": "1.63.0",
     "typescript": "7.0.2",
     "vite": "8.4.1"
   }

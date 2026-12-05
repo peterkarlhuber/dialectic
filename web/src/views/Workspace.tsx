@@ -62,7 +62,8 @@ function TurnCard({ id, t, live, onBranch }: { id: string; t: Turn; live: AgentE
     <header><RoleTag role={t.role} provider={PROVIDER_LABEL[t.role]} /><small className="muted">{label} · {t.ended_at ? new Date(t.ended_at).toLocaleTimeString() : 'running'} · {fmtMs(t.active_ms)}</small>
       {t.status !== 'complete' && <span className={`chip ${t.status === 'running' ? '' : 'warn'}`}>{t.status === 'running' ? 'working…' : t.status}</span>}
       {meta?.recommendation && <span className="chip">recommends: {meta.recommendation}</span>}{meta?.metadata_invalid && <span className="chip warn" title="Structured metadata missing or invalid; defaulted to continue">metadata invalid</span>}</header>
-    {t.kind === 'notebook' || t.kind === 'final' ? <p className="muted">{t.status === 'complete' ? (t.kind === 'final' ? 'Report created.' : 'Notebook updated (see sidebar).') : t.error}</p>
+    {t.kind === 'notebook' || t.kind === 'final' || t.kind === 'revision' || t.kind === 'report_revision' ? <p className="muted">{t.status === 'complete' ? (t.kind === 'notebook' ? 'Notebook updated (see sidebar).' : 'Report version created — open it from the report link above.') : t.error}</p>
+      : t.kind === 'review' && t.output ? <ReviewSummary text={t.output} />
       : t.output ? <div className="body"><Markdown text={t.output} /></div> : t.status === 'running' ? <p className="muted" aria-live="polite">Working… {live.length ? `${live.length} event(s)` : ''}</p> : <p className="muted">{t.error ?? 'No output.'}</p>}
     {t.status !== 'complete' && t.output && <p className="muted"><small>This output is {t.status} and labelled as such everywhere.</small></p>}
     <div className="row"><ToolActivity id={id} turn={t} live={live} />
@@ -181,4 +182,14 @@ export function Workspace({ id }: { id: string }) {
     <Confirm open={confirm === 'end'} title="End the discussion?" confirmLabel="End and write report" danger onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void act('end'); }}>
       <p>No new debate turns start. The current turn finishes, then the Observer writes the final report within the reserved time.</p></Confirm>
   </div>;
+}
+
+/** Structured review output as a readable list instead of raw JSON (the full table is on the report page). */
+function ReviewSummary({ text }: { text: string }) {
+  type Review = { findings?: Array<{ code?: string; severity?: string; description?: string }> };
+  let r: Review | null;
+  try { r = JSON.parse(text) as Review; } catch { r = null; }
+  if (!r || !Array.isArray(r.findings)) return <div className="body"><Markdown text={text} /></div>;
+  return <div className="body">{r.findings.length ? <ul>{r.findings.map((f, i) => <li key={i}><strong>{f.severity ?? '?'}</strong> — {f.description ?? f.code}</li>)}</ul> : <p className="muted">No findings.</p>}
+    <small className="muted">Dispositions are listed on the report page.</small></div>;
 }

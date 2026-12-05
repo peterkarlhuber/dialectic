@@ -104,7 +104,7 @@ dialog::backdrop { background: rgba(0,0,0,.5); }
 .md img { max-width: 100%; height: auto; }
 .muted-card { opacity: .8; }
 pre.preview { background: var(--surface-2, rgba(127,127,127,.08)); padding: 8px; border-radius: 6px; font-size: .85rem; }
-table.table td, table.table th { padding: 4px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid rgba(127,127,127,.25); }
+table.table td, table.table th { padding: 4px 8px; min-width: 5.5em; word-break: normal; overflow-wrap: normal; hyphens: auto; text-align: left; vertical-align: top; border-bottom: 1px solid rgba(127,127,127,.25); }
 
 .tree, .tree ul { list-style: none; padding-left: 0; }
 .tree ul { margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--line); }

@@ -11,7 +11,9 @@ let chromium: { launch: () => Promise<any> } | undefined; // eslint-disable-line
 try { chromium = require('playwright').chromium; } catch { try { chromium = require('/opt/node-tools/node_modules/playwright').chromium; } catch { chromium = undefined; } }
 const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
-test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe), reconnect', { skip: !chromium && 'Playwright not installed (BLOCKED, not PASS)', timeout: 120_000 }, async () => {
+// In CI a missing browser is a FAILURE, never a skip (audit A06). Screenshots: set DLX_SCREENSHOT_DIR.
+const shots = process.env.DLX_SCREENSHOT_DIR;
+test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe), reconnect', { skip: !chromium && !process.env.CI && 'Playwright not installed (BLOCKED, not PASS)', timeout: 180_000 }, async () => {
   const srv = await startUiServer(0, 150);
   const browser = await chromium!.launch();
   try {
@@ -64,6 +66,10 @@ test('T-UX: full flow, widths 320/375/768/1440, both themes, keyboard, a11y (axe
         await page.setViewportSize({ width, height: 800 });
         for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/1`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/settings`, `${srv.url}/library`, `${branchUrl}/config`, `${srv.url}/status`]) {
           await page.goto(path); await page.evaluate((t: string) => { document.documentElement.dataset.theme = t; }, theme); await page.waitForTimeout(150);
+          if (shots && (width === 375 || width === 1440)) {
+            const name = path.replace(srv.url, '').replace(/\/[0-9a-f-]{36}/g, '/discussion').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'studio';
+            await page.screenshot({ path: `${shots}/${width === 375 ? 'mobile' : 'desktop'}-${theme}-${name}.png`, fullPage: true });
+          }
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           assert.ok(overflow <= 0, `horizontal overflow ${overflow}px at ${width}px on ${path} (${theme})`);
         }

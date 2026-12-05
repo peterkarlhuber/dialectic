@@ -1,7 +1,7 @@
 // System status (F-083): setup/auth check results, quota/usage signals actually reported by
 // the CLIs (never invented), discussions needing attention, recent errors, last restart recovery, storage and backups.
 // Everything shown is sanitized; no credentials, tokens, environment values or raw filesystem paths are returned.
-import { statfsSync, statSync, existsSync } from 'node:fs';
+import { statfsSync, statSync, existsSync, readFileSync } from 'node:fs';
 import { type Db, now } from './db.ts';
 import { loadSetup } from './setup.ts';
 import { listBackups } from './backup.ts';
@@ -10,6 +10,8 @@ import { sanitize } from '../../poc/src/redact.ts';
 
 const ERROR_KINDS = ['controller_error', 'turn_failed', 'turn_unknown', 'turn_cancelled', 'notebook_rejected', 'review_invalid', 'job_failed', 'limit_reached'];
 const STARTED = Date.now();
+/** Single source of the application version (package.json, audit A07). */
+export const APP_VERSION = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 export function recordRecovery(db: Db, r: { unknownTurns: number; reaped: number }): void {
   db.prepare("INSERT INTO preferences (key, json) VALUES ('last_recovery', ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json").run(JSON.stringify({ at: now(), unknown_turns: r.unknownTurns, reaped_containers: r.reaped }));
@@ -47,6 +49,7 @@ export function systemStatus(db: Db, o: StatusOptions = {}) {
   if (o.dataDir && existsSync(o.dataDir)) { try { const s = statfsSync(o.dataDir); disk = { free_bytes: s.bavail * s.bsize, total_bytes: s.blocks * s.bsize }; } catch { disk = null; } }
   const backups = o.backupRoot ? listBackups(o.backupRoot) : [];
   return {
+    version: APP_VERSION,
     generated_at: now(),
     server: { uptime_s: Math.round((Date.now() - STARTED) / 1000), node: process.version, schema_version: schema, app_schema_version: MIGRATIONS.length },
     setup: { checked_at: setup.checked_at, ready: setup.ready, failing: setup.checks.filter((c) => c.status === 'fail').map((c) => ({ id: c.id, label: c.label, detail: c.detail, action: c.action })),

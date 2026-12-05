@@ -1,2026 +1,2029 @@
 {
-  "generated_by": "scripts/gen-traceability.mjs",
-  "source": "spec/requirements.json",
-  "baseline": "1.0",
-  "status_values": [
-    "NOT_STARTED",
-    "IN_PROGRESS",
-    "IMPLEMENTED",
-    "VERIFIED",
-    "FAILED",
-    "BLOCKED"
+ "generated_by": "1.0.0-rc.1 final engineering audit (requirement-by-requirement review)",
+ "source": "spec/requirements.json",
+ "baseline": "1.0",
+ "version": "1.0.0-rc.1",
+ "status_dimensions": {
+  "implementation": [
+   "IMPLEMENTED",
+   "PARTIAL",
+   "NOT_IMPLEMENTED",
+   "BLOCKED"
   ],
-  "rule": "VERIFIED only when the acceptance test was executed and passed with recorded evidence; real-provider behaviour requires real-provider evidence.",
-  "summary": {
-    "IMPLEMENTED": 84
-  },
-  "requirements": [
-    {
-      "id": "F-001",
-      "title": "Free prompt",
-      "decision": "UJ-01",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W2",
-      "acceptance": "Accept nonblank arbitrary text without mandatory fields; preserve exact original; blank with no files rejected.",
-      "test_ids": [
-        "AT-001"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/app.ts",
-        "server/src/brief.ts",
-        "server/test/w2.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Text prompt preserved exactly + blank rejection; file-only briefs in W2."
-    },
-    {
-      "id": "F-002",
-      "title": "Attachments and file-only discussion",
-      "decision": "UJ-04",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W2",
-      "acceptance": "Upload PDF MD TXT CSV XLSX DOCX JSON code and images; validate size/type; file-only accepted; original bytes unchanged; unsupported extraction identified.",
-      "test_ids": [
-        "AT-002"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/files.ts",
-        "server/src/brief.ts",
-        "server/test/w2.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": null
-    },
-    {
-      "id": "F-003",
-      "title": "Profiles",
-      "decision": "UJ-04",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W2",
-      "acceptance": "Auto and six selectable profiles; Auto sends topic adaptation instructions without extra classifier; chosen profile persisted.",
-      "test_ids": [
-        "AT-003"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/prompts.ts",
-        "server/src/state.ts",
-        "server/test/w9.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-003 Auto + six profiles with distinct instructions; Auto asks agents to adapt (no classifier call); profile validated, persisted in discussion and config snapshot, sent in every agent system prompt. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
-    },
-    {
-      "id": "F-004",
-      "title": "Optional goals constraints language",
-      "decision": "UJ-04",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W2",
-      "acceptance": "All optional values included in immutable brief; output language independent of UI.",
-      "test_ids": [
-        "AT-004"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/brief.ts",
-        "server/test/w2.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-004 optional objective/language/constraints in the immutable versioned brief; output language independent of UI. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
-    },
-    {
-      "id": "F-005",
-      "title": "Models and effort",
-      "decision": "UJ-05",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W2",
-      "acceptance": "Select only verified capabilities per CLI; unsupported pair rejected before start; no silent substitution.",
-      "test_ids": [
-        "AT-005"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/capabilities.ts",
-        "server/src/config.ts",
-        "server/src/probe.ts",
-        "server/test/w4.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": "poc/src/adapters/* reject unsupported effort values; P02 tests bogus model (no substitution)",
-      "notes": "Verified-only config + real-call probe; probe itself mock-tested, live run pending."
-    },
-    {
-      "id": "F-006",
-      "title": "Editable system prompts",
-      "decision": "UJ-05",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W2",
-      "acceptance": "Version, preview, reset and snapshot per role; edits cannot weaken enforced policy.",
-      "test_ids": [
-        "AT-006"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/prompts.ts",
-        "server/test/w2.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": null
-    },
-    {
-      "id": "F-007",
-      "title": "Independent start",
-      "decision": "UJ-06",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W3",
-      "acceptance": "Default parallel independent initial turns; neither sees peer output/files until both committed; optional sequential mode; first round counted once.",
-      "test_ids": [
-        "AT-007"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-008",
-      "title": "Alternating debate",
-      "decision": "UJ-06",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W3",
-      "acceptance": "After reveal one Analyst then one Explorer turn per round; no overlapping debate turns.",
-      "test_ids": [
-        "AT-008"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-009",
-      "title": "Native planning tools",
-      "decision": "UJ-05",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W3",
-      "acceptance": "CLI determines research steps; application stores real emitted plan/tool events, no fabricated progress.",
-      "test_ids": [
-        "AT-009"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": "poc adapters normalize real plan/tool events only (P07)",
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-010",
-      "title": "Web and website access",
-      "decision": "UJ-05",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W3",
-      "acceptance": "Read-only research on approved public endpoints with permission; disable means blocked; demonstrate actual fetch/search in PoC.",
-      "test_ids": [
-        "AT-010"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": "P03 live gate; egress proxy (P09)",
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-011",
-      "title": "Python experiments",
-      "decision": "UJ-05",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W3",
-      "acceptance": "Run bounded Python calculation in isolated workspace; capture exit status and output.",
-      "test_ids": [
-        "AT-011"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": "P04 live gate; native sandbox Python verified offline (sandbox-test)",
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-012",
-      "title": "Result files",
-      "decision": "UJ-07",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W3",
-      "acceptance": "Create output only in permitted workspace; peer can read explicitly published versions and verify them.",
-      "test_ids": [
-        "AT-012"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-013",
-      "title": "Persistent sessions",
-      "decision": "UJ-06",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W3",
-      "acceptance": "Store provider native IDs; resume verified or reconstruct from saved context with visible discontinuity.",
-      "test_ids": [
-        "AT-013"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": "P06 live gate (native resume)",
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-014",
-      "title": "Streaming",
-      "decision": "UJ-07",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W3",
-      "acceptance": "Display actual available output incrementally; reconnect replays by event ID without duplicate messages.",
-      "test_ids": [
-        "AT-014"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/sse.ts",
-        "web/src/views/Workspace.tsx",
-        "ui-test/ui.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": "P07 stream normalization",
-      "notes": "SSE replay + live tool/message events in workspace UI (T-UX, sse.test). Real-provider streaming NOT_RUN (live gates pending)."
-    },
-    {
-      "id": "F-015",
-      "title": "Modes",
-      "decision": "UJ-05",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W3",
-      "acceptance": "Adaptive, fixed and manual selectable; manual requires explicit next turn; fixed does not end on recommendation.",
-      "test_ids": [
-        "AT-015"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-016",
-      "title": "Hard limits",
-      "decision": "UJ-05",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W3",
-      "acceptance": "Round, active-time and resource limits enforced before and during subprocesses; reserve final budget; no agent extension.",
-      "test_ids": [
-        "AT-016"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": "poc/src/budget.ts + runner deadlines (P10/P12)",
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-017",
-      "title": "Saved defaults",
-      "decision": "UJ-05",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W2",
-      "acceptance": "Save explicit preferences and reuse/override for next session; session snapshot not changed by later defaults.",
-      "test_ids": [
-        "AT-017"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/preferences.ts",
-        "server/src/config.ts",
-        "server/test/w2.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": null
-    },
-    {
-      "id": "F-018",
-      "title": "Neutral Observer",
-      "decision": "UJ-08",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W4",
-      "acceptance": "Third separate CLI session; no debate turns; provider configurable using existing auth.",
-      "test_ids": [
-        "AT-018"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": "P12 live gate (observer concurrency)",
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-019",
-      "title": "Raw event log",
-      "decision": "UJ-08",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W1",
-      "acceptance": "Append available sanitized messages/tool events and lifecycle transitions with provenance; no hidden thought reconstruction.",
-      "test_ids": [
-        "AT-019"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/events.ts",
-        "server/src/controller.ts",
-        "server/test/w9.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [
-        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) — not an acceptance-test pass"
-      ],
-      "open_findings": [],
-      "limitations": [
-        "Append-only sanitized journal with per-discussion seq; provider-event ingestion pending (W3)."
-      ],
-      "poc_groundwork": "poc/src/redact.ts + normalized events",
-      "notes": "AT-019 provider events journalled with role, turn and provider-type provenance, sanitized; deltas not stored; reasoning only as reported summary; gap-free append-only sequence. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
-    },
-    {
-      "id": "F-020",
-      "title": "Living notebook",
-      "decision": "UJ-08",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W4",
-      "acceptance": "Produce versioned structured notebook with atomic updates and read-only snapshots.",
-      "test_ids": [
-        "AT-020"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-021",
-      "title": "Profile categories",
-      "decision": "UJ-08",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Render research/math/creative/innovation/audit/free categories from common types and labels.",
-      "test_ids": [
-        "AT-021"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/knowledge.ts",
-        "web/src/views/Notebook.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-021 categories per profile. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-022",
-      "title": "Knowledge registers",
-      "decision": "UJ-08",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Stable typed entries for hypotheses ideas findings evidence and questions; searchable and linked.",
-      "test_ids": [
-        "AT-022"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/knowledge.ts",
-        "server/src/observer.ts",
-        "web/src/views/Notebook.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-022 typed registers, stable K-IDs, search, refs. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-023",
-      "title": "Sources and evidence",
-      "decision": "UJ-08",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Distinguish mentioned/retrieved/claim-checked; evidence references actual events/artifacts; not equate retrieval with validation.",
-      "test_ids": [
-        "AT-023"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/knowledge.ts",
-        "web/src/views/WorkspacePanels.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-023 mentioned/retrieved from recorded events, claim-checked derived only for retrieved+cited sources. Real provider web event shapes unverified (P05/P07). FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-024",
-      "title": "Disagreements",
-      "decision": "UJ-08",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Store attributed competing positions and unresolved state even if other points agreed.",
-      "test_ids": [
-        "AT-024"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/knowledge.ts",
-        "web/src/views/Notebook.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-024 attributed positions, disagreement flag. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-025",
-      "title": "Rejected ideas",
-      "decision": "UJ-08",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Rejected entries retained with reason and origin, not deleted or silently overwritten.",
-      "test_ids": [
-        "AT-025"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/observer.ts",
-        "web/src/views/Notebook.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-025 rejected items kept with reason; revisions append-only. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-026",
-      "title": "Position history",
-      "decision": "UJ-08",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Display old/new position and cited reason, original contribution immutable.",
-      "test_ids": [
-        "AT-026"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/knowledge.ts",
-        "web/src/views/Notebook.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-026 item history (revisions, positions, reasons). FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-027",
-      "title": "Stable IDs and provenance",
-      "decision": "UJ-08",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W4",
-      "acceptance": "Every notebook item links to existing discussion/message/event/file IDs; invalid links rejected.",
-      "test_ids": [
-        "AT-027"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-028",
-      "title": "Historical notebook",
-      "decision": "UJ-08",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "View previous snapshots exactly as recorded; current update cannot mutate past snapshot.",
-      "test_ids": [
-        "AT-028"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/observer.ts",
-        "web/src/views/Notebook.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-028 immutable notebook versions viewable read-only. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-029",
-      "title": "Search and pin",
-      "decision": "UJ-08",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Search within notebook and pin by stable ID; pin persists through revisions.",
-      "test_ids": [
-        "AT-029"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/knowledge.ts",
-        "server/src/migrations.ts",
-        "web/src/views/Notebook.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-029 search/filters, pins persist through revisions (pin table v6). FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-030",
-      "title": "Observer cadence",
-      "decision": "UJ-08",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W4",
-      "acceptance": "Every 1/2/3/5 completed rounds or final only; manual refresh; coalesce duplicates.",
-      "test_ids": [
-        "AT-030"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-031",
-      "title": "Async Observer",
-      "decision": "UJ-08",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W4",
-      "acceptance": "Independent job on committed watermark; serialized per notebook; debate continues unless provider concurrency requires queuing.",
-      "test_ids": [
-        "AT-031"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-032",
-      "title": "User participation",
-      "decision": "UJ-09",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W3",
-      "acceptance": "Add durable messages during run/pause; deliver at next safe turn; status visible.",
-      "test_ids": [
-        "AT-032"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "web/src/views/Workspace.tsx",
-        "server/src/interventions.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Composer: target, timing (next / pause first), withdraw; fake-runner tests only."
-    },
-    {
-      "id": "F-033",
-      "title": "Address agent",
-      "decision": "UJ-09",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Select both/Analyst/Explorer; targeted agent receives instruction, peer gets public context after isolation barrier.",
-      "test_ids": [
-        "AT-033"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/interventions.ts",
-        "server/src/context.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-033 targeted delivery; peer sees only public answers. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-034",
-      "title": "Observer instruction",
-      "decision": "UJ-09",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Documentation-only instruction queued to Observer, not routed as debate task.",
-      "test_ids": [
-        "AT-034"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/observer.ts",
-        "server/src/interventions.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-034 observer-targeted instructions only in observer prompts, documentation-only. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-035",
-      "title": "Notebook intervention",
-      "decision": "UJ-09",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Choose item and action deepen/challenge/verify/revisit/experiment; attach immutable item revision.",
-      "test_ids": [
-        "AT-035"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/interventions.ts",
-        "server/src/knowledge.ts",
-        "web/src/views/Notebook.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-035 item action with immutable revision snapshot. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-036",
-      "title": "New files mid-run",
-      "decision": "UJ-09",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Stage validated immutable files; deliver at safe boundary; preserve earlier manifests.",
-      "test_ids": [
-        "AT-036"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/brief.ts",
-        "web/src/views/WorkspacePanels.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-036 validated mid-run files as new brief version, delivered next turn, earlier manifests unchanged. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-037",
-      "title": "Versioned direction",
-      "decision": "UJ-09",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Append new goal revision with author/time; both agents receive updated objective; original unchanged.",
-      "test_ids": [
-        "AT-037"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/brief.ts",
-        "server/src/context.ts",
-        "web/src/views/WorkspacePanels.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-037 objective revision (author/time), both agents notified, original unchanged. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-038",
-      "title": "Persistent queue",
-      "decision": "UJ-09",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W1",
-      "acceptance": "Message commit before ack; stable idempotency key and per-recipient state survive restart.",
-      "test_ids": [
-        "AT-038"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/interventions.ts",
-        "server/src/app.ts",
-        "server/test/queue.test.ts",
-        "server/test/app.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [
-        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) — not an acceptance-test pass"
-      ],
-      "open_findings": [],
-      "limitations": [
-        "Durable idempotent per-recipient queue; REST ack path pending (W2/W3)."
-      ],
-      "poc_groundwork": null,
-      "notes": "Durable idempotent queue + REST; restart/recovery covered offline (queue.test.ts). Delivery to real agents pending W3/live gates."
-    },
-    {
-      "id": "F-039",
-      "title": "Withdraw queued",
-      "decision": "UJ-09",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Withdraw/edit only before delivery claim; race handled transactionally; audit retained.",
-      "test_ids": [
-        "AT-039"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/interventions.ts",
-        "web/src/views/WorkspacePanels.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-039 withdraw/edit only while queued (transactional), superseded kept for audit. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-040",
-      "title": "Revision of instructions",
-      "decision": "UJ-09",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "New revision references previous delivered instruction; past work not erased.",
-      "test_ids": [
-        "AT-040"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/interventions.ts",
-        "server/src/context.ts",
-        "web/src/views/WorkspacePanels.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-040 revision references delivered instruction; past work kept. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-041",
-      "title": "Pause interrupt resume end",
-      "decision": "UJ-09",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W3",
-      "acceptance": "Pause at safe boundary, interrupt cancels process group and marks partial, resume restores checkpoint, end starts finalization.",
-      "test_ids": [
-        "AT-041"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": "runner process-group kill + container kill (P10)",
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-042",
-      "title": "Change limits",
-      "decision": "UJ-09",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W3",
-      "acceptance": "Only authenticated user may extend limits; validate, persist audit event and effective boundary; no hidden reset.",
-      "test_ids": [
-        "AT-042"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-043",
-      "title": "Change cadence live",
-      "decision": "UJ-09",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "New cadence applies to future committed rounds; no duplicate watermark updates.",
-      "test_ids": [
-        "AT-043"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/observer.ts",
-        "web/src/views/WorkspacePanels.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-043 cadence change applies to future rounds; watermark monotonic, no duplicates. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-044",
-      "title": "Model/effort change",
-      "decision": "UJ-09",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "At safe boundary use supported session change or new native session and explicit context continuity notice.",
-      "test_ids": [
-        "AT-044"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/config.ts",
-        "server/src/controller.ts",
-        "web/src/views/WorkspacePanels.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-044 model change → new native session + continuity notice; effort change keeps session (CLI support for effort change on resume UNVERIFIED, P02/P03). FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-045",
-      "title": "Profile-specific reports",
-      "decision": "UJ-10",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W4",
-      "acceptance": "Final Markdown and structured metadata reflect brief/profile; handle no solution, incomplete work and uncertainty.",
-      "test_ids": [
-        "AT-045"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-046",
-      "title": "Summary and full report",
-      "decision": "UJ-10",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W4",
-      "acceptance": "Both generated in same synthesis; consistent evidence status and original objective.",
-      "test_ids": [
-        "AT-046"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-047",
-      "title": "Independent reviews",
-      "decision": "UJ-10",
-      "target_release": "V0.3",
-      "required_for": "V1.0",
-      "work_package": "W7",
-      "acceptance": "Both receive same draft hash and frozen dataset; reviews unaware of each other; no unbounded new debate.",
-      "test_ids": [
-        "AT-047"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/synthesis.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-047 same draft hash to both reviewers in parallel, no peer review exposure, no new debate. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-048",
-      "title": "Single revision cycle",
-      "decision": "UJ-10",
-      "target_release": "V0.3",
-      "required_for": "V1.0",
-      "work_package": "W7",
-      "acceptance": "Observer applies or explains each review finding; exactly one automatic revision.",
-      "test_ids": [
-        "AT-048"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/synthesis.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-048 exactly one Observer revision; every finding disposed (missing → unresolved, recorded). FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-049",
-      "title": "Optional direct synthesis",
-      "decision": "UJ-10",
-      "target_release": "V0.3",
-      "required_for": "V1.0",
-      "work_package": "W7",
-      "acceptance": "User can disable review; status explicitly says not reviewed; V0.1 direct mode clearly marked.",
-      "test_ids": [
-        "AT-049"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/config.ts",
-        "web/src/views/Configure.tsx",
-        "web/src/views/Report.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-049 review toggle; direct mode labelled not reviewed; no-time → Draft label. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-050",
-      "title": "Structured review findings",
-      "decision": "UJ-10",
-      "target_release": "V0.3",
-      "required_for": "V1.0",
-      "work_package": "W7",
-      "acceptance": "IDs severity evidence references proposed change and disposition; invalid output safely handled.",
-      "test_ids": [
-        "AT-050"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/synthesis.ts",
-        "server/src/migrations.ts",
-        "web/src/views/Report.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-050 review_finding rows (id, severity, refs, recommendation, disposition); invalid review output → review_invalid, partially reviewed. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-051",
-      "title": "Evidence and review status",
-      "decision": "UJ-10",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W4",
-      "acceptance": "Report labels proposed/unverified/supported/contradicted and review status; no false validity or quality scores.",
-      "test_ids": [
-        "AT-051"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "web/src/views/Report.tsx",
-        "server/src/exports.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Report status labels direct/draft/partially/reviewed/revised_after_review in UI and every export. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-052",
-      "title": "Remaining disagreements",
-      "decision": "UJ-10",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W4",
-      "acceptance": "Report includes unresolved conflicting positions and limits with traceable references.",
-      "test_ids": [
-        "AT-052"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/controller.ts",
-        "server/src/observer.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
-    },
-    {
-      "id": "F-053",
-      "title": "Idea provenance",
-      "decision": "UJ-10",
-      "target_release": "V0.3",
-      "required_for": "V1.0",
-      "work_package": "W7",
-      "acceptance": "Distinguish existing literature, original user input and new discussion ideas; novelty not claimed without evidence.",
-      "test_ids": [
-        "AT-053"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/docexport.ts",
-        "server/src/synthesis.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-053 app-generated provenance appendix (owner input, sources, discussion ideas), no novelty claim; prompt requires provenance section. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-054",
-      "title": "Report revisions",
-      "decision": "UJ-10",
-      "target_release": "V0.3",
-      "required_for": "V1.0",
-      "work_package": "W7",
-      "acceptance": "Store immutable prior published versions; targeted revision creates new version with reason.",
-      "test_ids": [
-        "AT-054"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/synthesis.ts",
-        "server/src/controller.ts",
-        "web/src/views/Report.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-054 owner revision job → new immutable version with reason; no debate turn. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-055",
-      "title": "HTML reader",
-      "decision": "UJ-10",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W4",
-      "acceptance": "Safe responsive rendered report with headings, math, code, tables, links.",
-      "test_ids": [
-        "AT-055"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "web/src/views/Report.tsx",
-        "web/src/markdown.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "HTML reader with sanitized Markdown + KaTeX (T-UX)."
-    },
-    {
-      "id": "F-056",
-      "title": "Document exports",
-      "decision": "UJ-10",
-      "target_release": "V0.3",
-      "required_for": "V1.0",
-      "work_package": "W7",
-      "acceptance": "PDF DOCX MD JSON exports contain report metadata and correct content; verify openability, formulas and provenance; V0.1 MD/JSON.",
-      "test_ids": [
-        "AT-056"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/docexport.ts",
-        "server/src/exports.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-056 PDF (pdfkit+DejaVu) and DOCX (docx) parsed in tests; Unicode; formulas as LaTeX source with disclosure; deterministic bytes. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-057",
-      "title": "ZIP research package",
-      "decision": "UJ-10",
-      "target_release": "V0.3",
-      "required_for": "V1.0",
-      "work_package": "W7",
-      "acceptance": "Manifest with checksums, requested transcript notebook references artifacts and reports; no auth material or path traversal.",
-      "test_ids": [
-        "AT-057"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/docexport.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-057 ZIP package with SHA-256 manifest, selectable contents, sanitized paths, redaction. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-058",
-      "title": "Library",
-      "decision": "UJ-11",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W5",
-      "acceptance": "List owned discussions with status title profile date; open previous work after restart.",
-      "test_ids": [
-        "AT-058"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "web/src/views/Library.tsx",
-        "server/src/library.ts",
-        "server/src/routes-library.ts",
-        "server/test/w8.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-058 library with state/title/profile/date, favorites, tags, branch/archive markers; persists across restart (SQLite). FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
-    },
-    {
-      "id": "F-059",
-      "title": "Full text search",
-      "decision": "UJ-11",
-      "target_release": "V0.4",
-      "required_for": "V1.0",
-      "work_package": "W8",
-      "acceptance": "FTS5 indexes prompt messages notebook reports; test matching and deletion cleanup; V0.1 title search.",
-      "test_ids": [
-        "AT-059"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/search.ts",
-        "server/src/migrations.ts",
-        "server/test/w8.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-059 FTS5 (unicode61, diacritics folded) over brief versions, committed messages, notebook items, reports; safe query quoting; deletion removes index rows; backfill on start. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
-    },
-    {
-      "id": "F-060",
-      "title": "Organization",
-      "decision": "UJ-11",
-      "target_release": "V0.4",
-      "required_for": "V1.0",
-      "work_package": "W8",
-      "acceptance": "Favorites tags filters and sort persisted and combinable.",
-      "test_ids": [
-        "AT-060"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/library.ts",
-        "web/src/views/Library.tsx",
-        "server/test/w8.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-060 favorites first, tags (case-insensitive), tag/profile/state/favorite/archive filters + sort combinable; default view persisted. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
-    },
-    {
-      "id": "F-061",
-      "title": "Archive restore",
-      "decision": "UJ-11",
-      "target_release": "V0.4",
-      "required_for": "V1.0",
-      "work_package": "W8",
-      "acceptance": "Archived records excluded by default, restorable without data loss.",
-      "test_ids": [
-        "AT-061"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/library.ts",
-        "server/test/w8.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-061 archive excluded by default, archive view, restore with version check, no data loss; refused while active. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
-    },
-    {
-      "id": "F-062",
-      "title": "Controlled deletion",
-      "decision": "UJ-11",
-      "target_release": "V0.4",
-      "required_for": "V1.0",
-      "work_package": "W8",
-      "acceptance": "Explicit confirm and show affected snapshots/branches; no cascade to child discussions; clean index and files safely.",
-      "test_ids": [
-        "AT-062"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/library.ts",
-        "web/src/views/Discovery.tsx",
-        "server/test/w8.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-062 preview lists branches/files/reports, versioned confirm token + typed title in UI; no cascade to children (snapshot copies kept); FTS rows, workspaces and unreferenced blobs removed; GC serialized with backups. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
-    },
-    {
-      "id": "F-063",
-      "title": "Reopen completed",
-      "decision": "UJ-11",
-      "target_release": "V0.4",
-      "required_for": "V1.0",
-      "work_package": "W8",
-      "acceptance": "Explicit additional limits; previous reports and round counts preserved; new epoch/session recovery visible.",
-      "test_ids": [
-        "AT-063"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/library.ts",
-        "server/src/controller.ts",
-        "server/src/workspace.ts",
-        "server/test/w8.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-063 explicit added rounds/minutes; new epoch with fresh native sessions, full transcript and workspace files carried over, continuity notice; previous reports and round count preserved; new final report. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
-    },
-    {
-      "id": "F-064",
-      "title": "Branching",
-      "decision": "UJ-11",
-      "target_release": "V0.4",
-      "required_for": "V1.0",
-      "work_package": "W8",
-      "acceptance": "Create fresh draft from parent version; new IDs, sessions, notebook and report.",
-      "test_ids": [
-        "AT-064"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/library.ts",
-        "server/test/w8.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-064 branch = new DRAFT with own IDs, sessions, notebook, reports; parent config copied. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
-    },
-    {
-      "id": "F-065",
-      "title": "Branch from item",
-      "decision": "UJ-11",
-      "target_release": "V0.4",
-      "required_for": "V1.0",
-      "work_package": "W8",
-      "acceptance": "From hypothesis idea question finding rejected item or message; origin revision retained.",
-      "test_ids": [
-        "AT-065"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/library.ts",
-        "web/src/views/Notebook.tsx",
-        "web/src/views/Workspace.tsx",
-        "server/test/w8.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-065 branch from any notebook item (any type incl. rejected) or message; origin revision retained. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
-    },
-    {
-      "id": "F-066",
-      "title": "Selective context",
-      "decision": "UJ-11",
-      "target_release": "V0.4",
-      "required_for": "V1.0",
-      "work_package": "W8",
-      "acceptance": "Minimal Relevant Complete presets plus custom items/files; review selected context before launch.",
-      "test_ids": [
-        "AT-066"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/library.ts",
-        "web/src/views/Discovery.tsx",
-        "server/test/w8.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-066 minimal/relevant/complete/custom presets; preview required before launch in UI. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
-    },
-    {
-      "id": "F-067",
-      "title": "Immutable snapshots",
-      "decision": "UJ-11",
-      "target_release": "V0.4",
-      "required_for": "V1.0",
-      "work_package": "W8",
-      "acceptance": "Parent later edit/deletion cannot mutate transferred snapshot; retained local copy and manifest.",
-      "test_ids": [
-        "AT-067"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/library.ts",
-        "server/test/w8.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-067 snapshot JSON + sha256 manifest, branch-context.md and selected files copied as child-owned attachments; unaffected by parent edits and deletion. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
-    },
-    {
-      "id": "F-068",
-      "title": "Discovery map",
-      "decision": "UJ-11",
-      "target_release": "V0.4",
-      "required_for": "V1.0",
-      "work_package": "W8",
-      "acceptance": "List and simple accessible tree of parent-child links, no graph DB; missing parent shown explicitly.",
-      "test_ids": [
-        "AT-068"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/library.ts",
-        "web/src/views/Library.tsx",
-        "server/test/w8.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-068 accessible tree (role=tree) of parent-child links from SQLite, parent deleted shown explicitly. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
-    },
-    {
-      "id": "F-069",
-      "title": "Backup restore",
-      "decision": "UJ-11",
-      "target_release": "V0.4",
-      "required_for": "V1.0",
-      "work_package": "W8",
-      "acceptance": "Consistent DB+files snapshot, checksum and schema version; restore into empty staging and verify; secrets excluded.",
-      "test_ids": [
-        "AT-069"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/backup.ts",
-        "server/src/main.ts",
-        "web/src/views/Settings.tsx",
-        "server/test/w8.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-069 VACUUM INTO + referenced blobs with sha256 manifest, schema version, row counts; owner credential and sessions removed; restore CLI into empty staging with checksum/integrity/schema/count verification and refusal; FTS rebuilt. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
-    },
-    {
-      "id": "F-070",
-      "title": "Smart setup",
-      "decision": "UJ-02",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W2",
-      "acceptance": "Guided environment connections preferences; errors actionable; no fake ready state.",
-      "test_ids": [
-        "AT-070"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/setup.ts",
-        "web/src/views/Setup.tsx",
-        "server/test/w2.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-070 guided checks with actionable messages; never ready unless checked (isolation stays unknown until live P09). FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
-    },
-    {
-      "id": "F-071",
-      "title": "CLI checks",
-      "decision": "UJ-02",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W2",
-      "acceptance": "Check version auth Python workspace network capabilities and show verified/unknown/fail.",
-      "test_ids": [
-        "AT-071"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/setup.ts",
-        "server/test/w2.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-071 version/auth/Python/workspace/network checks classified verified/unknown/fail from real command output (fake exec in tests). FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
-    },
-    {
-      "id": "F-072",
-      "title": "Official authentication",
-      "decision": "UJ-02",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W2",
-      "acceptance": "Supported native login on server; no pasted tokens in UI, no automatic paid API fallback.",
-      "test_ids": [
-        "AT-072"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/setup.ts",
-        "server/test/w2.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": "owner login via official CLI flows only; API-key env refused (runner.ts)",
-      "notes": "AT-072 only official CLI login on the server; API-key login and billing variables fail the check; no token fields in UI. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
-    },
-    {
-      "id": "F-073",
-      "title": "Discovery studio",
-      "decision": "UJ-03",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W2",
-      "acceptance": "Central prompt with attachment, profiles and recent sessions, collapsible nav.",
-      "test_ids": [
-        "AT-073"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "web/src/views/Studio.tsx",
-        "web/src/views/Configure.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Studio: prompt, files, profile, presets, configuration (T-UX)."
-    },
-    {
-      "id": "F-074",
-      "title": "Research workspace",
-      "decision": "UJ-07",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W5",
-      "acceptance": "Chronological main stream and toggleable notebook sidebar/mobile tab.",
-      "test_ids": [
-        "AT-074"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "web/src/views/Workspace.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Workspace: stream, controls, observer panel, composer, limits (T-UX)."
-    },
-    {
-      "id": "F-075",
-      "title": "Rich rendering",
-      "decision": "UJ-07",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W5",
-      "acceptance": "Sanitized Markdown tables fenced code and math; escape dangerous HTML and URL schemes.",
-      "test_ids": [
-        "AT-075"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "web/src/markdown.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "markdown-it (no raw HTML) + KaTeX trust:false + DOMPurify; CSP blocks remote content."
-    },
-    {
-      "id": "F-076",
-      "title": "Tool activities",
-      "decision": "UJ-07",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W5",
-      "acceptance": "Expandable provider event summaries and errors; distinguish actual vs unavailable.",
-      "test_ids": [
-        "AT-076"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "web/src/views/Workspace.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Tool activity rows from journalled agent_event (fake provider events only; real provider event shapes NOT_RUN)."
-    },
-    {
-      "id": "F-077",
-      "title": "File/source views",
-      "decision": "UJ-07",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Session-scoped lists with safe preview/download and jump to originating turn.",
-      "test_ids": [
-        "AT-077"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/routes-run.ts",
-        "web/src/views/WorkspacePanels.tsx"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-077 file/source lists, safe preview (text, raster images only), download as attachment, jump to turn. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-078",
-      "title": "Versioned artifacts",
-      "decision": "UJ-07",
-      "target_release": "V0.2",
-      "required_for": "V1.0",
-      "work_package": "W6",
-      "acceptance": "Immutable content hash and parent version; no invisible overwrite; published peer access read-only.",
-      "test_ids": [
-        "AT-078"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/knowledge.ts",
-        "server/src/controller.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-078 content-hashed versions with parent, unchanged files not re-versioned, peer access read-only. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
-    },
-    {
-      "id": "F-079",
-      "title": "Responsive",
-      "decision": "UJ-03",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W5",
-      "acceptance": "320px mobile through desktop without horizontal page overflow; keyboard and touch navigation.",
-      "test_ids": [
-        "AT-079"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "web/src/styles.css",
-        "ui-test/ui.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "320/375/768/1440 widths without horizontal overflow (T-UX)."
-    },
-    {
-      "id": "F-080",
-      "title": "Theme",
-      "decision": "UJ-03",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W5",
-      "acceptance": "Light dark system setting persisted; test contrast and non-color role identifiers.",
-      "test_ids": [
-        "AT-080"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "web/src/App.tsx",
-        "web/src/styles.css"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "Light/dark/system theme, axe checks in both themes (T-UX)."
-    },
-    {
-      "id": "F-081",
-      "title": "Server execution",
-      "decision": "UJ-07",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W1",
-      "acceptance": "Close browser/disconnect, server run continues within authorized limits; no reliance on client timers.",
-      "test_ids": [
-        "AT-081"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/state.ts",
-        "server/src/main.ts",
-        "server/src/controller.ts",
-        "server/test/controller.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [
-        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) — not an acceptance-test pass"
-      ],
-      "open_findings": [],
-      "limitations": [
-        "Server-side persistent state machine; runner execution pending (W3)."
-      ],
-      "poc_groundwork": null,
-      "notes": "AT-081 runs are driven server-side; restart recovery marks in-flight turns UNKNOWN; no client timers. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
-    },
-    {
-      "id": "F-082",
-      "title": "Reconnect",
-      "decision": "UJ-07",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W1",
-      "acceptance": "SSE cursor replay and state snapshot after connection loss; no duplicates or lost committed turns.",
-      "test_ids": [
-        "AT-082"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "server/src/sse.ts",
-        "server/src/events.ts",
-        "server/src/app.ts",
-        "server/test/sse.test.ts",
-        "server/test/app.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [
-        "offline: npm test (T-STATE/T-REPLAY/T-QUEUE groundwork) — not an acceptance-test pass"
-      ],
-      "open_findings": [],
-      "limitations": [
-        "SSE replay/reset implemented; UI reconnect + snapshot route pending (W5)."
-      ],
-      "poc_groundwork": null,
-      "notes": "SSE replay/reset/live through authenticated app route; snapshot+cursor in one tx. UI reconnect pending W5."
-    },
-    {
-      "id": "F-083",
-      "title": "System status",
-      "decision": "UJ-02",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W5",
-      "acceptance": "Show capability, auth, quota, errors, pause, recovery and actionable details without leaking secrets.",
-      "test_ids": [
-        "AT-083"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "web/src/views/Setup.tsx",
-        "server/src/setup.ts",
-        "server/src/status.ts",
-        "web/src/views/Status.tsx",
-        "server/test/w9.test.ts"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": null,
-      "notes": "AT-083 status page: setup/auth checks with next steps, quota shown as unknown with last usage-limit error, blocked/paused discussions, recent errors, last recovery, storage/disk, backups; sanitized, no paths. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
-    },
-    {
-      "id": "F-084",
-      "title": "Deployment",
-      "decision": "UJ-01",
-      "target_release": "V0.1",
-      "required_for": "V1.0",
-      "work_package": "W5",
-      "acceptance": "Docker Compose on private Tailscale endpoint only; restart persistence, no public binding; verify ARM64/AMD64 support.",
-      "test_ids": [
-        "AT-084"
-      ],
-      "status": "IMPLEMENTED",
-      "source_files": [
-        "deploy/compose.yaml",
-        "deploy/Dockerfile.app",
-        ".dockerignore",
-        "DEPLOYMENT_GUIDE.md"
-      ],
-      "test_result": "NOT_RUN",
-      "evidence": [],
-      "open_findings": [],
-      "limitations": [],
-      "poc_groundwork": "runner image, seccomp profile, egress proxy, scripts/p13-deploy-check.sh",
-      "notes": "Compose + Tailscale Serve (no Funnel), loopback bind. Not yet deployed on owner server (pending)."
-    }
+  "offline_test": [
+   "PASS",
+   "FAIL",
+   "NOT_RUN",
+   "NO_AUTOMATED_TEST"
+  ],
+  "live_test": [
+   "PASS",
+   "FAIL",
+   "NOT_RUN",
+   "NOT_REQUIRED"
+  ],
+  "acceptance": [
+   "PENDING",
+   "ACCEPTED",
+   "REJECTED"
   ]
+ },
+ "rules": [
+  "A source file is not proof of implementation; a test is not proof of a pass; a FakeRunner pass is never a real-provider pass.",
+  "live_test PASS only with evidence/poc/live-* records from the owner target server.",
+  "acceptance ACCEPTED only by the owner after offline PASS and live PASS (or NOT_REQUIRED)."
+ ],
+ "requirements": [
+  {
+   "id": "F-001",
+   "title": "Free prompt",
+   "decision": "UJ-01",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Accept nonblank arbitrary text without mandatory fields; preserve exact original; blank with no files rejected.",
+   "acceptance_test": "AT-001",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/app.ts",
+    "server/src/brief.ts",
+    "server/test/w2.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Text prompt preserved exactly + blank rejection; file-only briefs in W2."
+  },
+  {
+   "id": "F-002",
+   "title": "Attachments and file-only discussion",
+   "decision": "UJ-04",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Upload PDF MD TXT CSV XLSX DOCX JSON code and images; validate size/type; file-only accepted; original bytes unchanged; unsupported extraction identified.",
+   "acceptance_test": "AT-002",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-002: file-only discussion via multipart; bytes preserved; download forced as attachment"
+   ],
+   "source_files": [
+    "server/src/files.ts",
+    "server/src/brief.ts",
+    "server/test/w2.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": null
+  },
+  {
+   "id": "F-003",
+   "title": "Profiles",
+   "decision": "UJ-04",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Auto and six selectable profiles; Auto sends topic adaptation instructions without extra classifier; chosen profile persisted.",
+   "acceptance_test": "AT-003",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-003: Auto plus six profiles; Auto asks the agents to adapt (no classifier call); chosen profile persisted and sent"
+   ],
+   "source_files": [
+    "server/src/prompts.ts",
+    "server/src/state.ts",
+    "server/test/w9.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-003 Auto + six profiles with distinct instructions; Auto asks agents to adapt (no classifier call); profile validated, persisted in discussion and config snapshot, sent in every agent system prompt. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
+  },
+  {
+   "id": "F-004",
+   "title": "Optional goals constraints language",
+   "decision": "UJ-04",
+   "target_release": "V0.1",
+   "acceptance_criterion": "All optional values included in immutable brief; output language independent of UI.",
+   "acceptance_test": "AT-004",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-004: optional objective/language/constraints in immutable versioned brief; original never rewritten"
+   ],
+   "source_files": [
+    "server/src/brief.ts",
+    "server/test/w2.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-004 optional objective/language/constraints in the immutable versioned brief; output language independent of UI. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
+  },
+  {
+   "id": "F-005",
+   "title": "Models and effort",
+   "decision": "UJ-05",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Select only verified capabilities per CLI; unsupported pair rejected before start; no silent substitution.",
+   "acceptance_test": "AT-005",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-005 (owner decision 2026-12-05): model/effort go unchanged to the CLI; a CLI rejection blocks with a clear message, no retry, no substitution",
+    "AT-017 + AT-005: saved defaults feed drafts; snapshot unaffected by later defaults; efforts the CLI does not accept and unsafe model ids rejected"
+   ],
+   "source_files": [
+    "server/src/capabilities.ts",
+    "server/src/config.ts",
+    "server/src/probe.ts",
+    "server/test/w4.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Verified-only config + real-call probe; probe itself mock-tested, live run pending."
+  },
+  {
+   "id": "F-006",
+   "title": "Editable system prompts",
+   "decision": "UJ-05",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Version, preview, reset and snapshot per role; edits cannot weaken enforced policy.",
+   "acceptance_test": "AT-006",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-006: prompts versioned, previewed with enforced policy floor, reset to default"
+   ],
+   "source_files": [
+    "server/src/prompts.ts",
+    "server/test/w2.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": null
+  },
+  {
+   "id": "F-007",
+   "title": "Independent start",
+   "decision": "UJ-06",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Default parallel independent initial turns; neither sees peer output/files until both committed; optional sequential mode; first round counted once.",
+   "acceptance_test": "AT-007",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-007/008/009: independent parallel initial turns, reveal barrier, alternation, round cap → direct report → COMPLETED"
+   ],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-008",
+   "title": "Alternating debate",
+   "decision": "UJ-06",
+   "target_release": "V0.1",
+   "acceptance_criterion": "After reveal one Analyst then one Explorer turn per round; no overlapping debate turns.",
+   "acceptance_test": "AT-008",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-008: initial turns overlap in time (parallel) and one failure preserves the other; resume retries only the missing side"
+   ],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-009",
+   "title": "Native planning tools",
+   "decision": "UJ-05",
+   "target_release": "V0.1",
+   "acceptance_criterion": "CLI determines research steps; application stores real emitted plan/tool events, no fabricated progress.",
+   "acceptance_test": "AT-009",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-010",
+   "title": "Web and website access",
+   "decision": "UJ-05",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Read-only research on approved public endpoints with permission; disable means blocked; demonstrate actual fetch/search in PoC.",
+   "acceptance_test": "AT-010",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-010: adaptive stops only when both recommend conclude at the end of the same round ≥ 2; fixed ignores it",
+    "AT-010 manual: start authorizes initial turns; each further turn needs explicit authorization"
+   ],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-011",
+   "title": "Python experiments",
+   "decision": "UJ-05",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Run bounded Python calculation in isolated workspace; capture exit status and output.",
+   "acceptance_test": "AT-011",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-012",
+   "title": "Result files",
+   "decision": "UJ-07",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Create output only in permitted workspace; peer can read explicitly published versions and verify them.",
+   "acceptance_test": "AT-012",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-012/013: pause finishes the current turn then pauses; interrupt kills the active turn, keeps partial output"
+   ],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-013",
+   "title": "Persistent sessions",
+   "decision": "UJ-06",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Store provider native IDs; resume verified or reconstruct from saved context with visible discontinuity.",
+   "acceptance_test": "AT-013",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-014",
+   "title": "Streaming",
+   "decision": "UJ-07",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Display actual available output incrementally; reconnect replays by event ID without duplicate messages.",
+   "acceptance_test": "AT-014",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/sse.ts",
+    "web/src/views/Workspace.tsx",
+    "ui-test/ui.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "SSE replay + live tool/message events in workspace UI (T-UX, sse.test). Real-provider streaming NOT_RUN (live gates pending)."
+  },
+  {
+   "id": "F-015",
+   "title": "Modes",
+   "decision": "UJ-05",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Adaptive, fixed and manual selectable; manual requires explicit next turn; fixed does not end on recommendation.",
+   "acceptance_test": "AT-015",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-016",
+   "title": "Hard limits",
+   "decision": "UJ-05",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Round, active-time and resource limits enforced before and during subprocesses; reserve final budget; no agent extension.",
+   "acceptance_test": "AT-016",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-016/T-LIMIT: active time cap with final reserve stops debate; no extra spend after the cap"
+   ],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-017",
+   "title": "Saved defaults",
+   "decision": "UJ-05",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Save explicit preferences and reuse/override for next session; session snapshot not changed by later defaults.",
+   "acceptance_test": "AT-017",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-017 + AT-005: saved defaults feed drafts; snapshot unaffected by later defaults; efforts the CLI does not accept and unsafe model ids rejected"
+   ],
+   "source_files": [
+    "server/src/preferences.ts",
+    "server/src/config.ts",
+    "server/test/w2.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": null
+  },
+  {
+   "id": "F-018",
+   "title": "Neutral Observer",
+   "decision": "UJ-08",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Third separate CLI session; no debate turns; provider configurable using existing auth.",
+   "acceptance_test": "AT-018",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-019",
+   "title": "Raw event log",
+   "decision": "UJ-08",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Append available sanitized messages/tool events and lifecycle transitions with provenance; no hidden thought reconstruction.",
+   "acceptance_test": "AT-019",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-019: provider events journalled with role/provider provenance, sanitized, deltas not stored, no reconstructed reasoning"
+   ],
+   "source_files": [
+    "server/src/events.ts",
+    "server/src/controller.ts",
+    "server/test/w9.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [
+    "Append-only sanitized journal with per-discussion seq; provider-event ingestion pending (W3)."
+   ],
+   "open_findings": [],
+   "notes": "AT-019 provider events journalled with role, turn and provider-type provenance, sanitized; deltas not stored; reasoning only as reported summary; gap-free append-only sequence. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
+  },
+  {
+   "id": "F-020",
+   "title": "Living notebook",
+   "decision": "UJ-08",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Produce versioned structured notebook with atomic updates and read-only snapshots.",
+   "acceptance_test": "AT-020",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-021",
+   "title": "Profile categories",
+   "decision": "UJ-08",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Render research/math/creative/innovation/audit/free categories from common types and labels.",
+   "acceptance_test": "AT-021",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-021: common item types render under profile-specific categories"
+   ],
+   "source_files": [
+    "server/src/knowledge.ts",
+    "web/src/views/Notebook.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-021 categories per profile. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-022",
+   "title": "Knowledge registers",
+   "decision": "UJ-08",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Stable typed entries for hypotheses ideas findings evidence and questions; searchable and linked.",
+   "acceptance_test": "AT-022",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-022/024/025/026/028/029: registers, disagreements, rejected kept, position history, immutable history, search and pin"
+   ],
+   "source_files": [
+    "server/src/knowledge.ts",
+    "server/src/observer.ts",
+    "web/src/views/Notebook.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-022 typed registers, stable K-IDs, search, refs. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-023",
+   "title": "Sources and evidence",
+   "decision": "UJ-08",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Distinguish mentioned/retrieved/claim-checked; evidence references actual events/artifacts; not equate retrieval with validation.",
+   "acceptance_test": "AT-023",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-023: sources keep mentioned / retrieved / claim-checked apart; retrieval is not validation"
+   ],
+   "source_files": [
+    "server/src/knowledge.ts",
+    "web/src/views/WorkspacePanels.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-023 mentioned/retrieved from recorded events, claim-checked derived only for retrieved+cited sources. Real provider web event shapes unverified (P05/P07). FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-024",
+   "title": "Disagreements",
+   "decision": "UJ-08",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Store attributed competing positions and unresolved state even if other points agreed.",
+   "acceptance_test": "AT-024",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/knowledge.ts",
+    "web/src/views/Notebook.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-024 attributed positions, disagreement flag. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-025",
+   "title": "Rejected ideas",
+   "decision": "UJ-08",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Rejected entries retained with reason and origin, not deleted or silently overwritten.",
+   "acceptance_test": "AT-025",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/observer.ts",
+    "web/src/views/Notebook.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-025 rejected items kept with reason; revisions append-only. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-026",
+   "title": "Position history",
+   "decision": "UJ-08",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Display old/new position and cited reason, original contribution immutable.",
+   "acceptance_test": "AT-026",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/knowledge.ts",
+    "web/src/views/Notebook.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-026 item history (revisions, positions, reasons). FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-027",
+   "title": "Stable IDs and provenance",
+   "decision": "UJ-08",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Every notebook item links to existing discussion/message/event/file IDs; invalid links rejected.",
+   "acceptance_test": "AT-027",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-028",
+   "title": "Historical notebook",
+   "decision": "UJ-08",
+   "target_release": "V0.2",
+   "acceptance_criterion": "View previous snapshots exactly as recorded; current update cannot mutate past snapshot.",
+   "acceptance_test": "AT-028",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/observer.ts",
+    "web/src/views/Notebook.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-028 immutable notebook versions viewable read-only. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-029",
+   "title": "Search and pin",
+   "decision": "UJ-08",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Search within notebook and pin by stable ID; pin persists through revisions.",
+   "acceptance_test": "AT-029",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/knowledge.ts",
+    "server/src/migrations.ts",
+    "web/src/views/Notebook.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-029 search/filters, pins persist through revisions (pin table v6). FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-030",
+   "title": "Observer cadence",
+   "decision": "UJ-08",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Every 1/2/3/5 completed rounds or final only; manual refresh; coalesce duplicates.",
+   "acceptance_test": "AT-030",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-031",
+   "title": "Async Observer",
+   "decision": "UJ-08",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Independent job on committed watermark; serialized per notebook; debate continues unless provider concurrency requires queuing.",
+   "acceptance_test": "AT-031",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-032",
+   "title": "User participation",
+   "decision": "UJ-09",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Add durable messages during run/pause; deliver at next safe turn; status visible.",
+   "acceptance_test": "AT-032",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-032: limit change after start is versioned; caps below progress rejected"
+   ],
+   "source_files": [
+    "server/src/controller.ts",
+    "web/src/views/Workspace.tsx",
+    "server/src/interventions.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Composer: target, timing (next / pause first), withdraw; fake-runner tests only."
+  },
+  {
+   "id": "F-033",
+   "title": "Address agent",
+   "decision": "UJ-09",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Select both/Analyst/Explorer; targeted agent receives instruction, peer gets public context after isolation barrier.",
+   "acceptance_test": "AT-033",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-033/034: targeted agent gets the instruction; Observer instructions go only to the Observer"
+   ],
+   "source_files": [
+    "server/src/interventions.ts",
+    "server/src/context.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-033 targeted delivery; peer sees only public answers. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-034",
+   "title": "Observer instruction",
+   "decision": "UJ-09",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Documentation-only instruction queued to Observer, not routed as debate task.",
+   "acceptance_test": "AT-034",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/observer.ts",
+    "server/src/interventions.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-034 observer-targeted instructions only in observer prompts, documentation-only. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-035",
+   "title": "Notebook intervention",
+   "decision": "UJ-09",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Choose item and action deepen/challenge/verify/revisit/experiment; attach immutable item revision.",
+   "acceptance_test": "AT-035",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-035: notebook intervention carries an immutable item revision snapshot"
+   ],
+   "source_files": [
+    "server/src/interventions.ts",
+    "server/src/knowledge.ts",
+    "web/src/views/Notebook.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-035 item action with immutable revision snapshot. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-036",
+   "title": "New files mid-run",
+   "decision": "UJ-09",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Stage validated immutable files; deliver at safe boundary; preserve earlier manifests.",
+   "acceptance_test": "AT-036",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-036/037: mid-run files and a new objective reach both agents at the next turn; earlier manifests unchanged"
+   ],
+   "source_files": [
+    "server/src/brief.ts",
+    "web/src/views/WorkspacePanels.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-036 validated mid-run files as new brief version, delivered next turn, earlier manifests unchanged. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-037",
+   "title": "Versioned direction",
+   "decision": "UJ-09",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Append new goal revision with author/time; both agents receive updated objective; original unchanged.",
+   "acceptance_test": "AT-037",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/brief.ts",
+    "server/src/context.ts",
+    "web/src/views/WorkspacePanels.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-037 objective revision (author/time), both agents notified, original unchanged. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-038",
+   "title": "Persistent queue",
+   "decision": "UJ-09",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Message commit before ack; stable idempotency key and per-recipient state survive restart.",
+   "acceptance_test": "AT-038",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/interventions.ts",
+    "server/src/app.ts",
+    "server/test/queue.test.ts",
+    "server/test/app.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [
+    "Durable idempotent per-recipient queue; REST ack path pending (W2/W3)."
+   ],
+   "open_findings": [],
+   "notes": "Durable idempotent queue + REST; restart/recovery covered offline (queue.test.ts). Delivery to real agents pending W3/live gates."
+  },
+  {
+   "id": "F-039",
+   "title": "Withdraw queued",
+   "decision": "UJ-09",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Withdraw/edit only before delivery claim; race handled transactionally; audit retained.",
+   "acceptance_test": "AT-039",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-039/040: edit only before claim (supersedes, audit kept); revision of a delivered instruction references it"
+   ],
+   "source_files": [
+    "server/src/interventions.ts",
+    "web/src/views/WorkspacePanels.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-039 withdraw/edit only while queued (transactional), superseded kept for audit. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-040",
+   "title": "Revision of instructions",
+   "decision": "UJ-09",
+   "target_release": "V0.2",
+   "acceptance_criterion": "New revision references previous delivered instruction; past work not erased.",
+   "acceptance_test": "AT-040",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/interventions.ts",
+    "server/src/context.ts",
+    "web/src/views/WorkspacePanels.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-040 revision references delivered instruction; past work kept. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-041",
+   "title": "Pause interrupt resume end",
+   "decision": "UJ-09",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Pause at safe boundary, interrupt cancels process group and marks partial, resume restores checkpoint, end starts finalization.",
+   "acceptance_test": "AT-041",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-042",
+   "title": "Change limits",
+   "decision": "UJ-09",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Only authenticated user may extend limits; validate, persist audit event and effective boundary; no hidden reset.",
+   "acceptance_test": "AT-042",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-043",
+   "title": "Change cadence live",
+   "decision": "UJ-09",
+   "target_release": "V0.2",
+   "acceptance_criterion": "New cadence applies to future committed rounds; no duplicate watermark updates.",
+   "acceptance_test": "AT-043",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-043: cadence change applies to future rounds without duplicate watermark updates"
+   ],
+   "source_files": [
+    "server/src/observer.ts",
+    "web/src/views/WorkspacePanels.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-043 cadence change applies to future rounds; watermark monotonic, no duplicates. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-044",
+   "title": "Model/effort change",
+   "decision": "UJ-09",
+   "target_release": "V0.2",
+   "acceptance_criterion": "At safe boundary use supported session change or new native session and explicit context continuity notice.",
+   "acceptance_test": "AT-044",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-044: model change → new native session + continuity notice; effort change keeps the session"
+   ],
+   "source_files": [
+    "server/src/config.ts",
+    "server/src/controller.ts",
+    "web/src/views/WorkspacePanels.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-044 model change → new native session + continuity notice; effort change keeps session (CLI support for effort change on resume UNVERIFIED, P02/P03). FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-045",
+   "title": "Profile-specific reports",
+   "decision": "UJ-10",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Final Markdown and structured metadata reflect brief/profile; handle no solution, incomplete work and uncertainty.",
+   "acceptance_test": "AT-045",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-046",
+   "title": "Summary and full report",
+   "decision": "UJ-10",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Both generated in same synthesis; consistent evidence status and original objective.",
+   "acceptance_test": "AT-046",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-047",
+   "title": "Independent reviews",
+   "decision": "UJ-10",
+   "target_release": "V0.3",
+   "acceptance_criterion": "Both receive same draft hash and frozen dataset; reviews unaware of each other; no unbounded new debate.",
+   "acceptance_test": "AT-047",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-047/048/050: two independent reviews of the same draft hash, exactly one revision, every finding disposed"
+   ],
+   "source_files": [
+    "server/src/synthesis.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-047 same draft hash to both reviewers in parallel, no peer review exposure, no new debate. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-048",
+   "title": "Single revision cycle",
+   "decision": "UJ-10",
+   "target_release": "V0.3",
+   "acceptance_criterion": "Observer applies or explains each review finding; exactly one automatic revision.",
+   "acceptance_test": "AT-048",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/synthesis.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-048 exactly one Observer revision; every finding disposed (missing → unresolved, recorded). FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-049",
+   "title": "Optional direct synthesis",
+   "decision": "UJ-10",
+   "target_release": "V0.3",
+   "acceptance_criterion": "User can disable review; status explicitly says not reviewed; V0.1 direct mode clearly marked.",
+   "acceptance_test": "AT-049",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-049 + budget: no time for reviews → the draft stays labelled \"Draft — not reviewed\""
+   ],
+   "source_files": [
+    "server/src/config.ts",
+    "web/src/views/Configure.tsx",
+    "web/src/views/Report.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-049 review toggle; direct mode labelled not reviewed; no-time → Draft label. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-050",
+   "title": "Structured review findings",
+   "decision": "UJ-10",
+   "target_release": "V0.3",
+   "acceptance_criterion": "IDs severity evidence references proposed change and disposition; invalid output safely handled.",
+   "acceptance_test": "AT-050",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-050: invalid review output is handled safely → partially reviewed; missing dispositions recorded as unresolved"
+   ],
+   "source_files": [
+    "server/src/synthesis.ts",
+    "server/src/migrations.ts",
+    "web/src/views/Report.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-050 review_finding rows (id, severity, refs, recommendation, disposition); invalid review output → review_invalid, partially reviewed. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-051",
+   "title": "Evidence and review status",
+   "decision": "UJ-10",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Report labels proposed/unverified/supported/contradicted and review status; no false validity or quality scores.",
+   "acceptance_test": "AT-051",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "web/src/views/Report.tsx",
+    "server/src/exports.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Report status labels direct/draft/partially/reviewed/revised_after_review in UI and every export. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-052",
+   "title": "Remaining disagreements",
+   "decision": "UJ-10",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Report includes unresolved conflicting positions and limits with traceable references.",
+   "acceptance_test": "AT-052",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/controller.ts",
+    "server/src/observer.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
+  },
+  {
+   "id": "F-053",
+   "title": "Idea provenance",
+   "decision": "UJ-10",
+   "target_release": "V0.3",
+   "acceptance_criterion": "Distinguish existing literature, original user input and new discussion ideas; novelty not claimed without evidence.",
+   "acceptance_test": "AT-053",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-053/054: provenance appendix; owner revision creates a new version with reason and starts no debate"
+   ],
+   "source_files": [
+    "server/src/docexport.ts",
+    "server/src/synthesis.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-053 app-generated provenance appendix (owner input, sources, discussion ideas), no novelty claim; prompt requires provenance section. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-054",
+   "title": "Report revisions",
+   "decision": "UJ-10",
+   "target_release": "V0.3",
+   "acceptance_criterion": "Store immutable prior published versions; targeted revision creates new version with reason.",
+   "acceptance_test": "AT-054",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/synthesis.ts",
+    "server/src/controller.ts",
+    "web/src/views/Report.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-054 owner revision job → new immutable version with reason; no debate turn. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-055",
+   "title": "HTML reader",
+   "decision": "UJ-10",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Safe responsive rendered report with headings, math, code, tables, links.",
+   "acceptance_test": "AT-055",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "web/src/views/Report.tsx",
+    "web/src/markdown.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "HTML reader with sanitized Markdown + KaTeX (T-UX)."
+  },
+  {
+   "id": "F-056",
+   "title": "Document exports",
+   "decision": "UJ-10",
+   "target_release": "V0.3",
+   "acceptance_criterion": "PDF DOCX MD JSON exports contain report metadata and correct content; verify openability, formulas and provenance; V0.1 MD/JSON.",
+   "acceptance_test": "AT-056",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-056/T-EXPORT: PDF and DOCX open, contain report metadata, Unicode and formulas (as LaTeX source, disclosed); deterministic"
+   ],
+   "source_files": [
+    "server/src/docexport.ts",
+    "server/src/exports.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-056 PDF (pdfkit+DejaVu) and DOCX (docx) parsed in tests; Unicode; formulas as LaTeX source with disclosure; deterministic bytes. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-057",
+   "title": "ZIP research package",
+   "decision": "UJ-10",
+   "target_release": "V0.3",
+   "acceptance_criterion": "Manifest with checksums, requested transcript notebook references artifacts and reports; no auth material or path traversal.",
+   "acceptance_test": "AT-057",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-057/T-EXPORT: ZIP research package with SHA-256 manifest, no path escape, no secrets"
+   ],
+   "source_files": [
+    "server/src/docexport.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-057 ZIP package with SHA-256 manifest, selectable contents, sanitized paths, redaction. FakeRunner/offline tests (server/test/w7.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-058",
+   "title": "Library",
+   "decision": "UJ-11",
+   "target_release": "V0.1",
+   "acceptance_criterion": "List owned discussions with status title profile date; open previous work after restart.",
+   "acceptance_test": "AT-058",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "web/src/views/Library.tsx",
+    "server/src/library.ts",
+    "server/src/routes-library.ts",
+    "server/test/w8.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-058 library with state/title/profile/date, favorites, tags, branch/archive markers; persists across restart (SQLite). FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
+  },
+  {
+   "id": "F-059",
+   "title": "Full text search",
+   "decision": "UJ-11",
+   "target_release": "V0.4",
+   "acceptance_criterion": "FTS5 indexes prompt messages notebook reports; test matching and deletion cleanup; V0.1 title search.",
+   "acceptance_test": "AT-059",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-059: FTS5 finds prompt, messages, notebook and report text; deletion removes index rows, workspaces and unreferenced files"
+   ],
+   "source_files": [
+    "server/src/search.ts",
+    "server/src/migrations.ts",
+    "server/test/w8.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-059 FTS5 (unicode61, diacritics folded) over brief versions, committed messages, notebook items, reports; safe query quoting; deletion removes index rows; backfill on start. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
+  },
+  {
+   "id": "F-060",
+   "title": "Organization",
+   "decision": "UJ-11",
+   "target_release": "V0.4",
+   "acceptance_criterion": "Favorites tags filters and sort persisted and combinable.",
+   "acceptance_test": "AT-060",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-060/061: favorites, tags, filters and sort combine and persist; archive hides, restore returns without data loss"
+   ],
+   "source_files": [
+    "server/src/library.ts",
+    "web/src/views/Library.tsx",
+    "server/test/w8.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-060 favorites first, tags (case-insensitive), tag/profile/state/favorite/archive filters + sort combinable; default view persisted. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
+  },
+  {
+   "id": "F-061",
+   "title": "Archive restore",
+   "decision": "UJ-11",
+   "target_release": "V0.4",
+   "acceptance_criterion": "Archived records excluded by default, restorable without data loss.",
+   "acceptance_test": "AT-061",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/library.ts",
+    "server/test/w8.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-061 archive excluded by default, archive view, restore with version check, no data loss; refused while active. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
+  },
+  {
+   "id": "F-062",
+   "title": "Controlled deletion",
+   "decision": "UJ-11",
+   "target_release": "V0.4",
+   "acceptance_criterion": "Explicit confirm and show affected snapshots/branches; no cascade to child discussions; clean index and files safely.",
+   "acceptance_test": "AT-062",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/library.ts",
+    "web/src/views/Discovery.tsx",
+    "server/test/w8.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-062 preview lists branches/files/reports, versioned confirm token + typed title in UI; no cascade to children (snapshot copies kept); FTS rows, workspaces and unreferenced blobs removed; GC serialized with backups. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
+  },
+  {
+   "id": "F-063",
+   "title": "Reopen completed",
+   "decision": "UJ-11",
+   "target_release": "V0.4",
+   "acceptance_criterion": "Explicit additional limits; previous reports and round counts preserved; new epoch/session recovery visible.",
+   "acceptance_test": "AT-063",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-063: reopen needs explicit limits, keeps reports and rounds, runs a new epoch with new sessions and visible continuity"
+   ],
+   "source_files": [
+    "server/src/library.ts",
+    "server/src/controller.ts",
+    "server/src/workspace.ts",
+    "server/test/w8.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-063 explicit added rounds/minutes; new epoch with fresh native sessions, full transcript and workspace files carried over, continuity notice; previous reports and round count preserved; new final report. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
+  },
+  {
+   "id": "F-064",
+   "title": "Branching",
+   "decision": "UJ-11",
+   "target_release": "V0.4",
+   "acceptance_criterion": "Create fresh draft from parent version; new IDs, sessions, notebook and report.",
+   "acceptance_test": "AT-064",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-064..067/068: branches from item and message with previewed context; immutable snapshot survives parent edits and deletion"
+   ],
+   "source_files": [
+    "server/src/library.ts",
+    "server/test/w8.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-064 branch = new DRAFT with own IDs, sessions, notebook, reports; parent config copied. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
+  },
+  {
+   "id": "F-065",
+   "title": "Branch from item",
+   "decision": "UJ-11",
+   "target_release": "V0.4",
+   "acceptance_criterion": "From hypothesis idea question finding rejected item or message; origin revision retained.",
+   "acceptance_test": "AT-065",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/library.ts",
+    "web/src/views/Notebook.tsx",
+    "web/src/views/Workspace.tsx",
+    "server/test/w8.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-065 branch from any notebook item (any type incl. rejected) or message; origin revision retained. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
+  },
+  {
+   "id": "F-066",
+   "title": "Selective context",
+   "decision": "UJ-11",
+   "target_release": "V0.4",
+   "acceptance_criterion": "Minimal Relevant Complete presets plus custom items/files; review selected context before launch.",
+   "acceptance_test": "AT-066",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/library.ts",
+    "web/src/views/Discovery.tsx",
+    "server/test/w8.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-066 minimal/relevant/complete/custom presets; preview required before launch in UI. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
+  },
+  {
+   "id": "F-067",
+   "title": "Immutable snapshots",
+   "decision": "UJ-11",
+   "target_release": "V0.4",
+   "acceptance_criterion": "Parent later edit/deletion cannot mutate transferred snapshot; retained local copy and manifest.",
+   "acceptance_test": "AT-067",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/library.ts",
+    "server/test/w8.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-067 snapshot JSON + sha256 manifest, branch-context.md and selected files copied as child-owned attachments; unaffected by parent edits and deletion. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
+  },
+  {
+   "id": "F-068",
+   "title": "Discovery map",
+   "decision": "UJ-11",
+   "target_release": "V0.4",
+   "acceptance_criterion": "List and simple accessible tree of parent-child links, no graph DB; missing parent shown explicitly.",
+   "acceptance_test": "AT-068",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/library.ts",
+    "web/src/views/Library.tsx",
+    "server/test/w8.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-068 accessible tree (role=tree) of parent-child links from SQLite, parent deleted shown explicitly. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
+  },
+  {
+   "id": "F-069",
+   "title": "Backup restore",
+   "decision": "UJ-11",
+   "target_release": "V0.4",
+   "acceptance_criterion": "Consistent DB+files snapshot, checksum and schema version; restore into empty staging and verify; secrets excluded.",
+   "acceptance_test": "AT-069",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-069: backup is consistent under concurrent writes, excludes secrets; restore verifies into empty staging and refuses mismatches"
+   ],
+   "source_files": [
+    "server/src/backup.ts",
+    "server/src/main.ts",
+    "web/src/views/Settings.tsx",
+    "server/test/w8.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-069 VACUUM INTO + referenced blobs with sha256 manifest, schema version, row counts; owner credential and sessions removed; restore CLI into empty staging with checksum/integrity/schema/count verification and refusal; FTS rebuilt. FakeRunner/offline tests (server/test/w8.test.ts, ui-test T-UX V0.4 flow); no real provider run."
+  },
+  {
+   "id": "F-070",
+   "title": "Smart setup",
+   "decision": "UJ-02",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Guided environment connections preferences; errors actionable; no fake ready state.",
+   "acceptance_test": "AT-070",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-070/071/072: setup checks classify verified/fail/unknown from real command output (fake exec)"
+   ],
+   "source_files": [
+    "server/src/setup.ts",
+    "web/src/views/Setup.tsx",
+    "server/test/w2.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-070 guided checks with actionable messages; never ready unless checked (isolation stays unknown until live P09). FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
+  },
+  {
+   "id": "F-071",
+   "title": "CLI checks",
+   "decision": "UJ-02",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Check version auth Python workspace network capabilities and show verified/unknown/fail.",
+   "acceptance_test": "AT-071",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/setup.ts",
+    "server/test/w2.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-071 version/auth/Python/workspace/network checks classified verified/unknown/fail from real command output (fake exec in tests). FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
+  },
+  {
+   "id": "F-072",
+   "title": "Official authentication",
+   "decision": "UJ-02",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Supported native login on server; no pasted tokens in UI, no automatic paid API fallback.",
+   "acceptance_test": "AT-072",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/setup.ts",
+    "server/test/w2.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-072 only official CLI login on the server; API-key login and billing variables fail the check; no token fields in UI. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
+  },
+  {
+   "id": "F-073",
+   "title": "Discovery studio",
+   "decision": "UJ-03",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Central prompt with attachment, profiles and recent sessions, collapsible nav.",
+   "acceptance_test": "AT-073",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "web/src/views/Studio.tsx",
+    "web/src/views/Configure.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Studio: prompt, files, profile, presets, configuration (T-UX)."
+  },
+  {
+   "id": "F-074",
+   "title": "Research workspace",
+   "decision": "UJ-07",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Chronological main stream and toggleable notebook sidebar/mobile tab.",
+   "acceptance_test": "AT-074",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "web/src/views/Workspace.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Workspace: stream, controls, observer panel, composer, limits (T-UX)."
+  },
+  {
+   "id": "F-075",
+   "title": "Rich rendering",
+   "decision": "UJ-07",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Sanitized Markdown tables fenced code and math; escape dangerous HTML and URL schemes.",
+   "acceptance_test": "AT-075",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "web/src/markdown.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "markdown-it (no raw HTML) + KaTeX trust:false + DOMPurify; CSP blocks remote content."
+  },
+  {
+   "id": "F-076",
+   "title": "Tool activities",
+   "decision": "UJ-07",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Expandable provider event summaries and errors; distinguish actual vs unavailable.",
+   "acceptance_test": "AT-076",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "web/src/views/Workspace.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Tool activity rows from journalled agent_event (fake provider events only; real provider event shapes NOT_RUN)."
+  },
+  {
+   "id": "F-077",
+   "title": "File/source views",
+   "decision": "UJ-07",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Session-scoped lists with safe preview/download and jump to originating turn.",
+   "acceptance_test": "AT-077",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-077/078: published files become immutable versions with parents; preview/download via the app"
+   ],
+   "source_files": [
+    "server/src/routes-run.ts",
+    "web/src/views/WorkspacePanels.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-077 file/source lists, safe preview (text, raster images only), download as attachment, jump to turn. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-078",
+   "title": "Versioned artifacts",
+   "decision": "UJ-07",
+   "target_release": "V0.2",
+   "acceptance_criterion": "Immutable content hash and parent version; no invisible overwrite; published peer access read-only.",
+   "acceptance_test": "AT-078",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/knowledge.ts",
+    "server/src/controller.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-078 content-hashed versions with parent, unchanged files not re-versioned, peer access read-only. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
+  },
+  {
+   "id": "F-079",
+   "title": "Responsive",
+   "decision": "UJ-03",
+   "target_release": "V0.1",
+   "acceptance_criterion": "320px mobile through desktop without horizontal page overflow; keyboard and touch navigation.",
+   "acceptance_test": "AT-079",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "web/src/styles.css",
+    "ui-test/ui.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "320/375/768/1440 widths without horizontal overflow (T-UX)."
+  },
+  {
+   "id": "F-080",
+   "title": "Theme",
+   "decision": "UJ-03",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Light dark system setting persisted; test contrast and non-color role identifiers.",
+   "acceptance_test": "AT-080",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "web/src/App.tsx",
+    "web/src/styles.css"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Light/dark/system theme, axe checks in both themes (T-UX)."
+  },
+  {
+   "id": "F-081",
+   "title": "Server execution",
+   "decision": "UJ-07",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Close browser/disconnect, server run continues within authorized limits; no reliance on client timers.",
+   "acceptance_test": "AT-081",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-081/T-STATE: restart recovery marks in-flight turns UNKNOWN and blocks; clean running states continue server-side"
+   ],
+   "source_files": [
+    "server/src/state.ts",
+    "server/src/main.ts",
+    "server/src/controller.ts",
+    "server/test/controller.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [
+    "Server-side persistent state machine; runner execution pending (W3)."
+   ],
+   "open_findings": [],
+   "notes": "AT-081 runs are driven server-side; restart recovery marks in-flight turns UNKNOWN; no client timers. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
+  },
+  {
+   "id": "F-082",
+   "title": "Reconnect",
+   "decision": "UJ-07",
+   "target_release": "V0.1",
+   "acceptance_criterion": "SSE cursor replay and state snapshot after connection loss; no duplicates or lost committed turns.",
+   "acceptance_test": "AT-082",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "server/src/sse.ts",
+    "server/src/events.ts",
+    "server/src/app.ts",
+    "server/test/sse.test.ts",
+    "server/test/app.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [
+    "SSE replay/reset implemented; UI reconnect + snapshot route pending (W5)."
+   ],
+   "open_findings": [],
+   "notes": "SSE replay/reset/live through authenticated app route; snapshot+cursor in one tx. UI reconnect pending W5."
+  },
+  {
+   "id": "F-083",
+   "title": "System status",
+   "decision": "UJ-02",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Show capability, auth, quota, errors, pause, recovery and actionable details without leaking secrets.",
+   "acceptance_test": "AT-083",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "AT-083: system status shows auth, unknown quota, usage-limit errors, blocked discussions, recovery, storage — without secrets"
+   ],
+   "source_files": [
+    "web/src/views/Setup.tsx",
+    "server/src/setup.ts",
+    "server/src/status.ts",
+    "web/src/views/Status.tsx",
+    "server/test/w9.test.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "AT-083 status page: setup/auth checks with next steps, quota shown as unknown with last usage-limit error, blocked/paused discussions, recent errors, last recovery, storage/disk, backups; sanitized, no paths. FakeRunner/offline tests only; real-provider behaviour pending owner live gates."
+  },
+  {
+   "id": "F-084",
+   "title": "Deployment",
+   "decision": "UJ-01",
+   "target_release": "V0.1",
+   "acceptance_criterion": "Docker Compose on private Tailscale endpoint only; restart persistence, no public binding; verify ARM64/AMD64 support.",
+   "acceptance_test": "AT-084",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "NO_AUTOMATED_TEST",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [],
+   "source_files": [
+    "deploy/compose.yaml",
+    "deploy/Dockerfile.app",
+    ".dockerignore",
+    "DEPLOYMENT_GUIDE.md"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "notes": "Compose + Tailscale Serve (no Funnel), loopback bind. Not yet deployed on owner server (pending)."
+  }
+ ]
 }
