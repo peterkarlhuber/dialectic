@@ -102,4 +102,76 @@ export const MIGRATIONS: string[] = [
     expires_at TEXT NOT NULL
   ) STRICT;
   `,
+  /* v3 — W2/W3: files, attachments, prompt versions, capability table, agent sessions, turns */
+  `
+  CREATE TABLE file_blob (
+    hash TEXT PRIMARY KEY,
+    bytes INTEGER NOT NULL,
+    mime TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE attachment (
+    id TEXT PRIMARY KEY,
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    brief_version INTEGER NOT NULL,
+    blob_hash TEXT NOT NULL REFERENCES file_blob(hash),
+    name TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    extraction TEXT NOT NULL CHECK (extraction IN ('text','native','unsupported')),
+    created_at TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX attachment_by_discussion ON attachment(discussion_id, brief_version);
+  CREATE TABLE prompt_version (
+    role TEXT NOT NULL CHECK (role IN ('analyst','explorer','observer')),
+    version INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (role, version)
+  ) STRICT;
+  CREATE TABLE capability (
+    provider TEXT NOT NULL CHECK (provider IN ('openai','anthropic')),
+    model TEXT NOT NULL,
+    effort TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('verified','unsupported','unknown')),
+    cli_version TEXT,
+    checked_at TEXT NOT NULL,
+    detail TEXT,
+    PRIMARY KEY (provider, model, effort)
+  ) STRICT;
+  CREATE TABLE agent_session (
+    id TEXT PRIMARY KEY,
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    epoch INTEGER NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('analyst','explorer','observer')),
+    provider TEXT NOT NULL,
+    native_ref TEXT,
+    workspace_id TEXT NOT NULL,
+    capability_snapshot TEXT NOT NULL,
+    continuity TEXT NOT NULL DEFAULT 'native',
+    created_at TEXT NOT NULL,
+    UNIQUE (discussion_id, epoch, role)
+  ) STRICT;
+  CREATE TABLE turn (
+    id TEXT PRIMARY KEY,
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    epoch INTEGER NOT NULL,
+    round INTEGER NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('analyst','explorer','observer')),
+    kind TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('running','complete','partial','failed','unknown','cancelled')),
+    session_id TEXT REFERENCES agent_session(id),
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    output TEXT,
+    metadata_json TEXT,
+    context_hash TEXT,
+    error TEXT,
+    active_ms INTEGER NOT NULL DEFAULT 0
+  ) STRICT;
+  CREATE UNIQUE INDEX turn_terminal_once ON turn(discussion_id, epoch, round, role, kind) WHERE status = 'complete';
+  CREATE INDEX turn_by_discussion ON turn(discussion_id, epoch, round);
+  `,
 ];

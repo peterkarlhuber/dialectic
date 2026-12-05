@@ -12,9 +12,9 @@
   ],
   "rule": "VERIFIED only when the acceptance test was executed and passed with recorded evidence; real-provider behaviour requires real-provider evidence.",
   "summary": {
-    "IN_PROGRESS": 3,
-    "NOT_STARTED": 79,
-    "IMPLEMENTED": 2
+    "IMPLEMENTED": 6,
+    "IN_PROGRESS": 8,
+    "NOT_STARTED": 70
   },
   "requirements": [
     {
@@ -28,9 +28,11 @@
       "test_ids": [
         "AT-001"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
-        "server/src/app.ts"
+        "server/src/app.ts",
+        "server/src/brief.ts",
+        "server/test/w2.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [],
@@ -50,8 +52,12 @@
       "test_ids": [
         "AT-002"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/files.ts",
+        "server/src/brief.ts",
+        "server/test/w2.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
@@ -70,8 +76,10 @@
       "test_ids": [
         "AT-003"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/prompts.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
@@ -90,8 +98,10 @@
       "test_ids": [
         "AT-004"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/brief.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
@@ -110,8 +120,11 @@
       "test_ids": [
         "AT-005"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/capabilities.ts",
+        "server/src/config.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
@@ -130,8 +143,11 @@
       "test_ids": [
         "AT-006"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/prompts.ts",
+        "server/test/w2.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
@@ -350,8 +366,12 @@
       "test_ids": [
         "AT-017"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/preferences.ts",
+        "server/src/config.ts",
+        "server/test/w2.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
@@ -1425,8 +1445,10 @@
       "test_ids": [
         "AT-070"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/setup.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
@@ -1445,8 +1467,10 @@
       "test_ids": [
         "AT-071"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/setup.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
@@ -1465,8 +1489,10 @@
       "test_ids": [
         "AT-072"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/setup.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],

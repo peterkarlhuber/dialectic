@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { buildApp, type AppConfig } from '../src/app.ts';
 import { setOwnerPassword } from '../src/auth.ts';
 import { appendEvent } from '../src/events.ts';
-import { tempDb } from './helpers.ts';
+import { tempDb, testDeps, seedVerified } from './helpers.ts';
 
 const HOST = 'dialectic.test';
 const ORIGIN = 'https://dialectic.test';
@@ -15,9 +15,9 @@ const PW = 'correct horse battery staple';
 const cfg = (o: Partial<AppConfig> = {}): AppConfig => ({ allowedHosts: [HOST], allowedOrigins: [ORIGIN], secureCookie: true, ...o });
 
 function setup(o: Partial<AppConfig> = {}, password = true) {
-  const { db } = tempDb();
+  const { db, path } = tempDb();
   if (password) setOwnerPassword(db, PW);
-  return { db, app: buildApp(db, cfg(o)) };
+  return { db, app: buildApp(db, cfg(o), testDeps(path)) };
 }
 
 async function login(app: ReturnType<typeof buildApp>) {
@@ -28,7 +28,7 @@ async function login(app: ReturnType<typeof buildApp>) {
 }
 
 function client(app: ReturnType<typeof buildApp>, s: { cookie: string; csrf: string }) {
-  return (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: unknown, extra: Record<string, string> = {}) =>
+  return (method: 'GET' | 'POST' | 'DELETE' | 'PUT' | 'PATCH', url: string, payload?: unknown, extra: Record<string, string> = {}) =>
     app.inject({ method, url, payload: payload as object | undefined, headers: { host: HOST, origin: ORIGIN, cookie: s.cookie, 'x-csrf-token': s.csrf, ...extra } });
 }
 
@@ -147,9 +147,17 @@ test('discussions: blank prompt rejected, exact prompt preserved, list/search/sn
 });
 
 test('actions use optimistic concurrency: stale version 409, illegal transition rejected', async () => {
-  const { app } = setup();
+  const { app, db } = setup();
   const c = client(app, await login(app));
-  const d = (await c('POST', '/api/discussions', { prompt: 'p' })).json().discussion;
+  let d = (await c('POST', '/api/discussions', { prompt: 'p' })).json().discussion;
+  const noCfg = await c('POST', `/api/discussions/${d.id}/start`, { expected_version: d.version });
+  assert.equal(noCfg.statusCode, 409); assert.equal(noCfg.json().error, 'config_invalid');
+  seedVerified(db);
+  const draft = (await c('GET', '/api/config/draft?preset=quick')).json();
+  assert.deepEqual(draft.errors, []);
+  const put = await c('PUT', `/api/discussions/${d.id}/config`, { config: draft.config, preset: 'quick', expected_version: d.version });
+  assert.equal(put.statusCode, 200, put.body);
+  d = put.json().discussion;
   const bad = await c('POST', `/api/discussions/${d.id}/pause`, { expected_version: d.version });
   assert.ok(bad.statusCode >= 400 && bad.statusCode < 500 && bad.statusCode !== 401, String(bad.statusCode));
   const ok = await c('POST', `/api/discussions/${d.id}/start`, { expected_version: d.version });
@@ -158,6 +166,11 @@ test('actions use optimistic concurrency: stale version 409, illegal transition 
   const stale = await c('POST', `/api/discussions/${d.id}/end`, { expected_version: d.version });
   assert.equal(stale.statusCode, 409);
   assert.equal((await c('POST', `/api/discussions/${d.id}/preflight_ok_independent`, { expected_version: 2 })).statusCode, 400, 'internal actions are not exposed');
+  // second discussion cannot start while the first is active (V0.1: one active debate)
+  const d2 = (await c('POST', '/api/discussions', { prompt: 'q' })).json().discussion;
+  const put2 = (await c('PUT', `/api/discussions/${d2.id}/config`, { config: draft.config, expected_version: d2.version })).json();
+  const busy = await c('POST', `/api/discussions/${d2.id}/start`, { expected_version: put2.discussion.version });
+  assert.equal(busy.json().error, 'busy');
 });
 
 test('interventions: idempotent create (201 then 200), list with deliveries, withdraw', async () => {

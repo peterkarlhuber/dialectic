@@ -7,6 +7,9 @@ import { createDiscussion, getDiscussion, transition, allowedActions, type Actio
 import { seqBounds } from './events.ts';
 import { openEventStream } from './sse.ts';
 import { enqueue, withdraw, type Target } from './interventions.ts';
+import { registerSetupRoutes, type SetupDeps } from './routes-setup.ts';
+import { configErrors, getConfig } from './config.ts';
+import { getBrief } from './brief.ts';
 import { checkSession, createSession, deleteSession, verifyPassword, ownerConfigured, parseCookies, safeEqual, LoginLimiter } from './auth.ts';
 
 export interface AppConfig {
@@ -22,9 +25,11 @@ const PUBLIC = new Set(['GET /api/health', 'GET /api/session', 'POST /api/sessio
 const USER_ACTIONS: Record<string, Action> = { start: 'start', pause: 'pause', interrupt: 'interrupt', resume: 'resume', end: 'end' };
 const UUID = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 
+export interface AppDeps extends SetupDeps { activeStates?: string[] }
+
 declare module 'fastify' { interface FastifyRequest { session?: { csrf: string } } }
 
-export function buildApp(db: Db, cfg: AppConfig): FastifyInstance {
+export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance {
   // removeAdditional:false → unknown fields are rejected (400), never silently dropped; no type coercion of bodies.
   const app = Fastify({ logger: false, bodyLimit: 1_048_576, trustProxy: false, ajv: { customOptions: { removeAdditional: false, coerceTypes: false, allErrors: false } } });
   const limiter = new LoginLimiter();
@@ -66,6 +71,8 @@ export function buildApp(db: Db, cfg: AppConfig): FastifyInstance {
     return reply.code(500).send({ error: 'internal' }); // no internals/paths leaked
   });
 
+  registerSetupRoutes(app, db, deps);
+
   app.get('/api/health', async () => ({ ok: true }));
 
   app.get('/api/session', async (req) => {
@@ -96,25 +103,16 @@ export function buildApp(db: Db, cfg: AppConfig): FastifyInstance {
       return { discussions: rows };
     });
 
-  app.post('/api/discussions', { schema: { body: { type: 'object', additionalProperties: false, required: ['prompt'], properties: {
-    prompt: { type: 'string', maxLength: 200_000 }, title: { type: 'string', maxLength: 200 },
-    profile: { enum: ['auto', 'research', 'mathematics', 'creativity', 'innovation', 'critical_review', 'free_exploration'] } } } } },
-  async (req: FastifyRequest<{ Body: { prompt: string; title?: string; profile?: string } }>, reply) => {
-    // F-001: arbitrary non-blank text, preserved exactly. (File-only briefs arrive with attachments in W2.)
-    if (!req.body.prompt.trim()) throw new AppError(400, 'blank_prompt', 'prompt is blank and no files were attached');
-    const d = createDiscussion(db, { prompt: req.body.prompt, title: req.body.title, profile: req.body.profile, actor: 'owner' });
-    return reply.code(201).send({ discussion: d });
-  });
-
   const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', pattern: UUID } } } as const;
 
   app.get('/api/discussions/:id', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>) => {
     // Snapshot and cursor from the same transaction (SSE contract).
     return tx(db, () => {
       const d = getDiscussion(db, req.params.id);
-      const brief = db.prepare('SELECT version, original_prompt, objective, language, constraints, author, created_at FROM brief WHERE discussion_id = ? ORDER BY version DESC LIMIT 1').get(d.id);
+      const brief = getBrief(db, d.id);
+      const config = getConfig(db, d.id) ?? null;
       const interventions = db.prepare('SELECT id, target, text, timing, status, created_at FROM intervention WHERE discussion_id = ? ORDER BY created_at, rowid').all(d.id);
-      return { discussion: d, brief, interventions, allowed_actions: allowedActions(d.state).filter((a) => Object.values(USER_ACTIONS).includes(a)), cursor: seqBounds(db, d.id).max };
+      return { discussion: d, brief, config, config_errors: config ? configErrors(db, config.session) : ['no configuration saved'], interventions, allowed_actions: allowedActions(d.state).filter((a) => Object.values(USER_ACTIONS).includes(a)), cursor: seqBounds(db, d.id).max };
     });
   });
 
@@ -122,7 +120,12 @@ export function buildApp(db: Db, cfg: AppConfig): FastifyInstance {
     params: { type: 'object', required: ['id', 'action'], properties: { id: { type: 'string', pattern: UUID }, action: { enum: Object.keys(USER_ACTIONS) } } },
     body: { type: 'object', additionalProperties: false, required: ['expected_version'], properties: { expected_version: { type: 'integer', minimum: 1 } } } } },
   async (req: FastifyRequest<{ Params: { id: string; action: string }; Body: { expected_version: number } }>) => {
-    const d = transition(db, req.params.id, USER_ACTIONS[req.params.action]!, { actor: 'owner', expectedVersion: req.body.expected_version });
+    const action = USER_ACTIONS[req.params.action]!;
+    const d = tx(db, () => {
+      if (action === 'start') startGate(db, req.params.id);
+      if (action === 'resume') busyGate(db, req.params.id);
+      return transition(db, req.params.id, action, { actor: 'owner', expectedVersion: req.body.expected_version });
+    });
     return { discussion: d };
   });
 
@@ -154,4 +157,20 @@ export function buildApp(db: Db, cfg: AppConfig): FastifyInstance {
   });
 
   return app;
+}
+
+/** Preconditions for leaving DRAFT: valid brief, valid config with verified capabilities, one active debate (V0.1). */
+export function startGate(db: Db, id: string): void {
+  const brief = getBrief(db, id);
+  if (!brief.original_prompt.trim() && brief.attachments.length === 0) throw new AppError(409, 'blank_brief', 'the brief has neither text nor files');
+  const c = getConfig(db, id);
+  if (!c) throw new AppError(409, 'config_invalid', 'no configuration saved');
+  const errs = configErrors(db, c.session);
+  if (errs.length) throw new AppError(409, 'config_invalid', errs.join('; '));
+  busyGate(db, id);
+}
+
+export function busyGate(db: Db, id: string): void {
+  const busy = db.prepare(`SELECT id FROM discussion WHERE id != ? AND archived_at IS NULL AND state IN ('PREFLIGHT','INITIAL','REVEAL','DEBATE','PAUSING','INTERRUPTING','FINALIZING') LIMIT 1`).get(id) as { id: string } | undefined;
+  if (busy) throw new AppError(409, 'busy', 'another discussion is running; pause, end or wait for it first');
 }

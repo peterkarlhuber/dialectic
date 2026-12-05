@@ -28,7 +28,7 @@ const TABLE: Record<Action, { from: State[]; to: State | '@resume' }> = {
   fail: { from: ['PREFLIGHT', ...RUNNING, 'PAUSING', 'INTERRUPTING', 'FINALIZING'], to: 'FAILED' },
 };
 
-export interface DiscussionRow { id: string; title: string; profile: string; state: State; resume_state: State | null; version: number; epoch: number; completed_rounds: number; archived_at: string | null; created_at: string; updated_at: string }
+export interface DiscussionRow { id: string; title: string; profile: string; state: State; resume_state: State | null; version: number; epoch: number; parent_id: string | null; completed_rounds: number; next_role: string | null; active_ms: number; brief_version: number; config_version: number; archived_at: string | null; created_at: string; updated_at: string }
 
 export function createDiscussion(db: Db, o: { title?: string; profile?: string; prompt: string; actor: string }): DiscussionRow {
   const id = randomUUID();

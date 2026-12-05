@@ -7,6 +7,20 @@ import { join } from 'node:path';
 import { openDb } from './db.ts';
 import { buildApp, type AppConfig } from './app.ts';
 import { setOwnerPassword } from './auth.ts';
+import { BlobStore } from './files.ts';
+import type { RunnerEnv } from './setup.ts';
+import { REPO } from '../../poc/src/live.ts';
+
+export function runnerEnv(env: NodeJS.ProcessEnv, dataDir: string): RunnerEnv {
+  return {
+    image: env.DIALECTIC_RUNNER_IMAGE ?? 'dialectic-runner:poc',
+    seccompProfile: env.DIALECTIC_SECCOMP_PROFILE ?? join(REPO, 'poc', 'docker', 'seccomp-bwrap.json'),
+    network: env.DIALECTIC_RUNNER_NETWORK ?? 'dialectic-egress',
+    proxyUrl: env.DIALECTIC_EGRESS_PROXY ?? 'http://dialectic-egress-proxy:3128',
+    authVolume: { openai: env.DIALECTIC_CODEX_AUTH_VOLUME ?? 'dialectic-auth-codex', anthropic: env.DIALECTIC_CLAUDE_AUTH_VOLUME ?? 'dialectic-auth-claude' },
+    workRoot: env.DIALECTIC_WORK_ROOT ?? join(dataDir, 'work'),
+  };
+}
 
 export interface ServerEnv extends AppConfig { dataDir: string; port: number; bind: string }
 
@@ -49,7 +63,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     return;
   }
   if (argv.length) throw new Error(`unknown command: ${argv.join(' ')}`);
-  const app = buildApp(db, env);
+  const app = buildApp(db, env, { store: new BlobStore(join(env.dataDir, 'blobs')), runnerEnv: runnerEnv(process.env, env.dataDir) });
   await app.listen({ port: env.port, host: env.bind });
   process.stdout.write(`dialectic listening on ${env.bind}:${env.port}\n`);
   const stop = async () => { await app.close(); db.close(); process.exit(0); };
