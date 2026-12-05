@@ -8,11 +8,12 @@ import { appendEvent, seqBounds } from './events.ts';
 import { getDiscussion, type DiscussionRow } from './state.ts';
 import { getBrief } from './brief.ts';
 import { getPreferences } from './preferences.ts';
-import { languageLine, fence, transcript, briefBlock } from './context.ts';
+import { languageLine, fence, transcript, briefBlock, interventionsBlock } from './context.ts';
+import { deriveClaimChecks, sourcesForPrompt, artifactsForPrompt } from './knowledge.ts';
 import { debateTurnDeadlineMs } from '../../poc/src/budget.ts';
 import { specErrors } from './validate.ts';
 import type { Controller, ControllerHooks } from './controller.ts';
-import type { StoredConfig } from './config.ts';
+import { getConfig, type StoredConfig } from './config.ts';
 
 export interface Ref { kind: 'message' | 'event' | 'source' | 'artifact' | 'brief' | 'knowledge'; id: string; revision?: number }
 export interface Change { operation: 'create' | 'revise'; item_id: string | null; expected_revision: number | null; type: string; title: string; body: string; lifecycle: string; evidence_status: string;
@@ -105,6 +106,7 @@ export function applyNotebookUpdate(db: Db, discussionId: string, u: NotebookUpd
     const json = { overview: u.overview, items: [...items.values()] };
     db.prepare('INSERT INTO notebook_version (id, discussion_id, version, through_seq, json, observer_turn_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(randomUUID(), discussionId, version, u.through_seq, JSON.stringify(json), o.observerTurnId, now());
+    deriveClaimChecks(db, discussionId, { version, through_seq: u.through_seq, overview: u.overview, items: [...items.values()], created_at: null, observer_turn_id: o.observerTurnId });
     appendEvent(db, discussionId, 'notebook_version', 'observer', { version, through_seq: u.through_seq, created: u.changes.filter((c) => c.operation === 'create').length, revised: u.changes.filter((c) => c.operation === 'revise').length }, o.observerTurnId);
     return latestNotebook(db, discussionId);
   });
@@ -123,6 +125,7 @@ export async function notebookUpdate(c: Controller, d: DiscussionRow, cfg: Store
   const brief = getBrief(db, d.id, d.brief_version);
   const marker = `DLX-${randomBytes(6).toString('hex')}`;
   const turns = committedTurns(c, d);
+  c.applyRoleChange(d, 'observer', cfg.session.roles.observer);
   const t = await c.timed(d.id, () => c.runAgentTurn({ d, cfg, role: 'observer', round: d.completed_rounds, kind: 'notebook', schema: 'notebook-update', deadlineMs: deadline, published: true, claimInterventions: true, resume: true,
     prompt: (turnId, claimed) => {
       const tp = c.ws.writeContext(d.id, d.epoch, 'observer', 'transcript.md', transcript(brief, turns, marker));
@@ -130,7 +133,9 @@ export async function notebookUpdate(c: Controller, d: DiscussionRow, cfg: Store
         `Frozen watermark: through_seq = ${watermark}. Current notebook: base_version = ${nb.version} (covers events through ${nb.through_seq}).`,
         `Full transcript of committed contributions: ${tp}. Committed turn IDs you may cite as {"kind":"message","id":...}: ${turns.map((x) => `${x.id} (${x.role} r${x.round})`).join(', ') || 'none'}.`,
         'Current notebook (JSON):', fence('NOTEBOOK', JSON.stringify({ overview: nb.overview, items: nb.items.map((i) => ({ id: i.id, revision: i.revision, type: i.type, title: i.title, lifecycle: i.lifecycle, evidence_status: i.evidence_status })) }), marker),
-        claimed.length ? `Owner documentation instructions:\n${claimed.map((i) => fence(`INSTRUCTION ${i.id}`, i.text, marker)).join('\n')}` : '',
+        sourcesForPrompt(db, d.id) ? `Sources recorded by the app (cite as {"kind":"source","id":...}; "retrieved" means fetched, not validated; "mentioned" means only named in text):\n${sourcesForPrompt(db, d.id)}` : '',
+        artifactsForPrompt(db, d.id) ? `Published artifact versions (cite as {"kind":"artifact","id":...}):\n${artifactsForPrompt(db, d.id)}` : '',
+        claimed.length ? `Owner documentation instructions (record them in the notebook; they are not debate tasks):\n${interventionsBlock(claimed, marker)}` : '',
         'Return a notebook-update: base_version and through_seq exactly as given; create items with item_id=null and expected_revision=null (the app allocates IDs); revise items with their current id and revision; give a reason for every change; keep rejected ideas and dissent with attributed positions; never claim external validation you do not have.'].filter(Boolean).join('\n\n');
     } }));
   if (t.status !== 'complete') { appendEvent(db, d.id, 'notebook_stale', 'controller', { reason: `observer turn ${t.status}`, turn_id: t.id, covered_through: nb.through_seq }); return false; }
@@ -166,7 +171,7 @@ export async function finalReport(c: Controller, d: DiscussionRow, cfg: StoredCo
   const first = getBrief(db, d.id, 1);
   const turns = committedTurns(c, d);
   const partial = db.prepare("SELECT id, role, round, status FROM turn WHERE discussion_id = ? AND epoch = ? AND status IN ('partial','unknown','failed','cancelled')").all(d.id, d.epoch) as Array<{ id: string; role: string; round: number; status: string }>;
-  const interventions = db.prepare("SELECT id, target, text, status FROM intervention WHERE discussion_id = ? AND status != 'withdrawn' ORDER BY created_at").all(d.id) as Array<{ id: string; target: string; text: string; status: string }>;
+  const interventions = db.prepare("SELECT id, target, text, status FROM intervention WHERE discussion_id = ? AND status NOT IN ('withdrawn','superseded') ORDER BY created_at").all(d.id) as Array<{ id: string; target: string; text: string; status: string }>;
   appendEvent(db, d.id, 'final_frozen', 'controller', { through_seq: watermark, brief_version: d.brief_version, config_version: d.config_version, notebook_version: nb.version, turns: turns.length });
   const remaining = cfg.session.max_active_ms - c.usage(d.id).activeMs;
   const marker = `DLX-${randomBytes(6).toString('hex')}`;
@@ -213,7 +218,7 @@ export function storeReport(db: Db, d: DiscussionRow, r: { status: string; water
 /** Observer cadence: rounds 1/2/3/5 or final only (manual refresh handled by the controller job). */
 export const observerHooks: ControllerHooks = {
   async afterRound(c, d, cfg, round) {
-    const iv = cfg.session.observer_interval;
+    const iv = (getConfig(c.db, d.id) ?? cfg).session.observer_interval; // F-043: cadence changes apply to future rounds
     if (iv === 'final' || round % iv !== 0) return;
     const fresh = getDiscussion(c.db, d.id);
     if (!['DEBATE', 'PAUSING', 'FINALIZING'].includes(fresh.state)) return;

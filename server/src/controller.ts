@@ -13,6 +13,7 @@ import { claimForTurn, markDelivered, markUnknown, releaseClaims, recoverClaims,
 import { initialPrompt, debatePrompt, languageLine, transcript, type CommittedTurn } from './context.ts';
 import { Workspaces } from './workspace.ts';
 import { specErrors } from './validate.ts';
+import { registerSources, recordArtifacts } from './knowledge.ts';
 import { extractJson } from '../../poc/src/schema.ts';
 import { mayStartDebateTurn, debateTurnDeadlineMs, mayFinalize } from '../../poc/src/budget.ts';
 import { sanitize, sanitizeValue } from '../../poc/src/redact.ts';
@@ -275,7 +276,11 @@ export class Controller {
       this.aborts.get(d.id)?.delete(ac);
     }
     const elapsed = Math.round(this.clock.now() - t0);
-    return this.commitOutcome(d, role, turnId, session.id, outcome.result, outcome.submitted, o.schema, elapsed);
+    const row = this.commitOutcome(d, role, turnId, session.id, outcome.result, outcome.submitted, o.schema, elapsed);
+    if (role !== 'observer' && (row.status === 'complete' || row.status === 'partial')) {
+      try { registerSources(this.db, d.id, turnId, role, row.output); } catch (e) { appendEvent(this.db, d.id, 'controller_error', 'controller', { message: `source registration: ${sanitize((e as Error).message, 500)}` }, turnId); }
+    }
+    return row;
   }
 
   private ensureSession(d: DiscussionRow, role: AgentRole, provider: string): { id: string; native_ref: string | null } {
@@ -373,6 +378,7 @@ export class Controller {
     // Reveal barrier: both initial positions committed → atomic shared manifest, then publish workspaces.
     const [a, e] = roles.map((r) => this.turns(d.id, d.epoch, "round = 1 AND role = ? AND kind = 'initial' AND status = 'complete'", r)[0]!);
     const pubA = this.ws.publish(d.id, d.epoch, 'analyst'); const pubE = this.ws.publish(d.id, d.epoch, 'explorer');
+    this.snapshotArtifacts(d, 'analyst', a!.id); this.snapshotArtifacts(d, 'explorer', e!.id);
     tx(this.db, () => {
       transition(this.db, d.id, 'reveal', { actor: 'controller' });
       const h = (t: TurnRow) => createHash('sha256').update(t.output ?? '').digest('hex');
@@ -427,6 +433,7 @@ export class Controller {
     const doneSeq = new Map((this.db.prepare("SELECT turn_id, seq FROM event WHERE discussion_id = ? AND kind IN ('turn_completed','turn_partial')").all(d.id) as Array<{ turn_id: string; seq: number }>).map((r) => [r.turn_id, r.seq]));
     const mySeq = lastMine ? doneSeq.get(lastMine.id) ?? 0 : 0;
     const newPeer = committed.filter((t) => t.role === peer && (doneSeq.get(t.id) ?? 0) > mySeq);
+    const change = this.applyRoleChange(d, role, s.roles[role]);
     const session = this.ensureSession(d, role, s.roles[role].provider);
     const canResume = !!session.native_ref && !sequentialInitial;
     const marker = `DLX-${randomBytes(6).toString('hex')}`;
@@ -439,10 +446,12 @@ export class Controller {
         if (sequentialInitial && role === 'analyst') return initialPrompt({ role, brief, inputs, language: lang, marker });
         if (sequentialInitial && role === 'explorer') return initialPrompt({ role, brief, inputs, language: lang, marker, sequentialPeer: newPeer[newPeer.length - 1] });
         const transcriptPath = canResume ? undefined : this.ws.writeContext(d.id, d.epoch, role, 'transcript.md', transcript(brief, committed, marker));
-        return debatePrompt({ role, round, brief, inputs, language: lang, marker, resumed: canResume, newPeerTurns: canResume ? newPeer : newPeer.slice(-2), interventions: claimed, transcriptPath, briefChanged: d.brief_version !== lastBriefSeen });
+        return debatePrompt({ role, round, brief, inputs, language: lang, marker, resumed: canResume, newPeerTurns: canResume ? newPeer : newPeer.slice(-2), interventions: claimed, transcriptPath, briefChanged: d.brief_version !== lastBriefSeen,
+          continuityNotice: change?.notice });
       } }));
     if (t.status !== 'complete') { this.afterFailure(d.id, t); return true; }
     this.ws.publish(d.id, d.epoch, role);
+    this.snapshotArtifacts(d, role, t.id);
     const after = tx(this.db, () => {
       if (role === 'explorer') this.db.prepare("UPDATE discussion SET completed_rounds = completed_rounds + 1, next_role = 'analyst', version = version + 1, updated_at = ? WHERE id = ?").run(now(), d.id);
       else this.db.prepare("UPDATE discussion SET next_role = 'explorer', version = version + 1, updated_at = ? WHERE id = ?").run(now(), d.id);
@@ -451,6 +460,31 @@ export class Controller {
     });
     if (role === 'explorer') await this.hooks.afterRound?.(this, after, cfg, round);
     return true;
+  }
+
+  /**
+   * F-044: model/effort changes take effect at the next turn (safe boundary). A model change starts a new native
+   * session (the transcript is reconstructed from committed records); an effort change keeps the session. Either
+   * way the agent gets an explicit continuity notice and the change is journalled.
+   */
+  applyRoleChange(d: DiscussionRow, role: AgentRole, rc: { model: string; effort: string }): { notice: string } | undefined {
+    const last = this.db.prepare("SELECT payload_json FROM event WHERE discussion_id = ? AND kind = 'turn_started' AND actor = ? AND json_extract(payload_json, '$.kind') != 'final' AND turn_id IN (SELECT id FROM turn WHERE epoch = ?) ORDER BY seq DESC LIMIT 1")
+      .get(d.id, role, d.epoch) as { payload_json: string } | undefined;
+    if (!last) return undefined;
+    const p = JSON.parse(last.payload_json) as { model: string; effort: string };
+    const modelChanged = p.model !== rc.model, effortChanged = p.effort !== rc.effort;
+    if (!modelChanged && !effortChanged) return undefined;
+    if (modelChanged) this.db.prepare("UPDATE agent_session SET native_ref = NULL, continuity = 'reconstructed' WHERE discussion_id = ? AND epoch = ? AND role = ?").run(d.id, d.epoch, role);
+    appendEvent(this.db, d.id, 'session_changed', 'controller', { role, from: { model: p.model, effort: p.effort }, to: { model: rc.model, effort: rc.effort }, new_native_session: modelChanged });
+    return { notice: modelChanged
+      ? `Continuity notice: the owner changed your model from ${p.model} to ${rc.model} (effort ${rc.effort}). You run in a NEW session; your earlier contributions are in the transcript file referenced below — they remain yours, read them before answering.`
+      : `Continuity notice: the owner changed your reasoning effort from ${p.effort} to ${rc.effort}; same session and model (${rc.model}).` };
+  }
+
+  /** Immutable artifact versions of what was just published (F-078). Failure is journalled, never fatal. */
+  private snapshotArtifacts(d: DiscussionRow, role: AgentRole, turnId: string): void {
+    try { recordArtifacts(this.db, this.store, d.id, role, turnId, this.ws.publishedRole(d.id, d.epoch, role)); }
+    catch (e) { appendEvent(this.db, d.id, 'controller_error', 'controller', { message: `artifact snapshot: ${sanitize((e as Error).message, 500)}` }, turnId); }
   }
 
   private stop(d: DiscussionRow, reason: string): boolean {

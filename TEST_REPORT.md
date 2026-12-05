@@ -43,3 +43,11 @@ Offline only; no provider involved. Manual smoke: `npm run server -- set-passwor
 | Typecheck (server + web) | `npm run typecheck` | clean |
 All provider turns in these suites come from the deterministic `FakeRunner`. **These are mock results; no real
 provider end-to-end run has happened.** Live gates P01–P10, P12, P14 remain NOT_RUN.
+
+## V0.2 code (W6) — 2026-12-05
+| Suite | Command | Result |
+|---|---|---|
+| Full server suite incl. `server/test/w6.test.ts` (AT-021..026, 028, 029, 033..037, 039, 040, 043, 044, 077, 078) | `npm test` | 109/109 PASS |
+| T-UX incl. notebook categories, pin, history, Files tab preview | `npm run build:web && npm run test:ui` | 1/1 PASS |
+| Typecheck | `npm run typecheck` | clean |
+Mock provider only; no real provider pass.

@@ -16,6 +16,10 @@
   Observer notebook with atomic validated updates, direct final report, Markdown/JSON export.
 - W5: React/Vite web UI (Studio, Configure, Workspace with live stream, Notebook, Report, Library, Settings),
   Docker Compose + Tailscale Serve deployment, installation/deployment/backup/troubleshooting/user guides.
+- W6 (V0.2 Living Knowledge): profile categories, knowledge registers with search, pins and position history,
+  historical notebook, sources (mentioned/retrieved/claim-checked), immutable artifact versions with safe preview,
+  Observer and notebook-item interventions, edit/revise instructions, mid-run files and objective revisions, live
+  cadence and model/effort changes at the next safe boundary; Files tab, Direction panel, run settings.
 ### Security
 - V0.1 independent review: 13 findings fixed (critical: encoded-path auth bypass). See SECURITY_REPORT.md.
 

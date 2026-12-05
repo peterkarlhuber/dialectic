@@ -57,7 +57,7 @@ export function getBrief(db: Db, discussionId: string, version?: number): Brief 
   return { ...r, attachments };
 }
 
-/** New brief version: objective/language/constraints revised; original prompt never rewritten. Files only in DRAFT (mid-run files: V0.2). */
+/** New brief version: objective/language/constraints revised and files added; the original prompt is never rewritten (F-036, F-037). */
 export function reviseBrief(db: Db, store: BlobStore, discussionId: string, patch: { objective?: string | null; language?: string | null; constraints?: string | null; expected_version: number }, files: UploadedFile[], actor: string): Brief {
   const cur = getBrief(db, discussionId);
   const v = validateAll(files, cur.attachments.length);
@@ -65,7 +65,8 @@ export function reviseBrief(db: Db, store: BlobStore, discussionId: string, patc
     const d = getDiscussion(db, discussionId);
     if (d.version !== patch.expected_version) throw new AppError(409, 'version_conflict', `expected version ${patch.expected_version}, current ${d.version}`);
     if (['COMPLETED', 'FAILED'].includes(d.state)) throw new AppError(409, 'invalid_state', `brief cannot change in ${d.state}`);
-    if (files.length && d.state !== 'DRAFT') throw new AppError(409, 'invalid_state', 'files can be added before start (mid-discussion files arrive in V0.2)');
+    // F-036: mid-run files are validated, stored immutably and become part of this new brief version; agents receive
+    // them at their next turn (safe boundary). Earlier versions keep their exact file manifest.
     const nv = d.brief_version + 1;
     db.prepare('INSERT INTO brief (discussion_id, version, original_prompt, objective, language, constraints, author, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(d.id, nv, cur.original_prompt, patch.objective !== undefined ? patch.objective : cur.objective, patch.language !== undefined ? patch.language : cur.language,

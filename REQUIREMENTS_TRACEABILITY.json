@@ -12,9 +12,9 @@
   ],
   "rule": "VERIFIED only when the acceptance test was executed and passed with recorded evidence; real-provider behaviour requires real-provider evidence.",
   "summary": {
-    "IMPLEMENTED": 36,
+    "IMPLEMENTED": 55,
     "IN_PROGRESS": 10,
-    "NOT_STARTED": 38
+    "NOT_STARTED": 19
   },
   "requirements": [
     {
@@ -507,14 +507,17 @@
       "test_ids": [
         "AT-021"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/knowledge.ts",
+        "web/src/views/Notebook.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-021 categories per profile. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-022",
@@ -527,14 +530,18 @@
       "test_ids": [
         "AT-022"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/knowledge.ts",
+        "server/src/observer.ts",
+        "web/src/views/Notebook.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-022 typed registers, stable K-IDs, search, refs. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-023",
@@ -547,14 +554,17 @@
       "test_ids": [
         "AT-023"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/knowledge.ts",
+        "web/src/views/WorkspacePanels.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-023 mentioned/retrieved from recorded events, claim-checked derived only for retrieved+cited sources. Real provider web event shapes unverified (P05/P07). FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-024",
@@ -567,14 +577,17 @@
       "test_ids": [
         "AT-024"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/knowledge.ts",
+        "web/src/views/Notebook.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-024 attributed positions, disagreement flag. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-025",
@@ -587,14 +600,17 @@
       "test_ids": [
         "AT-025"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/observer.ts",
+        "web/src/views/Notebook.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-025 rejected items kept with reason; revisions append-only. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-026",
@@ -607,14 +623,17 @@
       "test_ids": [
         "AT-026"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/knowledge.ts",
+        "web/src/views/Notebook.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-026 item history (revisions, positions, reasons). FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-027",
@@ -651,14 +670,17 @@
       "test_ids": [
         "AT-028"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/observer.ts",
+        "web/src/views/Notebook.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-028 immutable notebook versions viewable read-only. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-029",
@@ -671,14 +693,18 @@
       "test_ids": [
         "AT-029"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/knowledge.ts",
+        "server/src/migrations.ts",
+        "web/src/views/Notebook.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-029 search/filters, pins persist through revisions (pin table v6). FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-030",
@@ -763,14 +789,17 @@
       "test_ids": [
         "AT-033"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/interventions.ts",
+        "server/src/context.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-033 targeted delivery; peer sees only public answers. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-034",
@@ -783,14 +812,17 @@
       "test_ids": [
         "AT-034"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/observer.ts",
+        "server/src/interventions.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-034 observer-targeted instructions only in observer prompts, documentation-only. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-035",
@@ -803,14 +835,18 @@
       "test_ids": [
         "AT-035"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/interventions.ts",
+        "server/src/knowledge.ts",
+        "web/src/views/Notebook.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-035 item action with immutable revision snapshot. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-036",
@@ -823,14 +859,17 @@
       "test_ids": [
         "AT-036"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/brief.ts",
+        "web/src/views/WorkspacePanels.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-036 validated mid-run files as new brief version, delivered next turn, earlier manifests unchanged. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-037",
@@ -843,14 +882,18 @@
       "test_ids": [
         "AT-037"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/brief.ts",
+        "server/src/context.ts",
+        "web/src/views/WorkspacePanels.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-037 objective revision (author/time), both agents notified, original unchanged. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-038",
@@ -892,14 +935,17 @@
       "test_ids": [
         "AT-039"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/interventions.ts",
+        "web/src/views/WorkspacePanels.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-039 withdraw/edit only while queued (transactional), superseded kept for audit. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-040",
@@ -912,14 +958,18 @@
       "test_ids": [
         "AT-040"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/interventions.ts",
+        "server/src/context.ts",
+        "web/src/views/WorkspacePanels.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-040 revision references delivered instruction; past work kept. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-041",
@@ -980,14 +1030,17 @@
       "test_ids": [
         "AT-043"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/observer.ts",
+        "web/src/views/WorkspacePanels.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-043 cadence change applies to future rounds; watermark monotonic, no duplicates. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-044",
@@ -1000,14 +1053,18 @@
       "test_ids": [
         "AT-044"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/config.ts",
+        "server/src/controller.ts",
+        "web/src/views/WorkspacePanels.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-044 model change → new native session + continuity notice; effort change keeps session (CLI support for effort change on resume UNVERIFIED, P02/P03). FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-045",
@@ -1696,14 +1753,17 @@
       "test_ids": [
         "AT-077"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/routes-run.ts",
+        "web/src/views/WorkspacePanels.tsx"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-077 file/source lists, safe preview (text, raster images only), download as attachment, jump to turn. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-078",
@@ -1716,14 +1776,17 @@
       "test_ids": [
         "AT-078"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/knowledge.ts",
+        "server/src/controller.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "AT-078 content-hashed versions with parent, unchanged files not re-versioned, peer access read-only. FakeRunner/offline tests (server/test/w6.test.ts, T-UX); not verified with real providers."
     },
     {
       "id": "F-079",
