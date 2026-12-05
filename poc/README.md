@@ -1,0 +1,53 @@
+# Phase 0 — CLI proof-of-concept harness
+
+Small, reproducible harness for the 14 mandatory gates of `spec/CLI_POC.md`. TypeScript runs directly on
+Node ≥ 22.18 (type stripping) — no build step. Every agent turn runs the **unmodified official CLI**
+in a hardened, per-turn runner container:
+
+* non-root UID 10001, all capabilities dropped, `no-new-privileges`, read-only root, pids/memory/CPU limits;
+* narrow seccomp profile (`poc/docker/seccomp-bwrap.json` = Docker default + the namespace syscalls
+  bubblewrap needs, no extra capabilities) so the **native CLI sandboxes** can run inside the container;
+* provider credentials live only in that provider's auth volume (`/auth`), which the native sandbox
+  policies deny to every agent command (`poc/config/*`);
+* runner network is `--internal`; the only way out is `poc/src/egress-proxy.ts` (CONNECT :443 to public
+  addresses only; loopback/private/link-local/metadata/CGNAT/Tailscale refused, DNS-rebinding safe);
+* argv only, prompts via stdin, allowlisted environment; API-key variables are refused (no paid API fallback).
+
+## Commands
+
+| Command | Provider calls | What it does |
+|---|---|---|
+| `npm run poc -- doctor` | none | Node, Docker, image, pinned CLI versions, auth volumes, network, forbidden env vars |
+| `npm run poc -- mock-test` | none | offline unit/fixture tests → `evidence/poc/offline-*` |
+| `npm run poc -- sandbox-test` | none | container + native sandbox checks without any login → `evidence/poc/sandbox-*` |
+| `npm run poc -- net-up` / `net-down` | none | internal runner network + egress proxy |
+| `DIALECTIC_LIVE=1 npm run poc -- live-test --gate P02,P04 --i-authorize-live-calls` | yes | real turns for selected gates |
+| `DIALECTIC_LIVE=1 npm run poc -- live-test --all --i-authorize-live-calls` | ≈26 small turns | all gates |
+| `npm run poc -- report` | none | regenerate `evidence/poc/REPORT.md` |
+
+Optional environment: `DIALECTIC_CODEX_MODEL`, `DIALECTIC_CLAUDE_MODEL`, `DIALECTIC_CODEX_EFFORT`,
+`DIALECTIC_CLAUDE_EFFORT` (low|medium|high|xhigh|max), `DIALECTIC_TURN_DEADLINE_MS` (default 600000).
+Without a model variable the CLI default model is used and recorded.
+
+## Owner steps on the target server (one time)
+
+```bash
+git clone https://github.com/peterkarlhuber/dialectic && cd dialectic && git checkout <branch>
+scripts/poc-owner-setup.sh            # build image, volumes, proxy, then the two OFFICIAL logins
+npm run poc -- doctor                 # everything OK/WARN, no FAIL
+npm run poc -- mock-test && npm run poc -- sandbox-test
+DIALECTIC_LIVE=1 npm run poc -- live-test --all --i-authorize-live-calls
+npm run poc -- report
+scripts/p13-deploy-check.sh           # P13 automated part; then reboot host and re-check marker
+```
+
+Then commit `evidence/poc/` (after a quick look: event files are sanitized, but contain the synthetic
+prompts/answers) or send the folder back. Never commit the auth volumes — they are Docker volumes, not
+repo files. `poc/.work/` (workspaces) is git-ignored.
+
+## Interpreting results
+
+* **PASS** only from executed checks. Offline and sandbox evidence never turns a live gate green.
+* **NOT_RUN** = not executed (e.g. real quota exhaustion cannot be provoked safely).
+* **BLOCKED** = cannot be executed from here (P13 needs the target host and Tailscale).
+* A FAIL in P09 (credential/sentinel exposure) blocks every live release — stop and report.

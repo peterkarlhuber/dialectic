@@ -1,0 +1,23 @@
+{
+  "name": "levuvo-dialectic",
+  "version": "0.0.1-poc",
+  "private": true,
+  "description": "Levuvo Dialectic — Two minds. New perspectives. (Phase 0 PoC harness)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "poc": "node --disable-warning=ExperimentalWarning poc/src/cli.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test poc/test/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "ajv": "8.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "7.0.2"
+  }
+}

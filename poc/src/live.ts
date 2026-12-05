@@ -1,0 +1,206 @@
+// Live execution of real CLI turns inside hardened runner containers (owner-authorized only).
+import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { spawnSync, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { runBounded, forbiddenPresent, PRIVACY_ENV, type RunResult } from './runner.ts';
+import { codexArgs, parseCodexLine, codexResult, type CodexTurnRequest } from './adapters/codex.ts';
+import { claudeArgs, parseClaudeLine, claudeResult, type ClaudeTurnRequest } from './adapters/claude.ts';
+import type { NormalizedEvent, Provider, TurnResult } from './events.ts';
+import { sanitize } from './redact.ts';
+
+export const REPO = resolve(import.meta.dirname, '..', '..');
+
+export interface LiveConfig {
+  image: string;
+  seccompProfile: string;
+  authVolume: Record<Provider, string>;
+  network: string;          // internal docker network that only reaches the egress proxy
+  proxyUrl?: string;        // http://dialectic-egress-proxy:3128
+  workRoot: string;         // host directory for workspaces (never committed)
+  evidenceDir: string;      // sanitized evidence for this run
+  models: Partial<Record<Provider, string>>;
+  efforts: Partial<Record<Provider, string>>;
+  deadlineMs: number;
+  memory: string;
+  cpus: string;
+  pids: number;
+}
+
+export function defaultLiveConfig(runId: string): LiveConfig {
+  const e = process.env;
+  return {
+    image: e.DIALECTIC_RUNNER_IMAGE ?? 'dialectic-runner:poc',
+    seccompProfile: join(REPO, 'poc', 'docker', 'seccomp-bwrap.json'),
+    authVolume: { codex: e.DIALECTIC_CODEX_AUTH_VOLUME ?? 'dialectic-auth-codex', claude: e.DIALECTIC_CLAUDE_AUTH_VOLUME ?? 'dialectic-auth-claude' },
+    network: e.DIALECTIC_RUNNER_NETWORK ?? 'dialectic-egress',
+    proxyUrl: e.DIALECTIC_EGRESS_PROXY ?? 'http://dialectic-egress-proxy:3128',
+    workRoot: join(REPO, 'poc', '.work', runId),
+    evidenceDir: join(REPO, 'evidence', 'poc', `live-${runId}`),
+    models: { codex: e.DIALECTIC_CODEX_MODEL || undefined, claude: e.DIALECTIC_CLAUDE_MODEL || undefined },
+    efforts: { codex: e.DIALECTIC_CODEX_EFFORT || undefined, claude: e.DIALECTIC_CLAUDE_EFFORT || undefined },
+    deadlineMs: positive(e.DIALECTIC_TURN_DEADLINE_MS, 600_000),
+    memory: e.DIALECTIC_RUNNER_MEMORY ?? '2g',
+    cpus: e.DIALECTIC_RUNNER_CPUS ?? '2',
+    pids: positive(e.DIALECTIC_RUNNER_PIDS, 256),
+  };
+}
+
+function positive(v: string | undefined, dflt: number): number {
+  if (v === undefined || v === '') return dflt;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) throw new Error(`invalid positive number: ${v}`);
+  return n;
+}
+
+export const RUN_LABEL = 'dialectic.poc=1';
+const execFileP = promisify(execFile);
+/** Async, non-blocking docker call (used on the kill path). */
+export async function dockerAsync(args: string[]): Promise<number> {
+  try { await execFileP('docker', args, { timeout: 30_000 }); return 0; } catch { return 1; }
+}
+
+/** Bind mount without the ':'-sensitive -v syntax; rejects paths with commas/newlines. */
+export function bind(src: string, dst: string, ro = false): string[] {
+  if (/[,\n]/.test(src) || /[,\n]/.test(dst)) throw new Error(`unsafe mount path: ${src}`);
+  return ['--mount', `type=bind,src=${src},dst=${dst}${ro ? ',readonly' : ''}`];
+}
+
+/** Remove every leftover PoC runner container (startup reaper / after-turn guarantee). */
+export function reapContainers(): string[] {
+  const r = docker(['ps', '-aq', '--filter', `label=${RUN_LABEL}`]);
+  const ids = r.out.split('\n').map((s) => s.trim()).filter(Boolean);
+  if (ids.length) docker(['rm', '-f', ...ids]);
+  return ids;
+}
+
+/** Files an agent could plant in its workspace to influence the NEXT turn's CLI configuration. */
+export const CONTROL_FILES = ['AGENTS.md', 'AGENTS.override.md', 'CLAUDE.md', 'CLAUDE.local.md', '.claude', '.codex', '.mcp.json', '.git'];
+
+/** Live calls need: explicit flag, DIALECTIC_LIVE=1, and no API-key variables (no paid API fallback). */
+export function assertLiveAuthorized(flag: boolean): void {
+  if (!flag || process.env.DIALECTIC_LIVE !== '1') {
+    throw new Error('live provider calls require --i-authorize-live-calls AND DIALECTIC_LIVE=1 (owner authorization)');
+  }
+  const bad = forbiddenPresent(process.env);
+  if (bad.length) throw new Error(`refusing live run: API-billing/credential variables present in environment: ${bad.join(', ')}`);
+}
+
+export function docker(args: string[], input?: string): { code: number; out: string; err: string } {
+  const r = spawnSync('docker', args, { input, encoding: 'utf8', timeout: 120_000 });
+  return { code: r.status ?? -1, out: r.stdout ?? '', err: r.stderr ?? '' };
+}
+
+/** Create host dirs owned by the container agent UID (10001) using a short root helper container. */
+export function prepareDirs(cfg: LiveConfig, dirs: string[]): void {
+  for (const d of dirs) mkdirSync(d, { recursive: true });
+  const mounts = dirs.flatMap((d, i) => bind(d, `/d${i}`));
+  const r = docker(['run', '--rm', '--user', '0', '--network', 'none', ...mounts, '--entrypoint', 'sh', cfg.image, '-c',
+    `chown -R 10001:10001 ${dirs.map((_, i) => `/d${i}`).join(' ')}`]);
+  if (r.code !== 0) throw new Error(`prepareDirs failed: ${r.err}`);
+}
+
+export interface TurnSpec {
+  label: string;
+  provider: Provider;
+  role: 'analyst' | 'explorer' | 'observer';
+  prompt: string;
+  workspace: string;                 // host path → /work
+  inputs?: string;                   // host path → /inputs (ro)
+  published?: string;                // host path → /published (ro)
+  authVolumeOverride?: string;       // e.g. an empty volume for the auth-failure test
+  model?: string; effort?: string;
+  sessionId?: string; resumeSessionId?: string;
+  jsonSchema?: string;               // claude: schema JSON string
+  outputSchemaHostPath?: string;     // codex: schema file on host (mounted ro)
+  systemPrompt?: string;
+  tools?: string;
+  deadlineMs?: number;
+  signal?: AbortSignal;
+}
+
+export interface TurnOutcome {
+  label: string; provider: Provider; containerName: string;
+  argvSanitized: string[]; proc: Omit<RunResult, 'stdout' | 'stderr'>;
+  events: NormalizedEvent[]; result: TurnResult; rawPath: string;
+}
+
+export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome> {
+  const name = `dlx-${t.label.replace(/[^a-z0-9-]/gi, '-').toLowerCase()}-${randomUUID().slice(0, 8)}`;
+  // Strip agent-plantable CLI control files from the workspace before every turn (review finding #8).
+  const strip = docker(['run', '--rm', '--user', '0', '--network', 'none', ...bind(t.workspace, '/w'), '--entrypoint', 'sh', cfg.image, '-c',
+    `cd /w && rm -rf ${CONTROL_FILES.map((f) => `'${f}'`).join(' ')}`]);
+  if (strip.code !== 0) throw new Error(`workspace preparation failed: ${strip.err}`);
+  const volName = t.authVolumeOverride ?? cfg.authVolume[t.provider];
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/.test(volName)) throw new Error('invalid volume name');
+  const mounts: string[] = ['--mount', `type=volume,src=${volName},dst=/auth`, ...bind(t.workspace, '/work')];
+  if (t.inputs) mounts.push(...bind(t.inputs, '/inputs', true));
+  if (t.published) mounts.push(...bind(t.published, '/published', true));
+  const env: Record<string, string> = { ...PRIVACY_ENV, HOME: '/home/agent', TERM: 'dumb' };
+  if (cfg.proxyUrl) Object.assign(env, { HTTPS_PROXY: cfg.proxyUrl, https_proxy: cfg.proxyUrl, NO_PROXY: '', no_proxy: '' });
+  let cliArgs: string[]; let cli: string;
+  if (t.provider === 'codex') {
+    cli = 'codex';
+    env.CODEX_HOME = '/auth/codex';
+    mounts.push(...bind(join(REPO, 'poc', 'config', 'codex.dialectic.config.toml'), '/auth/codex/dialectic.config.toml', true));
+    const req: CodexTurnRequest = { workspace: '/work', prompt: t.prompt, model: t.model ?? cfg.models.codex, effort: t.effort ?? cfg.efforts.codex,
+      resumeSessionId: t.resumeSessionId };
+    if (t.outputSchemaHostPath) { mounts.push(...bind(t.outputSchemaHostPath, '/etc/dialectic/output.schema.json', true)); req.outputSchemaPath = '/etc/dialectic/output.schema.json'; }
+    cliArgs = codexArgs(req);
+  } else {
+    cli = 'claude';
+    env.CLAUDE_CONFIG_DIR = '/auth/claude';
+    mounts.push(...bind(join(REPO, 'poc', 'config', 'claude.settings.json'), '/etc/dialectic/claude.settings.json', true));
+    const req: ClaudeTurnRequest = { prompt: t.prompt, settingsPath: '/etc/dialectic/claude.settings.json', model: t.model ?? cfg.models.claude,
+      effort: t.effort ?? cfg.efforts.claude, sessionId: t.sessionId, resumeSessionId: t.resumeSessionId, jsonSchema: t.jsonSchema,
+      appendSystemPrompt: t.systemPrompt, tools: t.tools, addDirs: [t.inputs ? '/inputs' : '', t.published ? '/published' : ''].filter(Boolean) };
+    cliArgs = claudeArgs(req);
+  }
+  const envArgs = Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
+  const args = ['run', '--rm', '-i', '--name', name, '--label', RUN_LABEL, '--user', '10001:10001', '--cap-drop', 'ALL',
+    '--security-opt', 'no-new-privileges', '--security-opt', `seccomp=${cfg.seccompProfile}`,
+    '--read-only', '--tmpfs', '/tmp:rw,size=512m', '--tmpfs', '/home/agent:rw,uid=10001,gid=10001,size=128m',
+    '--pids-limit', String(cfg.pids), '--memory', cfg.memory, '--cpus', cfg.cpus,
+    '--network', cfg.network, ...mounts, ...envArgs, cfg.image, cli, ...cliArgs];
+  const hostEnv: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !forbiddenPresent({ [k]: v }).length) hostEnv[k] = v;
+  mkdirSync(cfg.evidenceDir, { recursive: true });
+  const rawPath = join(cfg.evidenceDir, `${t.label}.events.jsonl`);
+  const events: NormalizedEvent[] = [];
+  const parse = t.provider === 'codex' ? parseCodexLine : parseClaudeLine;
+  // Billing guard on EVERY turn: a Claude session that is not on subscription OAuth is aborted at init.
+  const guard = new AbortController();
+  let policyViolation: string | undefined;
+  t.signal?.addEventListener('abort', () => guard.abort(), { once: true });
+  if (t.signal?.aborted) guard.abort();
+  let proc: RunResult;
+  try {
+    proc = await runBounded({
+    cmd: 'docker', args, cwd: REPO, env: hostEnv, stdin: t.prompt, deadlineMs: t.deadlineMs ?? cfg.deadlineMs, signal: guard.signal,
+    onStop: () => { void dockerAsync(['kill', name]); },
+    onStdoutLine: (line) => { for (const e of parse(line)) {
+      events.push(e); appendFileSync(rawPath, JSON.stringify({ at: Date.now(), ...e }) + '\n');
+      if (e.kind === 'init' && (e.data?.apiKeySource !== 'none' || e.data?.permissionMode !== 'dontAsk' || e.data?.sandbox_enabled !== true)) {
+        policyViolation = `runner policy violated at init: apiKeySource=${String(e.data?.apiKeySource)} permissionMode=${String(e.data?.permissionMode)} sandbox=${String(e.data?.sandbox_enabled)}`;
+        guard.abort();
+      }
+    } },
+    onStderrLine: (line) => { const e: NormalizedEvent = { kind: 'stderr_text', provider: t.provider, providerType: 'stderr', text: sanitize(line, 2048) }; events.push(e); appendFileSync(rawPath, JSON.stringify({ at: Date.now(), ...e }) + '\n'); },
+    });
+  } finally {
+    // Guarantee: no runner container survives its turn (deadline before create, client crash, …).
+    for (let i = 0; i < 5; i++) { await dockerAsync(['rm', '-f', name]); if (containerGone(name)) break; await new Promise((r) => setTimeout(r, 2_000)); }
+  }
+  const result = t.provider === 'codex' ? codexResult(events, proc) : claudeResult(events, proc, !!t.jsonSchema);
+  if (policyViolation) Object.assign(result, { status: 'failed', reason: 'auth', detail: policyViolation });
+  if (!existsSync(rawPath)) writeFileSync(rawPath, '');
+  const { stdout: _o, stderr: _e, ...procMeta } = proc;
+  const argvSanitized = args.map((a) => (a === t.prompt ? '[PROMPT via stdin]' : sanitize(a, 512)));
+  return { label: t.label, provider: t.provider, containerName: name, argvSanitized, proc: procMeta, events, result, rawPath };
+}
+
+export function containerGone(name: string): boolean {
+  const r = docker(['ps', '-a', '--filter', `name=^/${name}$`, '--format', '{{.Names}}']);
+  return r.code === 0 && r.out.trim() === '';
+}

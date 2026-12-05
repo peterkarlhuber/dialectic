@@ -1,0 +1,37 @@
+# Levuvo Dialectic — PoC agent runner image (one image, one container per provider role).
+# Contains ONLY the official CLIs, bubblewrap (native CLI sandboxes), Python for bounded
+# calculations and Node for the CLIs. No credentials are baked into the image; provider auth
+# lives in a separate named volume that the owner populates via the official login flow.
+# Multi-arch: ubuntu:24.04 and node:22 both publish linux/amd64 and linux/arm64.
+ARG NODE_IMAGE=node:22-bookworm-slim
+FROM ${NODE_IMAGE} AS node
+
+FROM ubuntu:24.04
+ARG CODEX_VERSION=0.174.0
+ARG CLAUDE_CODE_VERSION=2.1.337
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends bubblewrap socat ripgrep python3 ca-certificates curl tini \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
+
+# Official CLIs, pinned, root-owned (read-only for the agent user).
+RUN npm install -g --no-audit --no-fund "@openai/codex@${CODEX_VERSION}" "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+ && npm cache clean --force
+
+# Unprivileged agent user with fixed UID so host volumes can be prepared.
+RUN groupadd -g 10001 agent && useradd -u 10001 -g agent -m -d /home/agent -s /bin/bash agent \
+ && mkdir -p /work /auth && chown agent:agent /work /auth
+
+USER agent
+WORKDIR /work
+ENV HOME=/home/agent \
+    DISABLE_TELEMETRY=1 \
+    DISABLE_ERROR_REPORTING=1 \
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
+    DISABLE_AUTOUPDATER=1
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["sleep", "infinity"]
