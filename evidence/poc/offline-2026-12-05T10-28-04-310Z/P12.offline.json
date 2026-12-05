@@ -1,0 +1,46 @@
+{
+  "gate": "P12",
+  "title": "Observer alongside debate (same-provider concurrency)",
+  "kind": "offline",
+  "status": "PASS",
+  "runId": "2026-12-05T10-28-04-310Z",
+  "commit": "44e28b636b48d83b8caf869f2529557c16bba1dd",
+  "dirty": false,
+  "host": {
+    "os": "Linux 6.18.44-fc-v1252",
+    "arch": "x64",
+    "node": "v22.23.5",
+    "docker": "29.9.3"
+  },
+  "cliVersions": {
+    "note": "offline: fixtures/mocks only, no provider call"
+  },
+  "startedAt": "2026-12-05T10:28:05.536Z",
+  "endedAt": "2026-12-05T10:28:05.689Z",
+  "checks": [
+    {
+      "name": "no new debate turn once remaining time <= final reserve",
+      "status": "PASS",
+      "expected": "offline test passes",
+      "actual": "ok"
+    },
+    {
+      "name": "debate turn deadline never eats into the final reserve",
+      "status": "PASS",
+      "expected": "offline test passes",
+      "actual": "ok"
+    },
+    {
+      "name": "budget validation and planned final turns",
+      "status": "PASS",
+      "expected": "offline test passes",
+      "actual": "ok"
+    }
+  ],
+  "turns": [],
+  "artifacts": [],
+  "notes": [],
+  "limitations": [
+    "Offline evidence uses fixtures and mock processes only; it never counts as a real provider pass."
+  ]
+}

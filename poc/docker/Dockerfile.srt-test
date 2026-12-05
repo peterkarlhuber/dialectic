@@ -1,0 +1,7 @@
+# TEST-ONLY image: adds Anthropic's sandbox-runtime CLI (`srt`, the library behind Claude Code's
+# Bash sandbox) so the Claude-side OS sandbox can be exercised offline without a Claude login.
+# Never used for production runs.
+FROM dialectic-runner:poc
+USER root
+RUN npm install -g --no-audit --no-fund @anthropic-ai/sandbox-runtime@0.0.83 && npm cache clean --force
+USER agent

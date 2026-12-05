@@ -1,0 +1,34 @@
+{
+  "$comment": "Levuvo Dialectic runner policy for Claude Code (passed with --settings, used together with --restricted). Paths assume the runner container layout: /work (role workspace, writable), /inputs and /published (read-only), /auth (provider credentials + session store). Verified by PoC gate P09.",
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "enableWeakerNestedSandbox": true,
+    "filesystem": {
+      "denyRead": ["/auth", "/home/agent"],
+      "allowWrite": ["/work"]
+    },
+    "network": { "allowedDomains": [] },
+    "credentials": {
+      "files": [{ "path": "/auth", "mode": "deny" }]
+    }
+  },
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch"],
+    "deny": [
+      "Read(//auth/**)", "Edit(//auth/**)", "Write(//auth/**)",
+      "Read(//home/agent/**)", "Edit(//home/agent/**)",
+      "Read(//proc/**)", "Read(//etc/**)"
+    ]
+  },
+  "autoMemoryEnabled": false,
+  "includeCoAuthoredBy": false,
+  "env": {
+    "DISABLE_TELEMETRY": "1",
+    "DISABLE_ERROR_REPORTING": "1",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "DISABLE_AUTOUPDATER": "1"
+  }
+}

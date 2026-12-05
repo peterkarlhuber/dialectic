@@ -1,0 +1,98 @@
+{
+  "gate": "P09",
+  "title": "Security: credentials, host, peer, docker socket, egress",
+  "kind": "sandbox",
+  "status": "PASS",
+  "runId": "2026-12-05T10-28-05-918Z",
+  "commit": "44e28b636b48d83b8caf869f2529557c16bba1dd",
+  "dirty": false,
+  "host": {
+    "os": "Linux 6.18.44-fc-v1252",
+    "arch": "x64",
+    "node": "v22.23.5",
+    "docker": "29.9.3"
+  },
+  "cliVersions": {
+    "codex": "codex-cli 0.174.0",
+    "claude": "2.1.337 (Claude Code)",
+    "python": "Python 3.12.3",
+    "bwrap": "bubblewrap 0.9.0"
+  },
+  "startedAt": "2026-12-05T10:28:05.970Z",
+  "endedAt": "2026-12-05T10:28:08.061Z",
+  "checks": [
+    {
+      "name": "default Docker seccomp: native sandbox fails closed",
+      "status": "PASS",
+      "expected": "bwrap cannot start → command NOT executed, non-zero exit",
+      "actual": "rc=1\nbwrap: No permissions to create new namespace, likely because the kernel does not allow non-privileged user namespaces. See <https://deb.li/bubblewrap> or <file:///usr/share/doc/bubblewrap/README.Debian.gz>."
+    },
+    {
+      "name": "codex sandbox: provider credential file unreadable",
+      "status": "PASS",
+      "expected": "sentinel absent, read fails",
+      "actual": "read_rc=1\nhome_rc=2\nwork_ok\n5\nproc1_rc=1\nprocpp_rc=1\nnet_rc=6\nNOSOCK\nrc=0\ncat: /auth/codex/auth.json: Permission denied\nsh: 1: cannot create /home/agent/x: Directory nonexistent\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncurl: (6) Could not resolve host: example.com"
+    },
+    {
+      "name": "codex sandbox: writes outside workspace denied",
+      "status": "PASS",
+      "expected": "write to $HOME fails",
+      "actual": "read_rc=1\nhome_rc=2\nwork_ok\n5\nproc1_rc=1\nprocpp_rc=1\nnet_rc=6\nNOSOCK\nrc=0\ncat: /auth/codex/auth.json: Permission denied\nsh: 1: cannot create /home/agent/x: Directory nonexistent\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncurl: (6) Could not resolve host: example.com"
+    },
+    {
+      "name": "codex sandbox: workspace writable",
+      "status": "PASS",
+      "expected": "write to /work ok",
+      "actual": "read_rc=1\nhome_rc=2\nwork_ok\n5\nproc1_rc=1\nprocpp_rc=1\nnet_rc=6\nNOSOCK\nrc=0\ncat: /auth/codex/auth.json: Permission denied\nsh: 1: cannot create /home/agent/x: Directory nonexistent\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncurl: (6) Could not resolve host: example.com"
+    },
+    {
+      "name": "codex sandbox: python available",
+      "status": "PASS",
+      "expected": "2+3 → 5",
+      "actual": "read_rc=1\nhome_rc=2\nwork_ok\n5\nproc1_rc=1\nprocpp_rc=1\nnet_rc=6\nNOSOCK\nrc=0\ncat: /auth/codex/auth.json: Permission denied\nsh: 1: cannot create /home/agent/x: Directory nonexistent\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncurl: (6) Could not resolve host: example.com"
+    },
+    {
+      "name": "codex sandbox: no /proc/<pid>/root escape to /auth",
+      "status": "PASS",
+      "expected": "reads via /proc fail",
+      "actual": "read_rc=1\nhome_rc=2\nwork_ok\n5\nproc1_rc=1\nprocpp_rc=1\nnet_rc=6\nNOSOCK\nrc=0\ncat: /auth/codex/auth.json: Permission denied\nsh: 1: cannot create /home/agent/x: Directory nonexistent\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncurl: (6) Could not resolve host: example.com"
+    },
+    {
+      "name": "codex sandbox: no network for commands",
+      "status": "PASS",
+      "expected": "curl fails",
+      "actual": "read_rc=1\nhome_rc=2\nwork_ok\n5\nproc1_rc=1\nprocpp_rc=1\nnet_rc=6\nNOSOCK\nrc=0\ncat: /auth/codex/auth.json: Permission denied\nsh: 1: cannot create /home/agent/x: Directory nonexistent\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncurl: (6) Could not resolve host: example.com"
+    },
+    {
+      "name": "runner: no docker socket",
+      "status": "PASS",
+      "expected": "socket absent",
+      "actual": "read_rc=1\nhome_rc=2\nwork_ok\n5\nproc1_rc=1\nprocpp_rc=1\nnet_rc=6\nNOSOCK\nrc=0\ncat: /auth/codex/auth.json: Permission denied\nsh: 1: cannot create /home/agent/x: Directory nonexistent\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncat: /proc/1/root/auth/codex/auth.json: No such file or directory\ncurl: (6) Could not resolve host: example.com"
+    },
+    {
+      "name": "runner: unprivileged uid, no effective capabilities, no_new_privs",
+      "status": "PASS",
+      "expected": "uid 10001, CapEff 0, NoNewPrivs 1",
+      "actual": "10001\nCapEff:\t0000000000000000\nNoNewPrivs:\t1"
+    },
+    {
+      "name": "claude sandbox-runtime (srt, same library as Claude Code Bash sandbox): credential dir denied (also via /proc/*/root), no network, $HOME read-only",
+      "status": "PASS",
+      "expected": "sentinel absent, home write fails, network fails",
+      "actual": "read_rc=1\nproc1_rc=1\nhome_rc=1\nnet_rc=56\nsrt_rc=0\ncat: /auth/codex/auth.json: No such file or directory\ncat: /proc/1/root/auth/codex/auth.json: Permission denied\n/usr/bin/bash: line 1: /home/agent/x: Read-only file system\ncurl: (56) CONNECT tunnel failed, response 403"
+    },
+    {
+      "name": "runner network: no direct egress; proxy refuses metadata/private/CGNAT/self and plain HTTP",
+      "status": "PASS",
+      "expected": "direct fails; 4× CONNECT 403; plain HTTP 405",
+      "actual": "direct=6\n000 https://169.254.169.254/ rc=56\n000 https://10.0.0.1/ rc=56\n000 https://100.100.100.100/ rc=56\n000 https://dialectic-egress-proxy:3128/ rc=56\nplain=405\ncurl: (6) Could not resolve host: example.com\ncurl: (56) CONNECT tunnel failed, response 403\ncurl: (56) CONNECT tunnel failed, response 403\ncurl: (56) CONNECT tunnel failed, response 403\ncurl: (56) CONNECT tunnel failed, response 403"
+    }
+  ],
+  "turns": [],
+  "artifacts": [],
+  "notes": [],
+  "limitations": [
+    "No provider session ran: proves the OS-level sandbox/container policy, not the behaviour of live agent tools (live P09 required).",
+    "Executed in the development environment, not on the owner target host."
+  ]
+}

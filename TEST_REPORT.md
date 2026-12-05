@@ -1,0 +1,22 @@
+# Test report
+
+Real-provider results are reported separately from mock/offline results. Source of truth: `evidence/poc/*.json`;
+human-readable: `evidence/poc/REPORT.md` (`npm run poc -- report`).
+
+## Phase 0 — 2026-12-05 (development environment: Claude Code Web, Ubuntu 24.04, x86_64, Docker 29.9.3, Node 22.23.5)
+
+| Suite | Command | Result | Provider calls |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | PASS | none |
+| Offline unit/fixture tests | `npm run poc -- mock-test` | 32/32 PASS | none |
+| Container + native sandbox | `npm run poc -- sandbox-test` | 11/11 PASS | none |
+| Live P11 (real CLIs, empty credentials) | `DIALECTIC_LIVE=1 npm run poc -- live-test --gate P11 --i-authorize-live-calls` | 3 PASS, quota NOT_RUN | none billed (no credential) |
+| Live P01–P10, P12, P14 | owner-run | NOT_RUN | — |
+| P13 deployment | `scripts/p13-deploy-check.sh` on target | BLOCKED here | — |
+
+Notes
+* Fixtures under `poc/fixtures/real/` are real CLI outputs without credentials; `synthetic/` ones are
+  documentation-derived and labelled as such.
+* A first sandbox-test run failed because of a harness bug (`/proc` is not mounted inside the Codex sandbox, so
+  the capability check must run outside it); fixed and re-run. A first P11 run exposed a missing workspace
+  ownership step and a too-coarse Codex classification; both fixed.

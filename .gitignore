@@ -1,0 +1,19 @@
+node_modules/
+# Never commit provider credentials, local data or personal research content
+.env
+.env.*
+!.env.example
+**/auth.json
+**/.credentials.json
+.codex/
+.claude/
+data/
+*.sqlite
+*.sqlite-*
+*.db
+# Live PoC raw captures stay local; only sanitized, reviewed evidence is committed
+evidence/**/raw/
+evidence/**/live-*/
+poc/.work/
+tmp/
+*.log

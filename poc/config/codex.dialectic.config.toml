@@ -1,0 +1,40 @@
+# Levuvo Dialectic — Codex profile layered via `codex exec -p dialectic` (CODEX_HOME/dialectic.config.toml).
+# Security-relevant: every setting here is enforced by the CLI/bubblewrap, and verified by PoC gate P09.
+approval_policy = "never"            # exec cannot ask; anything outside the policy fails instead of hanging
+default_permissions = "dialectic"
+web_search = "live"                  # provider-side search tool; VERIFY in P03 (key/value not yet confirmed live)
+
+[permissions.dialectic.filesystem]
+":minimal" = "read"
+"/usr/local/lib/node_modules" = "read"
+"/inputs" = "read"                   # immutable original brief files (mounted read-only)
+"/published" = "read"                # peer artifacts after reveal (mounted read-only)
+"/auth" = "deny"                     # provider credentials + session store: never readable by commands
+
+[permissions.dialectic.filesystem.":workspace_roots"]
+"." = "write"
+
+[permissions.dialectic.network]
+enabled = false                      # agent shell commands have no network; research uses provider web tools
+
+[features]
+unbounded_connection_retries = false # observed: without this, exec waits for network forever
+apps = false
+plugins = false
+remote_plugin = false
+plugin_sharing = false
+browser_use = false
+browser_use_external = false
+browser_use_full_cdp_access = false
+in_app_browser = false
+computer_use = false
+image_generation = false
+realtime_conversation = false
+daemon_auto_start = false
+daemon_updates = false
+skill_mcp_dependency_install = false
+hooks = false
+memories = false
+
+[agents]
+enabled = false                      # no sub-agents: one controlled native session per role

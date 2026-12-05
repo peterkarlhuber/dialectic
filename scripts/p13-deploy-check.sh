@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# PoC gate P13 — run ON THE TARGET SERVER. Automated part: public port bindings, volumes,
+# restart persistence. Manual attestation: Tailscale ACL owner-only, no Funnel, host reboot.
+set -uo pipefail
+IMAGE="${DIALECTIC_RUNNER_IMAGE:-dialectic-runner:poc}"
+fail=0; pass() { echo "PASS  $1"; }; bad() { echo "FAIL  $1"; fail=1; }; note() { echo "NOTE  $1"; }
+
+echo "# P13 deployment check  host=$(hostname) arch=$(uname -m) date=$(date -u +%FT%TZ)"
+pub=$(docker ps --format '{{.Names}} {{.Ports}}' | grep -E '0\.0\.0\.0:|\[::\]:|:::' || true)
+[ -z "$pub" ] && pass "no Docker container publishes a port on all interfaces" || bad "public Docker bindings: $pub"
+if command -v ss >/dev/null; then
+  wild=$(ss -ltnH | awk '{print $4}' | grep -E '^(0\.0\.0\.0|\*|\[::\]):' || true)
+  [ -z "$wild" ] && pass "no host TCP listener on all interfaces" || note "host listeners on all interfaces (check firewall/sshd): $(echo $wild | tr '\n' ' ')"
+fi
+for vol in dialectic-auth-codex dialectic-auth-claude; do
+  docker volume inspect "$vol" >/dev/null 2>&1 && pass "volume $vol exists" || bad "volume $vol missing"
+done
+vol=dialectic-p13-persist; marker="p13-$(date +%s)"
+docker volume create "$vol" >/dev/null
+docker run --rm --user 0 -v "$vol:/d" "$IMAGE" sh -c "echo $marker > /d/marker"
+docker rm -f dialectic-p13 >/dev/null 2>&1
+docker run -d --name dialectic-p13 --restart unless-stopped -v "$vol:/d" "$IMAGE" sleep infinity >/dev/null
+docker restart dialectic-p13 >/dev/null
+got=$(docker exec dialectic-p13 cat /d/marker 2>/dev/null)
+[ "$got" = "$marker" ] && pass "volume data survives container restart" || bad "marker mismatch after restart"
+note "after a HOST REBOOT run: docker exec dialectic-p13 cat /d/marker  (expect $marker) — then: docker rm -f dialectic-p13; docker volume rm $vol"
+if command -v tailscale >/dev/null; then
+  tailscale status >/dev/null 2>&1 && pass "tailscale running" || bad "tailscale not running"
+  (tailscale funnel status 2>/dev/null | grep -qi 'funnel on') && bad "Tailscale Funnel is ON (public exposure)" || pass "no Tailscale Funnel"
+else bad "tailscale CLI not found"; fi
+note "MANUAL: confirm Tailscale ACL grants access only to your own identity (admin console → Access controls)."
+note "SSE reconnect + app restart recovery are verified in W1 (T-REPLAY) once the application exists."
+exit $fail
