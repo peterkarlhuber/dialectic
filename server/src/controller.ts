@@ -28,19 +28,22 @@ export const monotonic: Clock = { now: () => performance.now() };
 
 /** Extension points for W4+ (observer notebook, final report). */
 export interface ControllerHooks {
-  /** After a complete debate round: observer cadence. Runs serially (P12 concurrency unverified). */
+  /** After a complete debate round: observer cadence (queues a notebook job; never waits for it). */
   afterRound?(c: Controller, d: DiscussionRow, cfg: StoredConfig, round: number): Promise<void>;
   /** FINALIZING: produce the final report; return true when the discussion may complete. */
   finalize?(c: Controller, d: DiscussionRow, cfg: StoredConfig): Promise<boolean>;
-  /** Owner-requested notebook refresh, run at a safe boundary. */
-  manualRefresh?(c: Controller, d: DiscussionRow, cfg: StoredConfig): Promise<boolean>;
+  /** One Observer notebook job (cadence or owner refresh — the same mechanism, F-030/F-031). */
+  notebookJob?(c: Controller, d: DiscussionRow, cfg: StoredConfig, trigger: string): Promise<boolean>;
   /** Owner-requested report revision (COMPLETED discussions). */
   reportRevision?(c: Controller, d: DiscussionRow, cfg: StoredConfig, job: { id: string; payload_json: string }): Promise<boolean>;
 }
 
 export interface ControllerDeps { db: Db; runner: ProviderRunner; store: BlobStore; workspaces: Workspaces; clock?: Clock; perTurnCapMs?: number; hooks?: ControllerHooks; checkpointMs?: number;
   /** Production security clearance (A01). Missing → every provider turn is refused (fail closed). */
-  clearance?: ClearanceGuard }
+  clearance?: ClearanceGuard;
+  /** F-031: Observer jobs run beside the debate (default). false = sequential fallback, for providers/hosts where P12
+   * shows that parallel sessions are not possible (env DIALECTIC_OBSERVER_PARALLEL=0). */
+  observerParallel?: boolean }
 
 const RUNNING_STATES: State[] = ['PREFLIGHT', 'INITIAL', 'REVEAL', 'DEBATE', 'PAUSING', 'INTERRUPTING', 'FINALIZING'];
 export interface TurnRow extends CommittedTurn { epoch: number; session_id: string | null; error: string | null; started_at: string; active_ms: number }
@@ -49,13 +52,18 @@ export class Controller {
   db: Db; runner: ProviderRunner; store: BlobStore; ws: Workspaces; clock: Clock; perTurnCapMs: number; hooks: ControllerHooks; checkpointMs: number; clearance: ClearanceGuard | undefined;
   private loops = new Map<string, Promise<void>>();
   private again = new Set<string>();
-  private aborts = new Map<string, Set<AbortController>>();
+  private aborts = new Map<string, Set<AbortController>>(); // debate/final turns
+  private obsAborts = new Map<string, Set<AbortController>>(); // background Observer notebook turns
+  private observing = new Map<string, Promise<void>>(); // at most one Observer job per discussion (= per notebook)
+  private timing = new Map<string, { n: number; last: number; iv: ReturnType<typeof setInterval> }>();
+  observerParallel: boolean;
   private idle: Array<() => void> = [];
 
   constructor(d: ControllerDeps) {
     this.db = d.db; this.runner = d.runner; this.store = d.store; this.ws = d.workspaces;
     this.clock = d.clock ?? monotonic; this.perTurnCapMs = d.perTurnCapMs ?? 20 * 60_000; this.hooks = d.hooks ?? {}; this.checkpointMs = d.checkpointMs ?? 10_000;
     this.clearance = d.clearance;
+    this.observerParallel = d.observerParallel ?? process.env.DIALECTIC_OBSERVER_PARALLEL !== '0';
   }
 
   // ---------------------------------------------------------------- scheduling
@@ -67,13 +75,66 @@ export class Controller {
     const p = this.loop(id).catch((e: Error) => this.fail(id, e)).finally(() => {
       this.loops.delete(id);
       if (this.again.delete(id)) this.kick(id);
-      else if (this.loops.size === 0) for (const r of this.idle.splice(0)) r();
+      else this.maybeIdle();
     });
     this.loops.set(id, p);
   }
 
-  /** Resolves when no loop is running (tests, shutdown). */
-  settled(): Promise<void> { return this.loops.size === 0 ? Promise.resolve() : new Promise((r) => this.idle.push(r)); }
+  private maybeIdle(): void { if (this.loops.size === 0 && this.observing.size === 0) for (const r of this.idle.splice(0)) r(); }
+
+  /** Resolves when no loop and no Observer job is running (tests, shutdown). */
+  settled(): Promise<void> { return this.loops.size === 0 && this.observing.size === 0 ? Promise.resolve() : new Promise((r) => this.idle.push(r)); }
+
+  /** Is an Observer notebook job running for this discussion right now? (UI status, finalization barrier) */
+  observerBusy(id: string): boolean { return this.observing.has(id); }
+
+  // ---------------------------------------------------------------- Observer jobs (F-030/F-031)
+  /** Queue a notebook update (cadence or owner). Coalesced: at most one queued job per discussion. */
+  enqueueNotebookJob(id: string, trigger: string, actor = 'controller'): { job_id: string; coalesced: boolean } {
+    const r = tx(this.db, () => {
+      const q = this.db.prepare("SELECT id FROM job WHERE discussion_id = ? AND kind = 'notebook_refresh' AND state = 'queued'").get(id) as { id: string } | undefined;
+      if (q) return { job_id: q.id, coalesced: true };
+      const jid = randomUUID();
+      this.db.prepare("INSERT INTO job (id, discussion_id, kind, state, idempotency_key, payload_json, created_at, updated_at) VALUES (?, ?, 'notebook_refresh', 'queued', ?, ?, ?, ?)")
+        .run(jid, id, `nb-${jid}`, JSON.stringify({ trigger }), now(), now());
+      appendEvent(this.db, id, 'notebook_refresh_requested', actor, { job_id: jid, trigger });
+      return { job_id: jid, coalesced: false };
+    });
+    if (this.observerParallel) this.startObserver(id); else this.kick(id);
+    return r;
+  }
+
+  /** Start the next queued notebook job in the background (parallel mode). Never waits; never two per notebook. */
+  private startObserver(id: string): void {
+    if (!this.observerParallel || this.observing.has(id) || !this.hooks.notebookJob) return;
+    const d = getDiscussion(this.db, id); const cfg = getConfig(this.db, id);
+    if (!cfg || !['REVEAL', 'DEBATE', 'PAUSING', 'PAUSED'].includes(d.state)) return; // isolation before reveal; FINALIZING reconciles itself
+    const job = this.claimNotebookJob(id); if (!job) return;
+    const p = this.runNotebookJob(d, cfg, job).catch((e: Error) => { appendEvent(this.db, id, 'controller_error', 'controller', { message: `observer job: ${sanitize(e.message, 500)}` }); })
+      .finally(() => { this.observing.delete(id); this.startObserver(id); this.kick(id); this.maybeIdle(); });
+    this.observing.set(id, p);
+  }
+
+  private claimNotebookJob(id: string): { id: string; trigger: string } | undefined {
+    return tx(this.db, () => {
+      if (this.db.prepare("SELECT 1 FROM job WHERE discussion_id = ? AND kind = 'notebook_refresh' AND state = 'running'").get(id)) return undefined;
+      const j = this.db.prepare("SELECT id, payload_json FROM job WHERE discussion_id = ? AND kind = 'notebook_refresh' AND state = 'queued' ORDER BY created_at LIMIT 1").get(id) as { id: string; payload_json: string | null } | undefined;
+      if (!j) return undefined;
+      this.db.prepare("UPDATE job SET state = 'running', updated_at = ? WHERE id = ?").run(now(), j.id);
+      return { id: j.id, trigger: (JSON.parse(j.payload_json ?? '{}') as { trigger?: string }).trigger ?? 'manual refresh by owner' };
+    });
+  }
+
+  private async runNotebookJob(d: DiscussionRow, cfg: StoredConfig, job: { id: string; trigger: string }): Promise<void> {
+    let ok = false;
+    try { ok = await this.hooks.notebookJob!(this, d, cfg, job.trigger); }
+    finally {
+      tx(this.db, () => {
+        this.db.prepare('UPDATE job SET state = ?, updated_at = ? WHERE id = ?').run(ok ? 'done' : 'failed', now(), job.id);
+        appendEvent(this.db, d.id, 'notebook_job_finished', 'controller', { job_id: job.id, ok, trigger: job.trigger });
+      });
+    }
+  }
 
   private async loop(id: string): Promise<void> {
     for (let i = 0; i < 10_000; i++) {
@@ -91,14 +152,14 @@ export class Controller {
     } catch { /* journal unavailable: nothing more we can do safely */ }
   }
 
-  private abortAll(id: string): void { for (const a of this.aborts.get(id) ?? []) a.abort(); }
+  private abortAll(id: string): void { for (const a of [...this.aborts.get(id) ?? [], ...this.obsAborts.get(id) ?? []]) a.abort(); }
 
   // ---------------------------------------------------------------- recovery (startup)
   /** Reconcile after a restart: running turns → UNKNOWN (never resubmitted), claims → UNKNOWN, kick live discussions. */
   recover(): { unknownTurns: number; reaped: number } {
     let reaped = 0;
     try { reaped = this.runner.reap().length; } catch { /* docker unavailable: preflight will report */ }
-    const running = this.db.prepare("SELECT id, discussion_id FROM turn WHERE status = 'running'").all() as Array<{ id: string; discussion_id: string }>;
+    const running = this.db.prepare("SELECT id, discussion_id, kind FROM turn WHERE status = 'running'").all() as Array<{ id: string; discussion_id: string; kind: string }>;
     for (const t of running) {
       tx(this.db, () => {
         this.db.prepare("UPDATE turn SET status = 'unknown', ended_at = ?, error = ? WHERE id = ?").run(now(), 'server restarted while the provider call was in flight; outcome unknown', t.id);
@@ -118,7 +179,7 @@ export class Controller {
     }
     const live = this.db.prepare(`SELECT id, state FROM discussion WHERE state IN (${RUNNING_STATES.map(() => '?').join(',')})`).all(...RUNNING_STATES) as Array<{ id: string; state: State }>;
     for (const d of live) {
-      if (running.some((t) => t.discussion_id === d.id) && d.state !== 'PAUSING' && d.state !== 'INTERRUPTING') this.block(d.id, 'server restarted during a provider call; review the UNKNOWN turn, then resume (it will not be repeated automatically)');
+      if (running.some((t) => t.discussion_id === d.id && t.kind !== 'notebook') && d.state !== 'PAUSING' && d.state !== 'INTERRUPTING') this.block(d.id, 'server restarted during a provider call; review the UNKNOWN turn, then resume (it will not be repeated automatically)');
       this.kick(d.id);
     }
     return { unknownTurns: running.length, reaped };
@@ -127,7 +188,7 @@ export class Controller {
   // ---------------------------------------------------------------- user-facing helpers
   /** Resume guard: unacknowledged UNKNOWN turns require explicit owner acknowledgement. */
   acknowledgeUnknown(id: string, acknowledge: boolean): void {
-    const unk = (this.db.prepare("SELECT * FROM turn WHERE discussion_id = ? AND status IN ('unknown','failed','cancelled','partial')").all(id) as unknown as TurnRow[]).filter(needsAck);
+    const unk = (this.db.prepare("SELECT * FROM turn WHERE discussion_id = ? AND kind != 'notebook' AND status IN ('unknown','failed','cancelled','partial')").all(id) as unknown as TurnRow[]).filter(needsAck);
     if (!unk.length) return;
     if (!acknowledge) throw new AppError(409, 'unknown_turn', `turn(s) ${unk.map((u) => u.id).join(', ')} ended with an UNKNOWN outcome (possibly already processed by the provider). Resume with acknowledge_unknown=true to allow a new attempt.`);
     for (const u of unk) {
@@ -150,33 +211,23 @@ export class Controller {
     });
   }
 
-  /** Owner asks for a notebook refresh: durable job, coalesced (one queued at a time). */
+  /** Owner asks for a notebook refresh: the same durable, coalesced job as the cadence (one queued at a time). */
   requestNotebookRefresh(id: string): { job_id: string; coalesced: boolean } {
-    return tx(this.db, () => {
-      const d = getDiscussion(this.db, id);
-      if (!['DEBATE', 'PAUSED', 'PAUSING', 'INITIAL', 'REVEAL'].includes(d.state)) throw new AppError(409, 'invalid_state', `notebook refresh not possible in ${d.state}`);
-      const q = this.db.prepare("SELECT id FROM job WHERE discussion_id = ? AND kind = 'notebook_refresh' AND state IN ('queued','running')").get(id) as { id: string } | undefined;
-      if (q) return { job_id: q.id, coalesced: true };
-      if (d.state === 'PAUSED') busyGate(this.db, id); // a refresh is a provider turn: never alongside another running discussion
-      const jid = randomUUID();
-      this.db.prepare("INSERT INTO job (id, discussion_id, kind, state, idempotency_key, created_at, updated_at) VALUES (?, ?, 'notebook_refresh', 'queued', ?, ?, ?)").run(jid, id, `nb-${jid}`, now(), now());
-      appendEvent(this.db, id, 'notebook_refresh_requested', 'owner', { job_id: jid });
-      return { job_id: jid, coalesced: false };
-    });
+    const d = getDiscussion(this.db, id);
+    if (!['DEBATE', 'PAUSED', 'PAUSING', 'INITIAL', 'REVEAL'].includes(d.state)) throw new AppError(409, 'invalid_state', `notebook refresh not possible in ${d.state}`);
+    if (d.state === 'PAUSED') busyGate(this.db, id); // a refresh is a provider turn: never alongside another running discussion
+    return this.enqueueNotebookJob(id, 'manual refresh by owner', 'owner');
   }
 
   // ---------------------------------------------------------------- the step function
   private async step(id: string): Promise<boolean> {
     const d = getDiscussion(this.db, id);
     const cfg = getConfig(this.db, id);
-    if ((d.state === 'DEBATE' || d.state === 'PAUSED') && cfg && !this.activeCount(id) && this.hooks.manualRefresh) {
-      const job = this.db.prepare("SELECT id FROM job WHERE discussion_id = ? AND kind = 'notebook_refresh' AND state = 'queued' ORDER BY created_at LIMIT 1").get(id) as { id: string } | undefined;
-      if (job) {
-        this.db.prepare("UPDATE job SET state = 'running', updated_at = ? WHERE id = ?").run(now(), job.id);
-        let ok = false;
-        try { ok = await this.hooks.manualRefresh(this, d, cfg); } finally { this.db.prepare('UPDATE job SET state = ?, updated_at = ? WHERE id = ?').run(ok ? 'done' : 'failed', now(), job.id); }
-        return true;
-      }
+    if (this.observerParallel) this.startObserver(id);
+    else if ((d.state === 'DEBATE' || d.state === 'PAUSED') && cfg && !this.activeCount(id) && this.hooks.notebookJob) {
+      // Sequential fallback: the job runs at a safe boundary between debate turns (the debate waits for it).
+      const job = this.claimNotebookJob(id);
+      if (job) { await this.timed(id, () => this.runNotebookJob(d, cfg, job)); return true; }
     }
     if (d.state === 'COMPLETED' && cfg && this.hooks.reportRevision) {
       const job = this.db.prepare("SELECT id, payload_json FROM job WHERE discussion_id = ? AND kind = 'report_revision' AND state = 'queued' ORDER BY created_at LIMIT 1").get(id) as { id: string; payload_json: string } | undefined;
@@ -193,7 +244,7 @@ export class Controller {
       case 'REVEAL': transition(this.db, id, 'debate', { actor: 'controller' }); return true;
       case 'DEBATE': return this.debate(d, cfg!);
       case 'PAUSING': if (!this.activeCount(id)) { transition(this.db, id, 'paused', { actor: 'controller' }); } return false;
-      case 'INTERRUPTING': if (!this.activeCount(id)) { transition(this.db, id, 'interrupted', { actor: 'controller' }); } else this.abortAll(id); return false;
+      case 'INTERRUPTING': if (!this.activeCount(id) && !this.observing.has(id)) { transition(this.db, id, 'interrupted', { actor: 'controller' }); } else this.abortAll(id); return false;
       case 'FINALIZING': return this.finalizing(d, cfg!);
       default: return false;
     }
@@ -246,11 +297,13 @@ export class Controller {
 
   // ---------------------------------------------------------------- time accounting
   /** Adds wall-clock active time once per phase (parallel turns are counted once) and checkpoints periodically. */
+  /** Active time: wall clock while at least one provider job of the discussion runs; overlapping jobs count once. */
   async timed<T>(id: string, fn: () => Promise<T>): Promise<T> {
-    let last = this.clock.now();
-    const flush = () => { const t = this.clock.now(); const delta = Math.max(0, Math.round(t - last)); last = t; if (delta) this.db.prepare('UPDATE discussion SET active_ms = active_ms + ? WHERE id = ?').run(delta, id); };
-    const iv = setInterval(flush, this.checkpointMs); iv.unref();
-    try { return await fn(); } finally { clearInterval(iv); flush(); }
+    const flush = () => { const t = this.timing.get(id); if (!t) return; const n = this.clock.now(); const delta = Math.max(0, Math.round(n - t.last)); t.last = n; if (delta) this.db.prepare('UPDATE discussion SET active_ms = active_ms + ? WHERE id = ?').run(delta, id); };
+    let t = this.timing.get(id);
+    if (!t) { t = { n: 0, last: this.clock.now(), iv: setInterval(flush, this.checkpointMs) }; t.iv.unref(); this.timing.set(id, t); }
+    t.n++;
+    try { return await fn(); } finally { flush(); if (--t.n === 0) { clearInterval(t.iv); this.timing.delete(id); } }
   }
 
   budget(cfg: SessionConfig) { return { maxActiveMs: cfg.max_active_ms, finalReserveMs: cfg.final_reserve_ms, maxRounds: cfg.max_rounds }; }
@@ -285,8 +338,9 @@ export class Controller {
     const contextHash = createHash('sha256').update(systemPrompt).update('\0').update(prompt).digest('hex');
     this.db.prepare('UPDATE turn SET context_hash = ? WHERE id = ?').run(contextHash, turnId);
     const ac = new AbortController();
-    if (!this.aborts.has(d.id)) this.aborts.set(d.id, new Set());
-    this.aborts.get(d.id)!.add(ac);
+    const reg = o.kind === 'notebook' ? this.obsAborts : this.aborts; // the debate never waits for a background Observer turn
+    if (!reg.has(d.id)) reg.set(d.id, new Set());
+    reg.get(d.id)!.add(ac);
     const t0 = this.clock.now();
     let outcome: { result: TurnResult; submitted: boolean };
     try {
@@ -303,7 +357,7 @@ export class Controller {
       outcome = e instanceof ClearanceRequired ? { result: { status: 'failed', reason: 'policy', detail: e.message }, submitted: false }
         : { result: { status: 'unknown', reason: 'unknown', detail: `runner error: ${(e as Error).message}` }, submitted: true };
     } finally {
-      this.aborts.get(d.id)?.delete(ac);
+      reg.get(d.id)?.delete(ac);
     }
     const elapsed = Math.round(this.clock.now() - t0);
     const row = this.commitOutcome(d, role, turnId, session.id, outcome.result, outcome.submitted, o.schema, elapsed);
@@ -555,6 +609,7 @@ export class Controller {
   // ---------------------------------------------------------------- FINALIZING
   private async finalizing(d: DiscussionRow, cfg: StoredConfig): Promise<boolean> {
     if (this.activeCount(d.id)) return false; // wait for the running debate turn (stop policy: after current turn)
+    if (this.observing.has(d.id)) return false; // and for a running Observer job: finalization starts from one consistent notebook
     if (!mayFinalize(this.budget(cfg.session), this.usage(d.id))) { this.block(d.id, 'no time budget left for the final report; extend the time limit to finalize (partial notebook is kept)'); return false; }
     if (!this.hooks.finalize) { this.block(d.id, 'final report generation is not available'); return false; }
     const ok = await this.hooks.finalize(this, d, cfg);

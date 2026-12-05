@@ -40,8 +40,10 @@ export function registerRunRoutes(app: FastifyInstance, db: Db, store: BlobStore
     const nb = latestNotebook(db, req.params.id, req.query.version ? Number(req.query.version) : undefined);
     const versions = db.prepare('SELECT version, through_seq, created_at FROM notebook_version WHERE discussion_id = ? ORDER BY version DESC').all(req.params.id);
     const last = db.prepare("SELECT kind, payload_json FROM event WHERE discussion_id = ? AND kind IN ('notebook_version','notebook_stale','notebook_rejected') ORDER BY seq DESC LIMIT 1").get(req.params.id) as { kind: string; payload_json: string } | undefined;
-    const pending = db.prepare("SELECT 1 FROM job WHERE discussion_id = ? AND kind = 'notebook_refresh' AND state IN ('queued','running')").get(req.params.id);
-    return { notebook: nb, versions, status: pending ? 'pending' : last?.kind === 'notebook_stale' ? 'stale' : last?.kind === 'notebook_rejected' ? 'error' : 'current', last_status: last ? { kind: last.kind, ...JSON.parse(last.payload_json) } : null };
+    // F-031: the Observer works in the background; show whether a job is running (updating) or waiting (queued).
+    const job = db.prepare("SELECT state, payload_json, updated_at FROM job WHERE discussion_id = ? AND kind = 'notebook_refresh' AND state IN ('queued','running') ORDER BY state = 'running' DESC, created_at LIMIT 1").get(req.params.id) as { state: string; payload_json: string | null; updated_at: string } | undefined;
+    const observer_job = job ? { state: job.state, trigger: (JSON.parse(job.payload_json ?? '{}') as { trigger?: string }).trigger ?? 'manual refresh by owner', since: job.updated_at } : null;
+    return { notebook: nb, versions, observer_job, status: job ? (job.state === 'running' ? 'updating' : 'queued') : last?.kind === 'notebook_stale' ? 'stale' : last?.kind === 'notebook_rejected' ? 'error' : 'current', last_status: last ? { kind: last.kind, ...JSON.parse(last.payload_json) } : null };
   });
 
   // F-021/F-022/F-024/F-029: items with profile categories, disagreement flag and pins; search and filters within a version.

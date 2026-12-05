@@ -185,16 +185,15 @@ export function storeReport(db: Db, d: DiscussionRow, r: { status: string; water
   });
 }
 
-/** Observer cadence: rounds 1/2/3/5 or final only (manual refresh handled by the controller job). */
+/** Observer cadence: rounds 1/2/3/5 or final only. Cadence and owner refresh queue the same background job (F-031). */
 export const observerHooks: ControllerHooks = {
   async afterRound(c, d, cfg, round) {
     const iv = (getConfig(c.db, d.id) ?? cfg).session.observer_interval; // F-043: cadence changes apply to future rounds
     if (iv === 'final' || round % iv !== 0) return;
-    const fresh = getDiscussion(c.db, d.id);
-    if (!['DEBATE', 'PAUSING', 'FINALIZING'].includes(fresh.state)) return;
-    await notebookUpdate(c, fresh, cfg, `cadence: every ${iv} round(s), round ${round}`);
+    if (!['REVEAL', 'DEBATE', 'PAUSING'].includes(getDiscussion(c.db, d.id).state)) return; // FINALIZING reconciles itself
+    c.enqueueNotebookJob(d.id, `cadence: every ${iv} round(s), round ${round}`);
   },
-  async manualRefresh(c, d, cfg) { return notebookUpdate(c, d, cfg, 'manual refresh by owner'); },
+  async notebookJob(c, d, cfg, trigger) { return notebookUpdate(c, getDiscussion(c.db, d.id), getConfig(c.db, d.id) ?? cfg, trigger); },
   async reportRevision(c, d, cfg, job) { return runReportRevision(c, d, cfg, job); },
   async finalize(c, d, cfg) {
     const nb = latestNotebook(c.db, d.id);

@@ -111,3 +111,7 @@ table.table td, table.table th { padding: 4px 8px; min-width: 5.5em; word-break:
 .tree ul { margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--line); }
 .tree li { margin: 6px 0; }
 mark { background: color-mix(in srgb, var(--warn) 30%, transparent); color: inherit; border-radius: 2px; }
+.observer-activity { font-size: 14px; margin: var(--s2) 0; }
+.observer-activity .pulse { color: var(--o); animation: dlx-pulse 1.4s ease-in-out infinite; }
+@keyframes dlx-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .observer-activity .pulse { animation: none; } }
