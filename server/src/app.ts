@@ -7,6 +7,8 @@ import { createDiscussion, getDiscussion, transition, allowedActions, type Actio
 import { seqBounds } from './events.ts';
 import { openEventStream } from './sse.ts';
 import { enqueue, withdraw, type Target } from './interventions.ts';
+import type { Controller } from './controller.ts';
+import { registerRunRoutes } from './routes-run.ts';
 import { registerSetupRoutes, type SetupDeps } from './routes-setup.ts';
 import { configErrors, getConfig } from './config.ts';
 import { getBrief } from './brief.ts';
@@ -25,7 +27,7 @@ const PUBLIC = new Set(['GET /api/health', 'GET /api/session', 'POST /api/sessio
 const USER_ACTIONS: Record<string, Action> = { start: 'start', pause: 'pause', interrupt: 'interrupt', resume: 'resume', end: 'end' };
 const UUID = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 
-export interface AppDeps extends SetupDeps { activeStates?: string[] }
+export interface AppDeps extends SetupDeps { controller?: Controller }
 
 declare module 'fastify' { interface FastifyRequest { session?: { csrf: string } } }
 
@@ -72,6 +74,7 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
   });
 
   registerSetupRoutes(app, db, deps);
+  if (deps.controller) registerRunRoutes(app, db, deps.store, deps.controller);
 
   app.get('/api/health', async () => ({ ok: true }));
 
@@ -112,21 +115,24 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
       const brief = getBrief(db, d.id);
       const config = getConfig(db, d.id) ?? null;
       const interventions = db.prepare('SELECT id, target, text, timing, status, created_at FROM intervention WHERE discussion_id = ? ORDER BY created_at, rowid').all(d.id);
-      return { discussion: d, brief, config, config_errors: config ? configErrors(db, config.session) : ['no configuration saved'], interventions, allowed_actions: allowedActions(d.state).filter((a) => Object.values(USER_ACTIONS).includes(a)), cursor: seqBounds(db, d.id).max };
+      return { discussion: d, brief, config, config_errors: config ? configErrors(db, config.session) : ['no configuration saved'], interventions, allowed_actions: allowedActions(d.state).filter((a) => Object.values(USER_ACTIONS).includes(a)), awaiting_next: config?.session.mode === 'manual' && d.state === 'DEBATE' && d.manual_next === 0, cursor: seqBounds(db, d.id).max };
     });
   });
 
   app.post('/api/discussions/:id/:action', { schema: {
     params: { type: 'object', required: ['id', 'action'], properties: { id: { type: 'string', pattern: UUID }, action: { enum: Object.keys(USER_ACTIONS) } } },
-    body: { type: 'object', additionalProperties: false, required: ['expected_version'], properties: { expected_version: { type: 'integer', minimum: 1 } } } } },
-  async (req: FastifyRequest<{ Params: { id: string; action: string }; Body: { expected_version: number } }>) => {
+    body: { type: 'object', additionalProperties: false, required: ['expected_version'], properties: { expected_version: { type: 'integer', minimum: 1 }, acknowledge_unknown: { type: 'boolean' } } } } },
+  async (req: FastifyRequest<{ Params: { id: string; action: string }; Body: { expected_version: number; acknowledge_unknown?: boolean } }>) => {
     const action = USER_ACTIONS[req.params.action]!;
     const d = tx(db, () => {
       if (action === 'start') startGate(db, req.params.id);
-      if (action === 'resume') busyGate(db, req.params.id);
-      return transition(db, req.params.id, action, { actor: 'owner', expectedVersion: req.body.expected_version });
+      if (action === 'resume') { busyGate(db, req.params.id); deps.controller?.acknowledgeUnknown(req.params.id, req.body.acknowledge_unknown === true); }
+      const r = transition(db, req.params.id, action, { actor: 'owner', expectedVersion: req.body.expected_version });
+      if (action === 'resume') db.prepare('UPDATE discussion SET block_reason = NULL WHERE id = ?').run(req.params.id);
+      return r;
     });
-    return { discussion: d };
+    deps.controller?.kick(req.params.id);
+    return { discussion: getDiscussion(db, req.params.id) };
   });
 
   app.get('/api/discussions/:id/interventions', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>) => {
@@ -141,6 +147,7 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
     timing: { enum: ['next', 'pause_first'] }, idempotency_key: { type: 'string', pattern: '^[A-Za-z0-9_-]{8,128}$' } } } } },
   async (req: FastifyRequest<{ Params: { id: string }; Body: { text: string; target: Target; timing?: 'next' | 'pause_first'; idempotency_key: string } }>, reply) => {
     const r = enqueue(db, { discussionId: req.params.id, target: req.body.target, text: req.body.text, timing: req.body.timing, idempotencyKey: req.body.idempotency_key, actor: 'owner' });
+    deps.controller?.kick(req.params.id);
     return reply.code(r.created ? 201 : 200).send({ intervention: r.intervention, created: r.created });
   });
 

@@ -10,6 +10,10 @@ import { setOwnerPassword } from './auth.ts';
 import { BlobStore } from './files.ts';
 import type { RunnerEnv } from './setup.ts';
 import { REPO } from '../../poc/src/live.ts';
+import { Controller } from './controller.ts';
+import { DockerRunner } from './providers.ts';
+import { Workspaces } from './workspace.ts';
+import { observerHooks } from './observer.ts';
 
 export function runnerEnv(env: NodeJS.ProcessEnv, dataDir: string): RunnerEnv {
   return {
@@ -63,7 +67,13 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     return;
   }
   if (argv.length) throw new Error(`unknown command: ${argv.join(' ')}`);
-  const app = buildApp(db, env, { store: new BlobStore(join(env.dataDir, 'blobs')), runnerEnv: runnerEnv(process.env, env.dataDir) });
+  const rEnv = runnerEnv(process.env, env.dataDir);
+  const store = new BlobStore(join(env.dataDir, 'blobs'));
+  const controller = new Controller({ db, store, runner: new DockerRunner(rEnv, env.dataDir), workspaces: new Workspaces(rEnv.workRoot), hooks: observerHooks,
+    perTurnCapMs: Number(process.env.DIALECTIC_TURN_CAP_MS ?? 20 * 60_000) });
+  const rec = controller.recover();
+  if (rec.unknownTurns || rec.reaped) process.stdout.write(`recovery: ${rec.unknownTurns} turn(s) marked UNKNOWN, ${rec.reaped} runner container(s) removed\n`);
+  const app = buildApp(db, env, { store, runnerEnv: rEnv, controller });
   await app.listen({ port: env.port, host: env.bind });
   process.stdout.write(`dialectic listening on ${env.bind}:${env.port}\n`);
   const stop = async () => { await app.close(); db.close(); process.exit(0); };

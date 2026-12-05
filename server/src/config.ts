@@ -72,6 +72,11 @@ export function configErrors(db: Db, c: SessionConfig): string[] {
     const cap = getCapability(db, prov, model, effort);
     if (!cap || cap.status !== 'verified') errs.push(`${who}: ${prov} model "${model}" with effort "${effort}" is not a verified capability on this server${cap ? ` (status ${cap.status})` : ''}`);
   }
+  // Tool permissions must be technically enforceable per provider (no pretend switches).
+  for (const r of ROLES) {
+    if (c.roles[r].provider === 'openai' && (!c.tools.python || !c.tools.write_artifacts))
+      errs.push(`${r}: disabling Python or file writing is not enforceable for Codex in this release (its shell runs in a no-network sandbox); keep them enabled or use Claude for this role`);
+  }
   for (const r of ROLES) { try { getPrompt(db, r, Number(c.roles[r].prompt_version)); } catch { errs.push(`${r}: prompt version ${c.roles[r].prompt_version} does not exist`); } }
   return errs;
 }

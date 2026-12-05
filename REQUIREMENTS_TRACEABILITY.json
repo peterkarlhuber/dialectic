@@ -12,9 +12,9 @@
   ],
   "rule": "VERIFIED only when the acceptance test was executed and passed with recorded evidence; real-provider behaviour requires real-provider evidence.",
   "summary": {
-    "IMPLEMENTED": 6,
-    "IN_PROGRESS": 8,
-    "NOT_STARTED": 70
+    "IMPLEMENTED": 26,
+    "IN_PROGRESS": 10,
+    "NOT_STARTED": 48
   },
   "requirements": [
     {
@@ -120,17 +120,19 @@
       "test_ids": [
         "AT-005"
       ],
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "source_files": [
         "server/src/capabilities.ts",
-        "server/src/config.ts"
+        "server/src/config.ts",
+        "server/src/probe.ts",
+        "server/test/w4.test.ts"
       ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": "poc/src/adapters/* reject unsupported effort values; P02 tests bogus model (no substitution)",
-      "notes": null
+      "notes": "Verified-only config + real-call probe; probe itself mock-tested, live run pending."
     },
     {
       "id": "F-006",
@@ -166,14 +168,18 @@
       "test_ids": [
         "AT-007"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-008",
@@ -186,14 +192,18 @@
       "test_ids": [
         "AT-008"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-009",
@@ -206,14 +216,18 @@
       "test_ids": [
         "AT-009"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": "poc adapters normalize real plan/tool events only (P07)",
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-010",
@@ -226,14 +240,18 @@
       "test_ids": [
         "AT-010"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": "P03 live gate; egress proxy (P09)",
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-011",
@@ -246,14 +264,18 @@
       "test_ids": [
         "AT-011"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": "P04 live gate; native sandbox Python verified offline (sandbox-test)",
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-012",
@@ -266,14 +288,18 @@
       "test_ids": [
         "AT-012"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-013",
@@ -286,14 +312,18 @@
       "test_ids": [
         "AT-013"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": "P06 live gate (native resume)",
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-014",
@@ -306,14 +336,16 @@
       "test_ids": [
         "AT-014"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/controller.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": "P07 stream normalization",
-      "notes": null
+      "notes": "Server part implemented; UI display in W5."
     },
     {
       "id": "F-015",
@@ -326,14 +358,18 @@
       "test_ids": [
         "AT-015"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-016",
@@ -346,14 +382,18 @@
       "test_ids": [
         "AT-016"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": "poc/src/budget.ts + runner deadlines (P10/P12)",
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-017",
@@ -390,14 +430,18 @@
       "test_ids": [
         "AT-018"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": "P12 live gate (observer concurrency)",
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-019",
@@ -436,14 +480,18 @@
       "test_ids": [
         "AT-020"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-021",
@@ -576,14 +624,18 @@
       "test_ids": [
         "AT-027"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-028",
@@ -636,14 +688,18 @@
       "test_ids": [
         "AT-030"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-031",
@@ -656,14 +712,18 @@
       "test_ids": [
         "AT-031"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-032",
@@ -676,14 +736,16 @@
       "test_ids": [
         "AT-032"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/controller.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Server part implemented; UI display in W5."
     },
     {
       "id": "F-033",
@@ -865,14 +927,18 @@
       "test_ids": [
         "AT-041"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": "runner process-group kill + container kill (P10)",
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-042",
@@ -885,14 +951,18 @@
       "test_ids": [
         "AT-042"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-043",
@@ -945,14 +1015,18 @@
       "test_ids": [
         "AT-045"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-046",
@@ -965,14 +1039,18 @@
       "test_ids": [
         "AT-046"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-047",
@@ -1065,14 +1143,16 @@
       "test_ids": [
         "AT-051"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IN_PROGRESS",
+      "source_files": [
+        "server/src/controller.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Server part implemented; UI display in W5."
     },
     {
       "id": "F-052",
@@ -1085,14 +1165,18 @@
       "test_ids": [
         "AT-052"
       ],
-      "status": "NOT_STARTED",
-      "source_files": [],
+      "status": "IMPLEMENTED",
+      "source_files": [
+        "server/src/controller.ts",
+        "server/src/observer.ts",
+        "server/test/controller.test.ts"
+      ],
       "test_result": "NOT_RUN",
       "evidence": [],
       "open_findings": [],
       "limitations": [],
       "poc_groundwork": null,
-      "notes": null
+      "notes": "Offline mock-tested (FakeRunner); real-provider behaviour unverified until live gates."
     },
     {
       "id": "F-053",

@@ -171,7 +171,106 @@ export const MIGRATIONS: string[] = [
     error TEXT,
     active_ms INTEGER NOT NULL DEFAULT 0
   ) STRICT;
-  CREATE UNIQUE INDEX turn_terminal_once ON turn(discussion_id, epoch, round, role, kind) WHERE status = 'complete';
+  CREATE UNIQUE INDEX turn_terminal_once ON turn(discussion_id, epoch, round, role, kind) WHERE status = 'complete' AND role != 'observer';
   CREATE INDEX turn_by_discussion ON turn(discussion_id, epoch, round);
+  `,
+  /* v4 — W3 controller: manual-mode authorizations, block reason */
+  `
+  ALTER TABLE discussion ADD COLUMN manual_next INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE discussion ADD COLUMN block_reason TEXT;
+  `,
+  /* v5 — W4: notebook versions, knowledge items/revisions, reports, exports */
+  `
+  CREATE TABLE notebook_version (
+    id TEXT PRIMARY KEY,
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    through_seq INTEGER NOT NULL,
+    json TEXT NOT NULL,
+    observer_turn_id TEXT REFERENCES turn(id),
+    created_at TEXT NOT NULL,
+    UNIQUE (discussion_id, version)
+  ) STRICT;
+  CREATE TABLE knowledge_item (
+    id TEXT NOT NULL,
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    created_seq INTEGER NOT NULL,
+    created_version INTEGER NOT NULL,
+    PRIMARY KEY (discussion_id, id)
+  ) STRICT;
+  CREATE TABLE knowledge_revision (
+    discussion_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    notebook_version INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    evidence_status TEXT NOT NULL,
+    lifecycle TEXT NOT NULL,
+    positions_json TEXT NOT NULL,
+    refs_json TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    PRIMARY KEY (discussion_id, item_id, revision),
+    FOREIGN KEY (discussion_id, item_id) REFERENCES knowledge_item(discussion_id, id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE TABLE report (
+    id TEXT PRIMARY KEY,
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    epoch INTEGER NOT NULL,
+    version INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    watermark INTEGER NOT NULL,
+    draft_hash TEXT NOT NULL,
+    markdown TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    meta_json TEXT NOT NULL,
+    turn_id TEXT REFERENCES turn(id),
+    reason TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE (discussion_id, version)
+  ) STRICT;
+  CREATE TABLE source (
+    id TEXT NOT NULL,
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    url TEXT NOT NULL,
+    title TEXT,
+    author TEXT,
+    access_state TEXT NOT NULL DEFAULT 'mentioned',
+    claim_check_state TEXT NOT NULL DEFAULT 'not_checked',
+    retrieval_event_seq INTEGER,
+    turn_id TEXT,
+    role TEXT,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (discussion_id, id),
+    UNIQUE (discussion_id, url)
+  ) STRICT;
+  CREATE TABLE artifact (
+    id TEXT NOT NULL,
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    turn_id TEXT,
+    role TEXT NOT NULL,
+    name TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    parent_version INTEGER,
+    blob_hash TEXT NOT NULL REFERENCES file_blob(hash),
+    visibility TEXT NOT NULL DEFAULT 'published',
+    kind TEXT NOT NULL DEFAULT 'file',
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (discussion_id, id),
+    UNIQUE (discussion_id, role, name, version)
+  ) STRICT;
+  CREATE TABLE export_job (
+    id TEXT PRIMARY KEY,
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    report_id TEXT REFERENCES report(id),
+    format TEXT NOT NULL,
+    status TEXT NOT NULL,
+    blob_hash TEXT REFERENCES file_blob(hash),
+    filename TEXT,
+    error TEXT,
+    created_at TEXT NOT NULL
+  ) STRICT;
   `,
 ];

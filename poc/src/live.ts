@@ -118,6 +118,8 @@ export interface TurnSpec {
   tools?: string;
   deadlineMs?: number;
   signal?: AbortSignal;
+  onEvent?: (e: NormalizedEvent) => void;
+  webSearch?: boolean;               // codex: false disables the provider web tool for this turn   // streaming hook (app controller); called for every normalized event
 }
 
 export interface TurnOutcome {
@@ -145,7 +147,7 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
     env.CODEX_HOME = '/auth/codex';
     mounts.push(...bind(join(REPO, 'poc', 'config', 'codex.dialectic.config.toml'), '/auth/codex/dialectic.config.toml', true));
     const req: CodexTurnRequest = { workspace: '/work', prompt: t.prompt, model: t.model ?? cfg.models.codex, effort: t.effort ?? cfg.efforts.codex,
-      resumeSessionId: t.resumeSessionId };
+      resumeSessionId: t.resumeSessionId, webSearch: t.webSearch };
     if (t.outputSchemaHostPath) { mounts.push(...bind(t.outputSchemaHostPath, '/etc/dialectic/output.schema.json', true)); req.outputSchemaPath = '/etc/dialectic/output.schema.json'; }
     cliArgs = codexArgs(req);
   } else {
@@ -181,6 +183,7 @@ export async function runTurn(cfg: LiveConfig, t: TurnSpec): Promise<TurnOutcome
     onStop: () => { void dockerAsync(['kill', name]); },
     onStdoutLine: (line) => { for (const e of parse(line)) {
       events.push(e); appendFileSync(rawPath, JSON.stringify({ at: Date.now(), ...e }) + '\n');
+      try { t.onEvent?.(e); } catch { /* observer hook must not break the turn */ }
       if (e.kind === 'init' && (e.data?.apiKeySource !== 'none' || e.data?.permissionMode !== 'dontAsk' || e.data?.sandbox_enabled !== true)) {
         policyViolation = `runner policy violated at init: apiKeySource=${String(e.data?.apiKeySource)} permissionMode=${String(e.data?.permissionMode)} sandbox=${String(e.data?.sandbox_enabled)}`;
         guard.abort();
