@@ -33,7 +33,7 @@ mkdir -p ~/src && git clone git@github.com:peterkarlhuber/dialectic.git ~/src/di
 ```sh
 cd ~/src/dialectic
 docker build -t dialectic-app:local -f deploy/Dockerfile.app .
-docker build -t dialectic-runner:poc -f poc/docker/Dockerfile.runner poc/docker
+scripts/build-runner.sh   # = docker build -t dialectic-runner:poc …, skipped when Dockerfile.runner is unchanged
 docker build -t dialectic-runner:srt-test -f poc/docker/Dockerfile.srt-test poc/docker   # test-only, after the runner image
 docker build -t dialectic-harness:local -f poc/docker/Dockerfile.harness poc/docker
 ```
