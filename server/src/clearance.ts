@@ -116,7 +116,8 @@ export class DockerClearanceGuard implements ClearanceGuard {
   invalidate(): void { this.cache = null; }
   async currentFingerprint(): Promise<Fingerprint | null> { try { return await this.compute(this.input); } catch { return null; } }
   check(): Promise<ClearanceStatus> {
-    if (this.cache && Date.now() - this.cache.at < this.ttlMs) return Promise.resolve(evaluateCachedRecord(this.db, this.cache.status));
+    // A grant or revoke since the cached evaluation takes effect immediately: the cache only holds for the same record.
+    if (this.cache && Date.now() - this.cache.at < this.ttlMs && sameRecord(this.db, this.cache.status)) return Promise.resolve(this.cache.status);
     if (this.inflight) return this.inflight;
     this.inflight = (async () => {
       try {
@@ -130,12 +131,11 @@ export class DockerClearanceGuard implements ClearanceGuard {
   }
 }
 
-/** A revoke/grant since the cached evaluation must take effect immediately. */
-function evaluateCachedRecord(db: Db, cached: ClearanceStatus): ClearanceStatus {
+function sameRecord(db: Db, cached: ClearanceStatus): boolean {
   const cur = currentRecord(db);
-  const sameRecord = cur?.record && cached.record && cur.record.granted_at === cached.record.granted_at;
-  if (cached.valid && !sameRecord) return { ...cached, valid: false, state: cur?.record ? 'stale' : cur ? 'revoked' : 'missing', reason: 'clearance changed — re-checking required', record: cur?.record ?? null };
-  return cached;
+  if (!cur) return cached.state === 'missing';
+  if (!cur.record) return cached.state === 'revoked';
+  return cached.record?.granted_at === cur.record.granted_at;
 }
 
 /** Fixed guards for tests and tools. TEST_CLEARANCE must never be wired into production startup. */
