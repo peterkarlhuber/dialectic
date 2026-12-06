@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — 2026-12-06 owner deployment layout (no product change; version stays 1.0.0-rc.6)
+Feature freeze: deployment and owner tooling only. All 100 requirements unchanged.
+- **No Node.js/npm on the host.** Every PoC harness step of `scripts/dialectic.sh` (net-up, doctor, sandbox-test,
+  live-test, report, npm ci) and reading the Tailscale name run in `dialectic-harness:local`
+  (`poc/docker/Dockerfile.harness`: node:22 + Docker CLI/Compose), with the source checkout, the operation dir,
+  `DLX_DATA_DIR` and docker.sock mounted at identical paths. `preflight` checks only Docker, its socket and Compose.
+  New `scripts/dialectic.sh harness <poc args>` for single harness commands.
+- **Operation dir `~/docker/dialectic`** (`DIALECTIC_DEPLOY_DIR`): `deploy/docker-compose.yml` (images only, no
+  `build:`, no repository path) is copied there with `.env` and `data/` (`DLX_DATA_DIR`, same path inside and outside).
+  `deploy/compose.yaml` is removed. The egress proxy runs from the app image (no bind mount of the source);
+  `deploy/compose.infra.yaml` keeps an identical proxy block for development/CI (new test).
+- **`deploy/update.sh`**: git pull, three `docker build`s, `docker compose up -d`, `ps`, clearance status.
+- **AppArmor only on request:** `install --with-apparmor`; default writes nothing to the host (on AppArmor hosts the
+  runner sandbox then fails closed; DEPLOYMENT_GUIDE.md shows the two manual commands).
+- **Tailscale Serve by hand:** `up` no longer runs `sudo tailscale serve`; it prints the command (`DLX_SERVE_PORT`).
+### Fixed
+- The app image lacked `deploy/compose.infra.yaml`, which is part of the clearance fingerprint: the clearance import
+  would always have reported "not determinable". It is now copied into the image.
+- `up` aborted (exit 2) before the clearance step when no live P09 evidence existed yet (`ls` without match under
+  `pipefail`); it now ends with exit 4 as documented.
+- Egress proxy gets its own healthcheck (it would otherwise inherit the app image's port-8787 check).
+- CI: the docker job runs the owner path (`install --with-apparmor`, harness net-up/sandbox-test, `up` → exit 4) with
+  Node.js hidden from PATH; a negated compose check that could never fail now fails properly.
+
 ## 1.0.0-rc.6 — 2026-12-06 (release candidate; not released — owner live gates and acceptance pending)
 Feature freeze: narrow follow-up fixes to rc.5. All 100 requirements unchanged.
 - OpenAI/Codex: an unreported cache-write count (`cache_write_input_tokens`) no longer yields a complete estimate; it is

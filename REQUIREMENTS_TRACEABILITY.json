@@ -2495,11 +2495,12 @@
    "acceptance": "PENDING",
    "tests": [
     "server env: loopback default, public bind refused, defaults for hosts/origins",
+    "deploy: operation compose file and infra file define the same egress proxy, without build or repo paths",
     "Tailscale identity binding: required header, must match, loopback ingress only",
     "Host allowlist blocks DNS-rebinding hosts"
    ],
    "source_files": [
-    "deploy/compose.yaml",
+    "deploy/docker-compose.yml",
     "deploy/Dockerfile.app",
     "deploy/compose.infra.yaml",
     "server/src/main.ts",

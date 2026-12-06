@@ -1,16 +1,17 @@
-# Levuvo Dialectic — runner infrastructure (audit A04: single owner and lifecycle).
-# Owned by the Docker Compose project "dialectic": the internal runner network, the outbound network and the egress
-# proxy. Used by BOTH the PoC harness (`npm run poc -- net-up` → `docker compose -f deploy/compose.infra.yaml up -d`)
-# and the production stack (deploy/compose.yaml includes this file), so the resources are created exactly once and
-# re-running setup/upgrade is idempotent. Nothing here is published on a host port.
+# Levuvo Dialectic — runner infrastructure for the PoC harness in development and CI (audit A04: single owner).
+# The same egress-proxy service and networks are part of deploy/docker-compose.yml (the operation file in
+# ~/docker/dialectic); both belong to the Compose project "dialectic", so the resources exist exactly once and
+# re-running setup is idempotent. On the server, `scripts/dialectic.sh` points `net-up` at the operation file
+# instead (DIALECTIC_COMPOSE_FILE). The proxy runs from the app image (it contains poc/src/egress-proxy.ts);
+# nothing is mounted from the repository and nothing is published on a host port.
 name: dialectic
 
 services:
+  # --- egress-proxy: keep this block identical in deploy/compose.infra.yaml (test T-COMPOSE-PROXY) ---
   egress-proxy:
-    image: ${DIALECTIC_RUNNER_IMAGE:-dialectic-runner:poc}
+    image: ${DIALECTIC_APP_IMAGE:-dialectic-app:local}
     container_name: dialectic-egress-proxy
-    entrypoint: ["node", "/app/egress-proxy.ts", "3128"]
-    volumes: [../poc/src/egress-proxy.ts:/app/egress-proxy.ts:ro]
+    entrypoint: ["node", "/opt/dialectic/poc/src/egress-proxy.ts", "3128"]
     networks: [egress, outbound]
     restart: unless-stopped
     user: "10001:10001"
@@ -20,12 +21,18 @@ services:
     pids_limit: 64
     mem_limit: 256m
     labels: { dialectic.infra: "egress-proxy" }
+    healthcheck:                    # own check: the app image's HEALTHCHECK (port 8787) does not apply to the proxy
+      test: ["CMD", "node", "-e", "require('net').connect(3128,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
     environment:
       # SECURITY.md "network default deny except provider/auth and approved read-only research" (F-010: approved
       # public endpoints). Suffix allowlist: provider/sign-in hosts + common research sources. Change it in
-      # deploy/.env (DIALECTIC_EGRESS_ALLOW_HOSTS); denied hosts appear in `docker logs dialectic-egress-proxy`.
+      # .env (DIALECTIC_EGRESS_ALLOW_HOSTS); denied hosts appear in `docker logs dialectic-egress-proxy`.
       EGRESS_ALLOW_HOSTS: ${DIALECTIC_EGRESS_ALLOW_HOSTS:-openai.com,chatgpt.com,oaistatic.com,anthropic.com,claude.ai,claude.com,wikipedia.org,wikimedia.org,wikidata.org,arxiv.org,doi.org,crossref.org,semanticscholar.org,nih.gov,oeis.org,wolfram.com,mathoverflow.net,stackexchange.com,github.com,githubusercontent.com,python.org,nature.com,springer.com,sciencedirect.com,acm.org,ieee.org,jstor.org}
 
 networks:
   egress: { name: dialectic-egress, internal: true, labels: { dialectic.infra: "runner-network" } }   # runners: no route except the proxy
   outbound: { name: dialectic-outbound, labels: { dialectic.infra: "proxy-outbound" } }               # proxy only
+  # --- end egress-proxy ---

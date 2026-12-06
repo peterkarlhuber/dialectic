@@ -23,6 +23,8 @@ COPY server/src ./server/src
 COPY poc/src ./poc/src
 COPY poc/config ./poc/config
 COPY poc/docker/seccomp-bwrap.json poc/docker/apparmor-dialectic-runner ./poc/docker/
+# Part of the security fingerprint (egress allowlist default): the app must hash the same file as the PoC harness.
+COPY deploy/compose.infra.yaml ./deploy/
 COPY spec ./spec
 ARG DIALECTIC_VERSION=1.0.0-rc.2
 LABEL org.opencontainers.image.title="Levuvo Dialectic" org.opencontainers.image.version="${DIALECTIC_VERSION}"

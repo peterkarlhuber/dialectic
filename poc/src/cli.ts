@@ -89,7 +89,10 @@ function sandboxTest(): number {
   return rec.status === 'PASS' ? 0 : 1;
 }
 
-const INFRA = ['compose', '-f', join(REPO, 'deploy', 'compose.infra.yaml')];
+// On the server the operation file (~/docker/dialectic/docker-compose.yml, set by scripts/dialectic.sh) owns the proxy and
+// networks; in development/CI the repository's deploy/compose.infra.yaml defines the same service (A04).
+const OPS_FILE = process.env.DIALECTIC_COMPOSE_FILE || '';
+const INFRA = ['compose', '-f', OPS_FILE || join(REPO, 'deploy', 'compose.infra.yaml')];
 
 /** Docker resources named like ours but NOT owned by the "dialectic" Compose project (never deleted automatically, A04). */
 export function foreignInfra(): string[] {
@@ -104,7 +107,7 @@ export function foreignInfra(): string[] {
 }
 
 function netUp(): number {
-  // Single owner (A04): the Compose project "dialectic" (deploy/compose.infra.yaml) creates the runner network and the
+  // Single owner (A04): the Compose project "dialectic" (operation file or deploy/compose.infra.yaml) creates the runner network and the
   // egress proxy for the PoC AND production; repeated runs are idempotent and never remove foreign resources.
   const foreign = foreignInfra();
   if (foreign.length) {
@@ -112,7 +115,9 @@ function netUp(): number {
       'Inspect them; if they are leftovers of Dialectic, remove them yourself (docker rm -f dialectic-egress-proxy; docker network rm dialectic-egress dialectic-outbound) and run net-up again.');
     return 1;
   }
-  const r = spawnSync('docker', [...INFRA, 'up', '-d', '--wait'], { stdio: 'inherit', env: process.env });
+  // With the operation file, a running proxy is left alone: the harness's Compose version may hash the service differently
+  // from the host's, and recreating it would cut running turns. `docker compose up -d` in the operation dir applies changes.
+  const r = spawnSync('docker', [...INFRA, 'up', '-d', '--wait', ...(OPS_FILE ? ['--no-recreate'] : []), 'egress-proxy'], { stdio: 'inherit', env: process.env });
   if (r.status !== 0) return r.status ?? 1;
   console.log('egress proxy up on dialectic-egress as http://dialectic-egress-proxy:3128 (public :443 only, private/link-local/CGNAT refused)');
   return 0;
@@ -120,7 +125,8 @@ function netUp(): number {
 
 function netDown(): number {
   // Removes only resources of the Compose project (proxy + networks); volumes (auth, data) are never touched.
-  const r = spawnSync('docker', [...INFRA, 'down'], { stdio: 'inherit', env: process.env });
+  // With the operation file only the proxy is removed (the app and the networks it uses stay).
+  const r = spawnSync('docker', [...INFRA, ...(OPS_FILE ? ['rm', '-s', '-f', 'egress-proxy'] : ['down'])], { stdio: 'inherit', env: process.env });
   return r.status ?? 1;
 }
 
