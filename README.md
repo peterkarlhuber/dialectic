@@ -15,10 +15,13 @@ CI; nothing is verified against real providers yet. The release waits for the ow
 `RELEASE_READINESS.md`.
 
 ## Install (owner server)
+Host needs only Docker with Compose (no Node.js/npm). Source in `~/src/dialectic`, operation in `~/docker/dialectic`.
 ```sh
+docker build -t dialectic-app:local -f deploy/Dockerfile.app .            # + runner and harness images, see the guide
 scripts/dialectic.sh install && scripts/dialectic.sh login && scripts/dialectic.sh poc && scripts/dialectic.sh up
+sudo tailscale serve --bg --https=443 http://127.0.0.1:8787               # by hand, tailnet only
 ```
-Details: `INSTALLATION_GUIDE.md`. No public ports, no Tailscale Funnel. API billing only for roles you explicitly set to an API key (never automatic).
+Details: `INSTALLATION_GUIDE.md`; updates: `~/docker/dialectic/update.sh` (`deploy/update.sh`). No public ports, no Tailscale Funnel. API billing only for roles you explicitly set to an API key (never automatic).
 
 ## Develop
 ```sh

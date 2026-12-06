@@ -47,10 +47,10 @@ jobs:
       - name: Deployment configuration (compose, no public ports, no Funnel)
         run: |
           printf 'DLX_DATA_DIR=/srv/dialectic/data\nDOCKER_GID=999\n' > deploy/.env
-          docker compose -f deploy/compose.yaml config --quiet
+          docker compose -f deploy/docker-compose.yml config --quiet
           docker compose -f deploy/compose.infra.yaml config --quiet
-          ! docker compose -f deploy/compose.yaml config | grep -E '^\s+published:'
-          bash -n scripts/*.sh
+          if docker compose -f deploy/docker-compose.yml config | grep -E '^\s+published:'; then exit 1; fi
+          bash -n scripts/*.sh deploy/update.sh
           rm deploy/.env
       - uses: actions/upload-artifact@v4
         if: always()
@@ -80,35 +80,37 @@ jobs:
           retention-days: 30
 
   docker:
-    name: Images, container sandbox and egress checks
+    name: Owner path without Node.js on the host (images, container sandbox, egress checks)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
-        with: { node-version: '22.x', cache: npm }
-      - run: npm ci --no-audit --no-fund
-      - name: Load the runner AppArmor profile (same step as scripts/dialectic.sh install on an AppArmor host)
+      - name: Hide the runner's Node.js/npm (the owner host has none)
         run: |
-          sudo apparmor_parser -r -W poc/docker/apparmor-dialectic-runner
-          echo DIALECTIC_RUNNER_APPARMOR=dialectic-runner >> "$GITHUB_ENV"
-      - name: Build runner image (pinned official CLIs)
-        run: docker build -t dialectic-runner:poc -f poc/docker/Dockerfile.runner poc/docker
+          echo "PATH=/usr/sbin:/usr/bin:/sbin:/bin" >> "$GITHUB_ENV"
+          ! env PATH=/usr/sbin:/usr/bin:/sbin:/bin sh -c 'command -v node || command -v npm'
+      - name: Build the images exactly as deploy/update.sh does
+        run: |
+          docker build -t dialectic-app:local -f deploy/Dockerfile.app .
+          docker build -t dialectic-runner:poc -f poc/docker/Dockerfile.runner poc/docker
+          docker build -t dialectic-harness:local -f poc/docker/Dockerfile.harness poc/docker
       - name: Build sandbox-runtime test image
         run: docker build -t dialectic-runner:srt-test -f poc/docker/Dockerfile.srt-test poc/docker
-      - name: Build application image
-        run: docker build -t dialectic-app:ci -f deploy/Dockerfile.app .
-      - name: Runner infrastructure via Compose (idempotent)
-        run: npm run poc -- net-up && npm run poc -- net-up
-      - name: P09 sandbox checks (no provider account, no provider call)
-        run: npm run poc -- sandbox-test
-      - name: App image smoke test (health endpoint, loopback only)
+      - name: scripts/dialectic.sh install --with-apparmor (operation dir, harness npm ci, auth volumes, net-up)
+        run: scripts/dialectic.sh install --with-apparmor && scripts/dialectic.sh install
+      - name: Runner infrastructure again via the harness (idempotent, proxy not recreated)
         run: |
-          docker run -d --name dlx-smoke --network host -e DLX_DATA_DIR=/tmp/data -e DLX_PORT=18787 --tmpfs /tmp dialectic-app:ci
-          for i in $(seq 1 30); do curl -fsS -H 'host: 127.0.0.1:18787' http://127.0.0.1:18787/api/health && break; sleep 1; done
-          curl -fsS -H 'host: 127.0.0.1:18787' http://127.0.0.1:18787/api/health
-          docker logs dlx-smoke
+          scripts/dialectic.sh harness net-up 2>&1 | tee /tmp/netup.log
+          if grep -qi recreate /tmp/netup.log; then exit 1; fi
+      - name: P09 sandbox checks in the harness container (no provider account, no provider call)
+        run: scripts/dialectic.sh harness sandbox-test
+      - name: scripts/dialectic.sh up — app + proxy from the operation dir; no clearance yet → exit 4
+        run: |
+          rc=0; printf 'ci-only-passphrase-123\n' | scripts/dialectic.sh up || rc=$?
+          test "$rc" = 4
+          curl -fsS -H 'host: 127.0.0.1:8787' http://127.0.0.1:8787/api/health
+          docker compose -f "$HOME/docker/dialectic/docker-compose.yml" ps
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,0 +1,61 @@
+# Levuvo Dialectic — operation file for ~/docker/dialectic/docker-compose.yml (DEPLOYMENT_GUIDE.md).
+# Images only, no build and no path into the source repository: build the images from ~/src/dialectic with
+# `docker build` (update.sh). scripts/dialectic.sh install copies this file next to .env and data/.
+# Private only: the app listens on 127.0.0.1 of the host; you publish it in your tailnet by hand with
+# `sudo tailscale serve --bg --https=<port> http://127.0.0.1:<DLX_PORT>` (never Funnel). No service publishes a port.
+# Requires Docker Compose >= 2.20.
+name: dialectic
+
+services:
+  app:
+    image: ${DIALECTIC_APP_IMAGE:-dialectic-app:local}
+    network_mode: host              # binds 127.0.0.1:${DLX_PORT} on the host only (loadEnv refuses public addresses)
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DLX_BIND: 127.0.0.1
+      DIALECTIC_SECCOMP_PROFILE: /opt/dialectic/poc/docker/seccomp-bwrap.json
+    volumes:
+      # Data dir MUST have the same path inside and outside: runner bind mounts are resolved by the host engine.
+      - ${DLX_DATA_DIR:?set DLX_DATA_DIR in .env}:${DLX_DATA_DIR}
+      # Trusted controller only. Never mounted into runner containers (they are started without it).
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add: ["${DOCKER_GID:?set DOCKER_GID (stat -c %g /var/run/docker.sock)}"]
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 1g
+    depends_on: [egress-proxy]
+
+  # --- egress-proxy: keep this block identical in deploy/compose.infra.yaml (test T-COMPOSE-PROXY) ---
+  egress-proxy:
+    image: ${DIALECTIC_APP_IMAGE:-dialectic-app:local}
+    container_name: dialectic-egress-proxy
+    entrypoint: ["node", "/opt/dialectic/poc/src/egress-proxy.ts", "3128"]
+    networks: [egress, outbound]
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 256m
+    labels: { dialectic.infra: "egress-proxy" }
+    healthcheck:                    # own check: the app image's HEALTHCHECK (port 8787) does not apply to the proxy
+      test: ["CMD", "node", "-e", "require('net').connect(3128,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+    environment:
+      # SECURITY.md "network default deny except provider/auth and approved read-only research" (F-010: approved
+      # public endpoints). Suffix allowlist: provider/sign-in hosts + common research sources. Change it in
+      # .env (DIALECTIC_EGRESS_ALLOW_HOSTS); denied hosts appear in `docker logs dialectic-egress-proxy`.
+      EGRESS_ALLOW_HOSTS: ${DIALECTIC_EGRESS_ALLOW_HOSTS:-openai.com,chatgpt.com,oaistatic.com,anthropic.com,claude.ai,claude.com,wikipedia.org,wikimedia.org,wikidata.org,arxiv.org,doi.org,crossref.org,semanticscholar.org,nih.gov,oeis.org,wolfram.com,mathoverflow.net,stackexchange.com,github.com,githubusercontent.com,python.org,nature.com,springer.com,sciencedirect.com,acm.org,ieee.org,jstor.org}
+
+networks:
+  egress: { name: dialectic-egress, internal: true, labels: { dialectic.infra: "runner-network" } }   # runners: no route except the proxy
+  outbound: { name: dialectic-outbound, labels: { dialectic.infra: "proxy-outbound" } }               # proxy only
+  # --- end egress-proxy ---

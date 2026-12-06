@@ -77,3 +77,17 @@ test('P01/no API billing: both runner policies force subscription login natively
   const claude = JSON.parse(readFileSync(new URL('../config/claude.settings.json', import.meta.url), 'utf8'));
   assert.equal(claude.forceLoginMethod, 'claudeai');
 });
+
+test('deploy: operation compose file and infra file define the same egress proxy, without build or repo paths', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const dir = join(import.meta.dirname, '..', '..', 'deploy');
+  const block = (f: string) => { const s = readFileSync(join(dir, f), 'utf8'); const a = s.indexOf('  # --- egress-proxy'); const b = s.indexOf('  # --- end egress-proxy ---'); assert.ok(a >= 0 && b > a, f); return s.slice(a, b); };
+  assert.equal(block('docker-compose.yml'), block('compose.infra.yaml'));
+  for (const f of ['docker-compose.yml', 'compose.infra.yaml']) {
+    const s = readFileSync(join(dir, f), 'utf8').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+    assert.doesNotMatch(s, /^\s+build:/m, `${f}: images only`);
+    assert.doesNotMatch(s, /\.\.\//, `${f}: no path into the repository`);
+    assert.doesNotMatch(s, /^\s+published:|ports:/m, `${f}: no published port`);
+  }
+});

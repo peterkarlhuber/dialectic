@@ -33,12 +33,13 @@ Without a model variable the CLI default model is used and recorded.
 ## Owner steps on the target server (one time)
 
 ```bash
-scripts/dialectic.sh install          # images, AppArmor runner profile, auth volumes, egress network (idempotent)
+scripts/dialectic.sh install          # operation dir, auth volumes, egress network (idempotent; images built first)
 scripts/dialectic.sh login            # the two OFFICIAL logins
 scripts/dialectic.sh poc              # sandbox-test, then (after asking) all live gates, report and P13 check
 ```
-Equivalent manual commands: `npm run poc -- doctor | sandbox-test | live-test --all --i-authorize-live-calls
-| report` (with `DIALECTIC_LIVE=1` and the variables of `deploy/.env` exported) and `scripts/p13-deploy-check.sh`.
+Single harness commands on the server (no Node.js on the host; runs in the harness container with the settings of
+`~/docker/dialectic/.env`): `scripts/dialectic.sh harness doctor | sandbox-test | live-test --all --i-authorize-live-calls
+| report` (live tests with `DIALECTIC_LIVE=1`) and `scripts/p13-deploy-check.sh`. In development: `npm run poc -- …`.
 The live P09 record carries the environment fingerprint; the app's security clearance is imported from it
 (`scripts/dialectic.sh up`). Full owner sequence: `OWNER_ACCEPTANCE_GUIDE.md`.
 

@@ -1,12 +1,12 @@
 # Development status
 
-_Last updated: 2026-12-06, rc.6 (narrow follow-up fixes; before: rc.5 targeted cost-bound fix and owner usage criteria, feature freeze; session: Claude Code Web, Opus 5.5). Update this file at the end of every session._
+_Last updated: 2026-12-06, rc.6 + owner deployment layout (harness container, ~/docker/dialectic, update.sh; narrow follow-up fixes; before: rc.5 targeted cost-bound fix and owner usage criteria, feature freeze; session: Claude Code Web, Opus 5.5). Update this file at the end of every session._
 
 | Item | Value |
 |---|---|
 | Current phase | **1.0.0-rc.6 release candidate (unreleased)** — feature freeze for V1.0; usage/cost correctness passes done; all owner-dependent gates pending |
 | Current release version | none released; code at **1.0.0-rc.6** (no 1.0.0 before the owner live gates and acceptance) |
-| Last completed work | rc.6: unreported Codex cache writes → lower bound, "exact" = complete basis not verified billing (UI/docs), usage-check = internal consistency only (docs). rc.5: incomplete cost estimates distinguished as lower bound (≥) vs. approximate (≈) via cost_bound (migration v13) in calls, spans, aggregates, UI, report, CSV; Claude cost basis of the earlier measurement kept; owner usage criteria rewritten around `scripts/dialectic.sh usage-check` with L-U1–L-U8 PASS/FAIL/NOT RUN/NOT OBSERVABLE. rc.4: missing intermediate usage measurements kept as not-attributable spans (migration v12), unknown never 0, cost completeness (OpenAI cache writes, price list 2026-12-06), native ref per call, ordered backfill, restart duration, DST day grouping, report history by recorded_at, CSV span columns, mobile call list, chart/rounding/incomplete markers, Observer instruction re-queue; CLI semantics checked against Codex 0.174.0 source + Claude Code docs (live assumptions L-U1–L-U8); 2 independent review agents, 13 findings fixed. rc.3: usage ledger (migration v11) from CLI output, versioned price list, Usage & Costs page, per-discussion/report usage, CSV, mobile workspace, effort list per docs, allowlist doc correction. rc.2: per-role provider/sign-in/model/effort, provider connections (API keys server-side), P09 per path, credential queue, UI redesign of all 11 stations, screenshot gallery `docs/screenshots/` |
+| Last completed work | Deployment layout (unreleased, CHANGELOG): host needs only Docker; harness in node:22 container; operation dir ~/docker/dialectic with image-only compose; update.sh; AppArmor only with --with-apparmor; tailscale serve by hand; fixed missing compose.infra.yaml in app image (fingerprint) and `up` abort without P09 evidence. rc.6: unreported Codex cache writes → lower bound, "exact" = complete basis not verified billing (UI/docs), usage-check = internal consistency only (docs). rc.5: incomplete cost estimates distinguished as lower bound (≥) vs. approximate (≈) via cost_bound (migration v13) in calls, spans, aggregates, UI, report, CSV; Claude cost basis of the earlier measurement kept; owner usage criteria rewritten around `scripts/dialectic.sh usage-check` with L-U1–L-U8 PASS/FAIL/NOT RUN/NOT OBSERVABLE. rc.4: missing intermediate usage measurements kept as not-attributable spans (migration v12), unknown never 0, cost completeness (OpenAI cache writes, price list 2026-12-06), native ref per call, ordered backfill, restart duration, DST day grouping, report history by recorded_at, CSV span columns, mobile call list, chart/rounding/incomplete markers, Observer instruction re-queue; CLI semantics checked against Codex 0.174.0 source + Claude Code docs (live assumptions L-U1–L-U8); 2 independent review agents, 13 findings fixed. rc.3: usage ledger (migration v11) from CLI output, versioned price list, Usage & Costs page, per-discussion/report usage, CSV, mobile workspace, effort list per docs, allowlist doc correction. rc.2: per-role provider/sign-in/model/effort, provider connections (API keys server-side), P09 per path, credential queue, UI redesign of all 11 stations, screenshot gallery `docs/screenshots/` |
 | In progress | nothing in code; waiting for the owner steps in OWNER_ACCEPTANCE_GUIDE.md |
 | Last stable commit | `main` after the final-audit PR (evidence JSON records the exact SHA) |
 | Requirements | 100 IMPLEMENTED (F-001–F-084 + addenda F-085–F-092, F-093–F-100); offline PASS 100; live PASS 0 (67 NOT_RUN, 33 NOT_REQUIRED); acceptance PENDING 100 |
@@ -114,6 +114,11 @@ Release blockers and residual risks: RELEASE_READINESS.md.
 OWNER_ACCEPTANCE_GUIDE.md steps 1–9. After "Abnahme erteilt": record acceptance and live results per requirement in
 REQUIREMENTS_TRACEABILITY.json (live PASS only with `evidence/poc/live-*`), regenerate the verification report, set
 the version to 1.0.0, tag `v1.0.0`.
+
+## Owner decision 2026-12-06 03:24 (Vienna): nothing installed on the host
+Dialectic runs like the owner's other services: source `~/src/dialectic`, operation `~/docker/dialectic/`
+(docker-compose.yml with `image:` only, .env, data/), images built with `docker build`, `update.sh`, Tailscale Serve by
+hand. No Node.js/npm/apt on the host; the runner AppArmor profile only with an explicit switch (default off).
 
 ## Next concrete tasks
 1. Owner: OWNER_ACCEPTANCE_GUIDE.md.

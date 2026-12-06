@@ -20,22 +20,25 @@ sign-ins (separate Docker volumes), runner scratch workspaces.
 Restore never touches the live data directory. It writes only into an **empty** staging directory and verifies the
 database checksum, every file checksum, SQLite integrity, schema version, row counts and that every referenced file
 is present. On any mismatch it refuses and removes the partial output. A backup from a newer schema is refused.
+Run the commands in the operation dir (`cd ~/docker/dialectic`; `DLX_DATA_DIR` is `~/docker/dialectic/data`, the
+same path inside the container). The staging directory must be reachable inside the container, so it starts under
+the data dir and is moved next to it before the swap:
 ```sh
-docker compose exec app node server/src/main.ts restore "$DLX_DATA_DIR/backups/backup-…" /srv/dialectic/restore-staging
+cd ~/docker/dialectic && . ./.env
+docker compose exec app node server/src/main.ts restore "$DLX_DATA_DIR/backups/backup-…" "$DLX_DATA_DIR/restore-staging"
 # prints the verification result; then swap explicitly:
 docker compose stop app
-mv "$DLX_DATA_DIR" "$DLX_DATA_DIR.old" && mv /srv/dialectic/restore-staging "$DLX_DATA_DIR"
+mv "$DLX_DATA_DIR/restore-staging" ./restore-staging && mv "$DLX_DATA_DIR" "$DLX_DATA_DIR.old" && mv ./restore-staging "$DLX_DATA_DIR"
 docker compose start app
 echo -n 'new passphrase' | docker compose exec -T app node server/src/main.ts set-password
 ```
-The staging path must be reachable inside the container (place it under the mounted data path or run the command
-with Node on the host). The search index is rebuilt during verification; agent workspaces start empty after restore
-(reopened discussions reconstruct context from the transcript).
+The search index is rebuilt during verification; agent workspaces start empty after restore (reopened discussions
+reconstruct context from the transcript).
 
 ## Manual cold backup (alternative)
 Stop the app to get a consistent snapshot of database **and** files:
 ```sh
-cd /srv/dialectic/app/deploy && docker compose stop app
+cd ~/docker/dialectic && . ./.env && docker compose stop app
 tar --numeric-owner -czf /secure/place/dialectic-$(date +%F).tgz -C "$DLX_DATA_DIR" dialectic.sqlite blobs work
 docker compose start app
 sha256sum /secure/place/dialectic-*.tgz > /secure/place/SHA256SUMS
@@ -44,11 +47,11 @@ Do **not** include the provider auth volumes in backups you move off the server.
 
 ## Restore of a cold backup
 ```sh
-docker compose stop app
+cd ~/docker/dialectic && . ./.env && docker compose stop app
 sha256sum -c /secure/place/SHA256SUMS
-mkdir /srv/dialectic/restore && tar -xzf /secure/place/dialectic-<date>.tgz -C /srv/dialectic/restore
+mkdir ./restore && tar -xzf /secure/place/dialectic-<date>.tgz -C ./restore
 # inspect, then swap explicitly:
-mv "$DLX_DATA_DIR" "$DLX_DATA_DIR.old" && mv /srv/dialectic/restore "$DLX_DATA_DIR"
+mv "$DLX_DATA_DIR" "$DLX_DATA_DIR.old" && mv ./restore "$DLX_DATA_DIR"
 docker compose start app
 ```
 A database newer than the application is refused at start (no silent downgrade).

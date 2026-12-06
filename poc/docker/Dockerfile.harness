@@ -1,0 +1,12 @@
+# Levuvo Dialectic — PoC harness image for the owner server (scripts/dialectic.sh), so the host needs no Node.js/npm.
+# Node 22 + Git (evidence metadata) + the Docker CLI and Compose plugin. It talks to the HOST Docker engine through the
+# mounted socket; the repository and DLX_DATA_DIR are mounted at the same path inside and outside, because bind-mount
+# sources in `docker run` are resolved by the host engine. Never used for runner containers; holds no credentials.
+ARG NODE_IMAGE=node:22-bookworm
+ARG DOCKER_CLI_IMAGE=docker:27-cli
+FROM ${DOCKER_CLI_IMAGE} AS dockercli
+
+FROM ${NODE_IMAGE}
+COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=dockercli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+LABEL dialectic.infra=harness

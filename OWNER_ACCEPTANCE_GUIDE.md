@@ -6,23 +6,28 @@ If a step fails, stop and send the printed output (it never contains tokens).
 Every `scripts/dialectic.sh` step ends with a clear exit code (`echo $?` right after it): **0** = fully succeeded,
 **1** = error or failed check, **3** = live gates skipped (that is *not* a success), **4** = app running but not
 ready for agent turns (no valid security clearance). `scripts/dialectic.sh all` stops at the first step that is not 0.
-Every step can be repeated: `deploy/.env`, your data, sign-ins and the database are kept.
+Every step can be repeated: `~/docker/dialectic/.env`, your data, sign-ins and the database are kept.
+All `scripts/dialectic.sh` commands run in `~/src/dialectic`; the layout is described in `INSTALLATION_GUIDE.md`.
 
-You need: your Linux server (AMD64 or ARM64) with Docker Engine ≥ 24, Docker Compose ≥ 2.20, Node.js 22, Git and
-Tailscale (signed in). Your ChatGPT and Claude subscriptions. About 60–90 minutes in total.
+You need: your Linux server (AMD64 or ARM64) with Docker Engine ≥ 24, Docker Compose ≥ 2.20, Git and Tailscale
+(signed in) — no Node.js, no npm, nothing via apt. Your ChatGPT and Claude subscriptions. About 60–90 minutes in total.
 
 ## 1. Get the code (2 min)
 ```sh
-sudo mkdir -p /srv/dialectic && sudo chown "$USER" /srv/dialectic
-git clone https://github.com/peterkarlhuber/dialectic /srv/dialectic/app && cd /srv/dialectic/app
+mkdir -p ~/src && git clone git@github.com:peterkarlhuber/dialectic.git ~/src/dialectic && cd ~/src/dialectic
 ```
 
 ## 2. Install (10–20 min, no provider call)
 ```sh
-scripts/dialectic.sh install
+docker build -t dialectic-app:local -f deploy/Dockerfile.app .
+docker build -t dialectic-runner:poc -f poc/docker/Dockerfile.runner poc/docker
+docker build -t dialectic-harness:local -f poc/docker/Dockerfile.harness poc/docker
+scripts/dialectic.sh install          # optional: install --with-apparmor (see below)
 ```
-Builds the images, loads the runner AppArmor profile (Ubuntu/Debian; asks for sudo), creates the two credential
-volumes, the private runner network and `deploy/.env` (from your Tailscale name and login).
+Builds the three images, creates `~/docker/dialectic/` (`docker-compose.yml`, `.env` from your Tailscale name and login,
+`data/`), the two credential volumes, the private runner network and the egress proxy. By default nothing is written
+to the host. On Ubuntu/Debian (AppArmor) the runner sandbox then cannot start and step 4 fails (fail closed): load the
+runner profile by hand (`DEPLOYMENT_GUIDE.md` → *AppArmor*) or use `install --with-apparmor` (asks for sudo once).
 Good: ends with `install complete`. Running it again changes nothing.
 
 ## 3. Sign in to both providers (5 min, no paid call)
@@ -35,7 +40,7 @@ Good: both sign-ins end without an error; running `login` again says "already si
 
 **Optional — API keys (rc.2).** Only if a role should use an API key instead of a subscription: after step 5 open
 Settings → Provider connections, store the key (OpenAI `sk-…`, Anthropic `sk-ant-…`), then run P09 again
-(`DIALECTIC_LIVE=1 npm run poc -- live-test --gate P09 --i-authorize-live-calls`) and re-import the clearance.
+(`DIALECTIC_LIVE=1 scripts/dialectic.sh harness live-test --gate P09 --i-authorize-live-calls`) and re-import the clearance.
 P09 then tests that path too (the forced login method must refuse the other credential; no key may appear in any
 event). API turns are billed by the provider. Without this, API paths stay blocked — subscriptions keep working.
 Good: Settings shows the path as connected; Status lists it; a discussion with that role starts.
@@ -51,7 +56,7 @@ volumes and "no Tailscale Funnel". Any FAIL ends with exit 1 and the release sta
 **P05/P12** also decide whether a sign-in path may run two sessions at once; if not, list it in
 `DIALECTIC_SERIAL_CREDENTIALS` (e.g. `openai:subscription`). **P12** decides the Observer mode: it runs two sessions of your subscriptions at the same time. PASS → the Observer
 works in parallel with the debate (default). If P12 shows that your plan refuses parallel sessions, set
-`DIALECTIC_OBSERVER_PARALLEL=0` in `deploy/.env` and run step 5 again: the Observer then runs between debate turns.
+`DIALECTIC_OBSERVER_PARALLEL=0` in `~/docker/dialectic/.env` and run step 5 again: the Observer then runs between debate turns.
 Then send the evidence back (only the JSON summaries and the report: the PoC test prompts and answers, no credentials; raw event captures stay on the server):
 ```sh
 git checkout -b owner-evidence && git add -f evidence/poc/live-*/*.json evidence/poc/REPORT.md \
@@ -63,8 +68,11 @@ git checkout -b owner-evidence && git add -f evidence/poc/live-*/*.json evidence
 scripts/dialectic.sh up
 ```
 Asks once for your Dialectic passphrase (≥ 12 characters), starts the app on 127.0.0.1 only, imports the security
-clearance from your P09 evidence and publishes it inside your tailnet with Tailscale Serve (never Funnel).
-Good: exit 0, `security clearance granted`, `app running and ready.`, and the printed `https://<host>.<tailnet>.ts.net`
+clearance from your P09 evidence and prints the Tailscale command. Publish it in your tailnet by hand (never Funnel):
+```sh
+sudo tailscale serve --bg --https=443 http://127.0.0.1:8787
+```
+Good: exit 0, `security clearance granted`, `app running and ready.`, and `https://<host>.<tailnet>.ts.net`
 opens the sign-in page. Exit 4 means the app runs but agent turns stay blocked (no valid clearance).
 If the clearance is refused, the message says what differs (for example: the image was rebuilt after the PoC);
 re-run step 4, then step 5.
@@ -130,6 +138,6 @@ directory and open it). Good: the restored copy shows your discussions.
 
 Nothing in steps 1–8 sends data anywhere except to OpenAI and Anthropic through their official CLIs, and to
 websites the agents look up when you allow web access for a discussion. Fetches from the runner reach only hosts on the approved research
-allowlist (`DIALECTIC_EGRESS_ALLOW_HOSTS` in `deploy/.env`, default: the two providers plus encyclopedias, arXiv,
+allowlist (`DIALECTIC_EGRESS_ALLOW_HOSTS` in `~/docker/dialectic/.env`, default: the two providers plus encyclopedias, arXiv,
 DOI/Crossref, PubMed, OEIS, Wolfram, StackExchange/MathOverflow, GitHub, python.org and major publishers); the
 providers' own web search tools (Claude WebSearch, Codex web search) run on the provider side and are not limited by it.

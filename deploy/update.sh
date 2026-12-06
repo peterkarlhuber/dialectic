@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Levuvo Dialectic — update script for ~/docker/dialectic/update.sh (copy it there once; DEPLOYMENT_GUIDE.md).
+# Same pattern as your other services: pull the source, build the images, restart the stack, show it.
+# No Node.js/npm on the host; nothing is written outside ~/src/dialectic and ~/docker/dialectic.
+set -euo pipefail
+SRC=${DIALECTIC_SRC_DIR:-$HOME/src/dialectic}
+OPS=${DIALECTIC_DEPLOY_DIR:-$HOME/docker/dialectic}
+
+cd "$SRC"
+git pull --ff-only
+docker build -t dialectic-app:local -f deploy/Dockerfile.app .
+docker build -t dialectic-runner:poc -f poc/docker/Dockerfile.runner poc/docker
+docker build -t dialectic-harness:local -f poc/docker/Dockerfile.harness poc/docker
+cmp -s deploy/docker-compose.yml "$OPS/docker-compose.yml" \
+  || echo "note: deploy/docker-compose.yml changed upstream — review: diff $SRC/deploy/docker-compose.yml $OPS/docker-compose.yml"
+
+cd "$OPS"
+docker compose up -d
+docker compose ps
+# A rebuilt runner image or a changed policy file makes the security clearance stale (agent turns stay blocked until
+# P09 passes again: cd ~/src/dialectic && scripts/dialectic.sh poc && scripts/dialectic.sh up).
+docker compose exec -T app node --disable-warning=ExperimentalWarning server/src/main.ts clearance status \
+  || echo "security clearance not valid — run: cd $SRC && scripts/dialectic.sh poc && scripts/dialectic.sh up"

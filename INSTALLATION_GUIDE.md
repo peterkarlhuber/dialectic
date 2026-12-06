@@ -1,47 +1,118 @@
 # Installation guide
 
-Target: one private Linux server (AMD64 or ARM64) with Docker Engine ≥ 24, Docker Compose ≥ 2.20, Node.js 22, Git
-and Tailscale. Nothing is exposed publicly. Provider access uses **your own ChatGPT and Claude subscriptions through
-the official, unmodified CLIs** — no API keys, no API billing.
+Target: one private Linux server (AMD64 or ARM64) with **Docker Engine ≥ 24 and Docker Compose ≥ 2.20 — nothing
+else is installed on the host** (no Node.js, no npm, nothing via apt). Git clones the source, Tailscale publishes the
+app inside your tailnet. Nothing is exposed publicly. Provider access uses **your own ChatGPT and Claude
+subscriptions through the official, unmodified CLIs** — no API keys, no API billing.
 
-> Status: **1.0.0-rc.1**, real-provider behaviour not yet verified. Agent turns stay blocked until the live PoC gate
-> P09 has passed on this server (security clearance). The full owner sequence is `OWNER_ACCEPTANCE_GUIDE.md`.
+> Agent turns stay blocked until the live PoC gate P09 has passed on this server (security clearance). The full owner
+> sequence with acceptance criteria is `OWNER_ACCEPTANCE_GUIDE.md`.
 
-## One command, four steps
+Layout (same as your other services):
+
+| Path | Content |
+|---|---|
+| `~/src/dialectic` | source checkout (git clone with a deploy key); images are built from here |
+| `~/docker/dialectic/docker-compose.yml` | operation file: `image:` only, no `build:`, no path into the source |
+| `~/docker/dialectic/.env` | settings, no secrets (`chmod 600`) |
+| `~/docker/dialectic/data/` | `DLX_DATA_DIR` — database, files, backups; same path inside and outside the container |
+| `~/docker/dialectic/update.sh` | pull, build, restart, show |
+| Docker volumes `dialectic-auth-codex`, `dialectic-auth-claude` | provider sign-ins (never in the data dir, never in Git) |
+
+Every `scripts/dialectic.sh` step runs from `~/src/dialectic`. Steps that need Node.js (the PoC harness, reading
+the Tailscale name) run in the `dialectic-harness:local` container (Node 22 + Docker CLI), which mounts the source
+checkout, `~/docker/dialectic` and the Docker socket at the same paths as on the host. Each step can be repeated;
+exit codes: 0 ok, 1 failed, 3 live gates skipped, 4 app up but no security clearance.
+
+## 0. Source
 ```sh
-sudo mkdir -p /srv/dialectic && sudo chown "$USER" /srv/dialectic
-git clone https://github.com/peterkarlhuber/dialectic /srv/dialectic/app && cd /srv/dialectic/app
-scripts/dialectic.sh install   # images, runner AppArmor profile (if AppArmor is active), auth volumes, network, deploy/.env
-scripts/dialectic.sh login     # official ChatGPT (Codex) and claude.ai (Claude Code) sign-ins
-scripts/dialectic.sh poc       # sandbox checks, then — after asking — the live gates on your subscriptions
-scripts/dialectic.sh up        # passphrase, app on 127.0.0.1, security clearance import, Tailscale Serve (tailnet only)
+mkdir -p ~/src && git clone git@github.com:peterkarlhuber/dialectic.git ~/src/dialectic
 ```
-Every step can be repeated safely. `scripts/dialectic.sh status` shows containers, health, clearance and the P13
-deployment checks. `scripts/dialectic.sh all` runs the four steps in order.
 
-What the script does **not** do: open a public port, enable Tailscale Funnel, read or copy a provider token, or touch
-Docker resources it did not create. It refuses to run when an API-key variable (`OPENAI_API_KEY`,
-`ANTHROPIC_API_KEY`, …) is set. It asks for `sudo` only to install the runner AppArmor profile as
-`/etc/apparmor.d/dialectic-runner` and to configure Tailscale Serve.
+## 1. Build the images
+```sh
+cd ~/src/dialectic
+docker build -t dialectic-app:local -f deploy/Dockerfile.app .
+docker build -t dialectic-runner:poc -f poc/docker/Dockerfile.runner poc/docker
+docker build -t dialectic-harness:local -f poc/docker/Dockerfile.harness poc/docker
+```
+App (also runs the egress proxy), runner (pinned official CLIs, one container per agent turn) and harness.
+Check: `docker images 'dialectic-*'` lists all three.
 
-## Configuration
-`deploy/.env` is generated from `deploy/.env.example` with your Tailscale name and login, the docker group id and
-your user id; it holds no secrets. Edit it to change the data directory (`DLX_DATA_DIR`, default
-`/srv/dialectic/data`), runner limits or the port; then `scripts/dialectic.sh up`.
+## 2. Create the operation dir and `.env`
+```sh
+cd ~/src/dialectic
+scripts/dialectic.sh install
+```
+Creates `~/docker/dialectic/` with `docker-compose.yml` (copied from `deploy/docker-compose.yml`), `.env` (from
+`deploy/.env.example` with your Tailscale name and login, the Docker socket group, your user id,
+`DLX_DATA_DIR=~/docker/dialectic/data` as an absolute path) and `data/`. It also installs the harness dependencies
+inside the harness container (into `~/src/dialectic/node_modules`), creates the two auth volumes with the Codex policy,
+and starts the private runner network and the egress proxy. An existing `.env` or `docker-compose.yml` is never
+overwritten (a changed template is reported). Check: ends with `install complete`.
 
-After the first sign-in open `https://<host>.<tailnet>.ts.net`, go to **Setup**, run the checks and save your
-default agents (provider, sign-in, model and effort per role; passed unchanged to the CLIs).
+If you publish the app on another HTTPS port than 443, run `DLX_SERVE_PORT=8443 scripts/dialectic.sh install` the
+first time (or edit `DLX_SERVE_PORT`, `DLX_ALLOWED_HOSTS` and `DLX_ALLOWED_ORIGINS` in `.env` to `host:8443`).
+
+**AppArmor (Ubuntu/Debian):** by default nothing is written to the host, and then the runner sandbox cannot start
+(see `DEPLOYMENT_GUIDE.md` → *AppArmor*). Either load the profile yourself (two commands there) or run
+`scripts/dialectic.sh install --with-apparmor` (asks for sudo once).
+
+## 3. Sign in to both providers
+```sh
+scripts/dialectic.sh login
+```
+Official device/browser sign-ins (ChatGPT for Codex, claude.ai for Claude Code); the tokens stay in the auth volumes.
+Check: running it again says "already signed in" twice.
+
+## 4. Proof of concept (live gates)
+```sh
+scripts/dialectic.sh poc
+```
+Offline sandbox checks first (must all PASS), then — after asking — ~26 small turns on your subscriptions.
+Check: exit 0; the evidence is in `~/src/dialectic/evidence/poc/`.
+
+## 5. Start the app
+```sh
+scripts/dialectic.sh up
+```
+Runs `docker compose up -d` in `~/docker/dialectic` (app on 127.0.0.1:8787 only, egress proxy), asks once for the
+owner passphrase, imports the security clearance from the P09 evidence and prints the Tailscale command for step 6.
+Check: exit 0 and `app running and ready.` (exit 4 = running, but agent turns stay blocked: no valid clearance).
+
+## 6. Publish in your tailnet (by hand)
+```sh
+sudo tailscale serve --bg --https=443 http://127.0.0.1:8787
+```
+Tailnet only — never `tailscale funnel`. Then open `https://<host>.<tailnet>.ts.net`, go to **Setup**, run the
+checks and save your default agents (provider, sign-in, model and effort per role; passed unchanged to the CLIs).
+
+## 7. Update
+Once:
+```sh
+cp ~/src/dialectic/deploy/update.sh ~/docker/dialectic/update.sh && chmod +x ~/docker/dialectic/update.sh
+```
+Every update:
+```sh
+~/docker/dialectic/update.sh
+```
+It runs `cd ~/src/dialectic`, `git pull`, the three `docker build` commands of step 1, `cd ~/docker/dialectic`,
+`docker compose up -d`, `docker compose ps`, and shows the clearance status. If the runner image or a policy file
+changed, the clearance becomes stale; then: `cd ~/src/dialectic && scripts/dialectic.sh poc && scripts/dialectic.sh up`.
+If `deploy/docker-compose.yml` changed upstream, update.sh says so; compare and copy it by hand.
+The database is copied to `$DLX_DATA_DIR/backups/pre-migrate-v<N>-<time>.sqlite` before any schema migration.
+
+## Configuration notes
+`.env` holds no secrets. Change the data directory, runner limits or the port there, then `scripts/dialectic.sh up`.
+`DLX_DATA_DIR` must stay an absolute path that is identical inside and outside the container.
 
 **API keys (optional).** Subscriptions are enough. If a role should use an API key, store it under
 Settings → Provider connections; it is written into its own volume (`DIALECTIC_CODEX_API_AUTH_VOLUME`,
-`DIALECTIC_CLAUDE_API_AUTH_VOLUME`, created on demand) and never shown again. Then run P09 again so the clearance
-covers that sign-in path. `DIALECTIC_SERIAL_CREDENTIALS` (comma-separated, e.g. `openai:subscription`) queues turns
-of a path that P05/P12 showed cannot run two sessions at once.
+`DIALECTIC_CLAUDE_API_AUTH_VOLUME`, created on demand) and never shown again. Then run P09 again
+(`DIALECTIC_LIVE=1 scripts/dialectic.sh harness live-test --gate P09 --i-authorize-live-calls`) and `up`, so the
+clearance covers that sign-in path. `DIALECTIC_SERIAL_CREDENTIALS` (comma-separated, e.g. `openai:subscription`)
+queues turns of a path that P05/P12 showed cannot run two sessions at once.
 
-## Upgrade
-```sh
-cd /srv/dialectic/app && git pull && scripts/dialectic.sh install && scripts/dialectic.sh up
-```
-If the runner image or a policy file changed, the security clearance becomes stale: run `scripts/dialectic.sh poc`
-again (P09 is enough: `npm run poc -- live-test --gate P09 --i-authorize-live-calls` with `DIALECTIC_LIVE=1`), then `up`.
-The database is copied to `$DLX_DATA_DIR/backups/pre-migrate-v<N>-<time>.sqlite` before any schema migration.
+**Moving from the old layout** (`deploy/.env` inside the checkout, app built by `deploy/compose.yaml`): stop the old
+stack first (`docker compose -p dialectic down` keeps data and volumes). `install` copies an existing `deploy/.env` to
+`~/docker/dialectic/.env`; its `DLX_DATA_DIR` keeps pointing at your old data directory until you move it.
