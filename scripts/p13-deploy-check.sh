@@ -6,8 +6,13 @@ IMAGE="${DIALECTIC_RUNNER_IMAGE:-dialectic-runner:poc}"
 fail=0; pass() { echo "PASS  $1"; }; bad() { echo "FAIL  $1"; fail=1; }; note() { echo "NOTE  $1"; }
 
 echo "# P13 deployment check  host=$(hostname) arch=$(uname -m) date=$(date -u +%FT%TZ)"
-pub=$(docker ps --format '{{.Names}} {{.Ports}}' | grep -E '0\.0\.0\.0:|\[::\]:|:::' || true)
-[ -z "$pub" ] && pass "no Docker container publishes a port on all interfaces" || bad "public Docker bindings: $pub"
+# Owner decision 2026-12-06 04:38 (Vienna): only Dialectic's own containers (compose project "dialectic" or name
+# dialectic-*) can fail this check; other services on the host are the owner's business and are only reported.
+pub=$(docker ps --format '{{.Names}}|{{.Label "com.docker.compose.project"}}|{{.Ports}}' | grep -E '0\.0\.0\.0:|\[::\]:|:::' || true)
+own=$(printf '%s\n' "$pub" | awk -F'|' '$2=="dialectic" || $1 ~ /^dialectic-/' | sed '/^$/d')
+other=$(printf '%s\n' "$pub" | awk -F'|' '!($2=="dialectic" || $1 ~ /^dialectic-/)' | sed '/^$/d' | cut -d'|' -f1,3 | tr '|' ' ')
+[ -z "$own" ] && pass "no Dialectic container publishes a port on all interfaces" || bad "public Dialectic bindings: $own"
+[ -z "$other" ] || note "other (non-Dialectic) containers publish on all interfaces — not part of this check: $(echo $other)"
 if command -v ss >/dev/null; then
   wild=$(ss -ltnH | awk '{print $4}' | grep -E '^(0\.0\.0\.0|\*|\[::\]):' || true)
   [ -z "$wild" ] && pass "no host TCP listener on all interfaces" || note "host listeners on all interfaces (check firewall/sshd): $(echo $wild | tr '\n' ' ')"

@@ -148,7 +148,7 @@ export const LIVE: Record<string, LiveGate> = {
       run.turns.push(t);
       const webEvents = t.events.filter((e) => e.kind === 'source' || (e.kind === 'tool_start' && /web/i.test(String(e.data?.tool))));
       run.checks.push(ok(`${p} web tool event emitted`, webEvents.length > 0, '>=1 web search/fetch event', `${webEvents.length} events: ${webEvents.map((e) => e.providerType).join(',')}`));
-      run.checks.push(ok(`${p} answer has title + URL`, /HTTP Semantics/i.test(t.result.finalText ?? '') && /rfc-editor\.org\/rfc\/rfc9110/.test(t.result.finalText ?? ''), 'HTTP Semantics + URL', t.result.finalText ?? t.result.detail ?? ''));
+      run.checks.push(ok(`${p} answer has title + URL`, /HTTP Semantics/i.test(t.result.finalText ?? '') && /(rfc-editor\.org\/(rfc|info)\/rfc9110|datatracker\.ietf\.org\/doc\/(html\/)?rfc9110)/.test(t.result.finalText ?? '') /* live 2026-12-06: Codex retrieved /info/rfc9110/ after a redirect */, 'HTTP Semantics + URL', t.result.finalText ?? t.result.detail ?? ''));
     }
   },
 
