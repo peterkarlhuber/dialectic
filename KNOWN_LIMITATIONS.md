@@ -1,4 +1,4 @@
-# Known limitations (current: 1.0.0-rc.3, unreleased — owner live gates pending)
+# Known limitations (current: 1.0.0-rc.4, unreleased — owner live gates pending)
 
 * **Not verified with real providers.** All controller/UI tests use the TEST-ONLY fake provider. No requirement has a
   live PASS; 1.0.0 must not be released before the live gates pass on the target host (RELEASE_READINESS.md).
@@ -71,20 +71,24 @@
 * Residual LOW findings of the final audit (details per requirement in REQUIREMENTS_VERIFICATION_REPORT.md):
   the default prompt v0 is re-read from file (hash not re-checked); peers see only the latest published copy of a
   file, not its version hash; "claim-checked" is never downgraded; position references are not shown in item history;
-  an Observer instruction counts as delivered even if that notebook update is rejected; an interrupted turn is stored
+  an interrupted turn is stored
   as "cancelled" (partial text kept, not given to the peer); the HTML report reader does not show the app-generated
-  provenance appendix (exports do); research packages do not secret-scan artifact bytes; a branch stores the context
+  provenance appendix (exports do); research packages secret-scan text artifacts but not binary ones; a branch stores the context
   at creation, not the previewed one; the CLI backup command uses its own lock (it can abort, never corrupts); the
   setup network check does not probe the egress proxy; images and CI actions are pinned by tag, not digest.
   Fixed since rc.1/rc.2 and removed from this list: multipart CRLF in typed prompts, interventions left "queued"
   (now "not delivered"), session continuity shown in the UI, exports of older report versions use the brief of their
-  own time, needless "direction revised" notice when the brief is edited before start (rc.3).
-* **Usage & Costs** (rc.3, details in `docs/USAGE_AND_COSTS.md`): only what the CLIs report is recorded. Token
-  shapes and cumulative-after-resume semantics follow the documented CLI output and are unverified live. Codex reports
-  no model and no cost, so OpenAI API cost is always an estimate from the price list; Claude's `total_cost_usd` is
-  itself a client-side estimate. A resumed call whose earlier cumulative value is unknown (e.g. calls made before
-  rc.3) gets usage "not available" instead of a guess. Calls before the rc.3 upgrade are not in the ledger
-  ("not recorded"). Prices change: estimates use the price list version stored with each record; an unknown model id
-  or long-context pricing beyond the list marks cost incomplete. Subscription quota is never shown as a number.
-  PoC/live-gate calls are not in the ledger (none has run).
+  own time, needless "direction revised" notice when the brief is edited before start (rc.3), Observer instruction counted
+  as delivered although its notebook update was rejected (rc.4: re-queued).
+* **Usage & Costs** (details in `docs/USAGE_AND_COSTS.md`): only what the CLIs report is recorded. Cumulative
+  semantics were checked against the official docs/source of the pinned CLIs (rc.4) but are unverified live
+  (assumptions L-U1–L-U8). Codex reports no model and no cost, so OpenAI API cost is always an estimate; Claude's
+  `total_cost_usd` is itself a client-side estimate. When earlier calls of a resumed session reported no usage, the
+  known difference is shown only as a not-attributable total (no per-call, per-phase, per-model or per-day split);
+  after a killed Claude call it is a lower bound because Claude Code saves totals only on a normal exit. A Codex
+  counter reset that leaves every value above the previous total cannot be detected (difference too small).
+  Long-context surcharges and cache-write durations that the CLI does not report are not priced exactly (marked
+  incomplete). Calls before the rc.3 upgrade are not in the ledger ("not recorded"). At most 100,000 calls per page
+  view/CSV (narrow the period). Subscription quota is never shown as a number. PoC/live-gate calls are not in the
+  ledger.
 * **Screenshots** in `docs/screenshots/` show FakeRunner sample data, not real provider output.

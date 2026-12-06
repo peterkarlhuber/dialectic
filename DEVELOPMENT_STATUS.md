@@ -1,16 +1,16 @@
 # Development status
 
-_Last updated: 2026-12-06, rc.3 (Usage & Costs, mobile, RC.2 follow-ups; session: Claude Code Web, Opus 5.5). Update this file at the end of every session._
+_Last updated: 2026-12-06, rc.4 (usage correctness & reliability pass, feature freeze; session: Claude Code Web, Opus 5.5). Update this file at the end of every session._
 
 | Item | Value |
 |---|---|
-| Current phase | **1.0.0-rc.3 release candidate (unreleased)** — Usage & Costs ledger/page, mobile long discussions, doc sync done; all owner-dependent gates pending |
-| Current release version | none released; code at **1.0.0-rc.3** (no 1.0.0 before the owner live gates and acceptance) |
-| Last completed work | rc.3: usage ledger (migration v11) from CLI output, versioned price list, Usage & Costs page, per-discussion/report usage, CSV, mobile workspace, effort list per docs, allowlist doc correction. rc.2: per-role provider/sign-in/model/effort, provider connections (API keys server-side), P09 per path, credential queue, UI redesign of all 11 stations, screenshot gallery `docs/screenshots/` |
+| Current phase | **1.0.0-rc.4 release candidate (unreleased)** — feature freeze for V1.0; usage/cost correctness pass done; all owner-dependent gates pending |
+| Current release version | none released; code at **1.0.0-rc.4** (no 1.0.0 before the owner live gates and acceptance) |
+| Last completed work | rc.4: missing intermediate usage measurements kept as not-attributable spans (migration v12), unknown never 0, cost completeness (OpenAI cache writes, price list 2026-12-06), native ref per call, ordered backfill, restart duration, DST day grouping, report history by recorded_at, CSV span columns, mobile call list, chart/rounding/incomplete markers, Observer instruction re-queue; CLI semantics checked against Codex 0.174.0 source + Claude Code docs (live assumptions L-U1–L-U8); 2 independent review agents, 13 findings fixed. rc.3: usage ledger (migration v11) from CLI output, versioned price list, Usage & Costs page, per-discussion/report usage, CSV, mobile workspace, effort list per docs, allowlist doc correction. rc.2: per-role provider/sign-in/model/effort, provider connections (API keys server-side), P09 per path, credential queue, UI redesign of all 11 stations, screenshot gallery `docs/screenshots/` |
 | In progress | nothing in code; waiting for the owner steps in OWNER_ACCEPTANCE_GUIDE.md |
 | Last stable commit | `main` after the final-audit PR (evidence JSON records the exact SHA) |
 | Requirements | 100 IMPLEMENTED (F-001–F-084 + addenda F-085–F-092, F-093–F-100); offline PASS 100; live PASS 0 (67 NOT_RUN, 33 NOT_REQUIRED); acceptance PENDING 100 |
-| Failing tests | none (`npm test` 183/183, `npm run test:ui` 1/1 at 320–1440 px both themes + axe, typecheck clean, secret scan clean) |
+| Failing tests | none (`npm test` 201/201, `npm run test:ui` 1/1 at 320–1440 px both themes + axe, typecheck clean, secret scan clean) |
 
 ## PoC gate status (details: `evidence/poc/REPORT.md`)
 * Live (real provider): **NOT_RUN** for P01–P10, P12, P14 (owner credentials + authorization required). P11 executed

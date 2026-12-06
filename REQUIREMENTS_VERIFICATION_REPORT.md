@@ -1,8 +1,10 @@
-# Requirements verification report — 1.0.0-rc.3
+# Requirements verification report — 1.0.0-rc.4
 
 rc.2 update (2026-12-05): F-031 is now IMPLEMENTED (background Observer job, PR #10); addendum F-085–F-092 (flexible agents, premium UI) added as new requirements — F-001–F-084 are unchanged.
 
 rc.3 update (2026-12-06): addendum F-093–F-100 (Usage & Costs ledger and page, per-discussion/report usage, CSV, mobile long discussions) added; F-001–F-092 unchanged.
+
+rc.4 update (2026-12-06, feature freeze, correctness pass): no new requirements; all 100 stay IMPLEMENTED / offline PASS / acceptance PENDING. F-093–F-100 re-verified after fixes: a resumed call no longer receives a cumulative difference that includes earlier calls without usage (kept as a not-attributable span, Claude spans marked lower bound); unknown values never become 0 in differences, totals or costs; cost completeness (cache categories, OpenAI cache writes, web search, multiple models, reroutes); native session reference stored per call; missing records backfilled on restart in order; restart downtime not counted as active time; historical report versions limited to records existing at their creation; DST-correct day grouping; CSV span columns; mobile compact call list. Two independent review agents (data/cost/continuity; persistence/privacy/UI) — 13 findings, all fixed with regression tests in `server/test/rc4.test.ts`. Also fixed from the LOW list: an Observer instruction whose notebook update is rejected is re-queued instead of counted as delivered (F-051 family). Live semantics still to verify: L-U1–L-U8 (`docs/USAGE_AND_COSTS.md`).
 
 Requirement-by-requirement review of F-001–F-084 (four independent review agents read code, tests and test output; this
 session then fixed the HIGH and MEDIUM findings and merged the results). Source of truth: `REQUIREMENTS_TRACEABILITY.json`
@@ -188,10 +190,10 @@ Open findings: 18 (all LOW; no CRITICAL, HIGH or MEDIUM remains open). Fixed in 
 * **F-087** Live: forced login method refuses the other credential (P09).
 * **F-088** Live P09 per sign-in path in use.
 * **F-089** P05/P12 decide which paths need DIALECTIC_SERIAL_CREDENTIALS.
-* **F-094** A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).
-* **F-095** A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).
-* **F-096** A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).
-* **F-097** A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).
+* **F-094** A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items); plus the rc.4 checks L-U1–L-U8 in docs/USAGE_AND_COSTS.md (missing intermediate measurement, compaction, killed Claude call, Codex reroute/reset, cache-write fields).
+* **F-095** A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items); plus the rc.4 checks L-U1–L-U8 in docs/USAGE_AND_COSTS.md (missing intermediate measurement, compaction, killed Claude call, Codex reroute/reset, cache-write fields).
+* **F-096** A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items); plus the rc.4 checks L-U1–L-U8 in docs/USAGE_AND_COSTS.md (missing intermediate measurement, compaction, killed Claude call, Codex reroute/reset, cache-write fields).
+* **F-097** A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items); plus the rc.4 checks L-U1–L-U8 in docs/USAGE_AND_COSTS.md (missing intermediate measurement, compaction, killed Claude call, Codex reroute/reset, cache-write fields).
 
 ## Remaining PARTIAL
 

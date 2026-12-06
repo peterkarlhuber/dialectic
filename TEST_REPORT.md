@@ -90,6 +90,27 @@ the target, a real-provider end-to-end run and a restore rehearsal there (see DE
 
 A FakeRunner pass is never a real-provider pass; requirement-level status: REQUIREMENTS_VERIFICATION_REPORT.md.
 
+## 1.0.0-rc.4 — 2026-12-06 (usage correctness & reliability pass, feature freeze)
+
+| Suite | Command | Result | Provider calls |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | PASS | none |
+| Unit + integration (TEST-ONLY FakeRunner) | `npm test` | 201/201 PASS | none |
+| Browser T-UX (incl. mobile compact call log and chart caption at 390 px) | `npm run test:ui` | 1/1 PASS | none |
+| Secret scan | `npm run scan:secrets` | no findings | none |
+| Requirements matrix | `node scripts/check-traceability.mjs` | OK, 100 requirements | none |
+| Screenshot gallery | `npm run screenshots` | regenerated in `docs/screenshots/` | none |
+
+New tests: `server/test/rc4.test.ts` (18, deterministic): A=1000 / B without usage / C=3000 → no 2000 for C, span kept
+once, D normal again; several gaps, never-sent calls, session start without usage, foreign native session; counter
+reset, zero growth = known 0, unknown baseline field ≠ 0; native ref per call (controller run); Claude 1h split only
+when provable, main-loop-only usage; cost completeness (cache categories, OpenAI cache write, web search, partial
+multi-model, totals); Codex reroute; span outside the period; normalized time bounds and IANA/DST day grouping (API);
+CSV span columns; restart backfill order and pre-ledger turns; historical report version vs. later records;
+aggregates keep unknown parts visible; review findings (Claude lower bound, record order, borrowed native ref,
+restart downtime, API vs. subscription spans); Observer instruction re-queued after a rejected notebook update.
+Changed expectations in `usage.test.ts`: one (Codex web-search count is set by the recorder, unknown otherwise).
+
 ## 1.0.0-rc.3 — 2026-12-06 (Usage & Costs, mobile, RC.2 follow-ups)
 
 | Suite | Command | Result | Provider calls |
