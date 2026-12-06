@@ -7,6 +7,8 @@
 - Preset *Quick*: 25 min total, 10 min final reserve (was 15/5). Measured on the owner's server: initial positions
   ~3 min, each debate turn ~1–2 min, final phase (reconciliation, draft, 2 reviews, revision) ~7 min.
 - Notebook status messages are shown in German in the German interface.
+- Dropdowns restyled (owner: "look old and square"): rounded, soft chevron, hover state; in browsers with customizable
+  selects (Chromium 135+) the open list is styled too (rounded panel, check mark); elsewhere it stays native.
 
 ## Unreleased — runner image kept stable across updates
 - `deploy/update.sh` builds the runner via the new `scripts/build-runner.sh`: the image carries the SHA-256 of
