@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.0-rc.5 — 2026-12-06 (release candidate; not released — owner live gates and acceptance pending)
+Feature freeze: targeted correctness fix only. All 100 requirements unchanged.
+### Fixed — usage & costs
+- **Incomplete estimate ≠ lower bound:** an incomplete cost estimate was always shown as "≥". Pricing unreported cached
+  input as uncached can *overstate* the cost, so that was wrong. Every amount now carries a bound (`cost_bound`,
+  migration v13): `exact`, `lower` ("≥", only when every gap can only add cost) or `approx` ("≈", incomplete basis,
+  error in either direction). Applied consistently to single calls, session spans, aggregates (`api_cost_approx`),
+  Usage page, Workspace, report, Markdown export and CSV (`cost_bound`, `span_cost_bound`). Older incomplete records are
+  read as `approx`.
+- **Claude cost differences:** an unknown price basis (`costBasis: "unknown"`) of the *earlier* cumulative measurement
+  is no longer lost; the difference is then estimated from tokens instead of used as "reported".
+### Changed — owner acceptance
+- `OWNER_ACCEPTANCE_GUIDE.md`: the unreliable "a resumed call should not be much larger" criterion is replaced by a
+  comparison of the CLI-reported totals with the stored records (`scripts/dialectic.sh usage-check`, read-only);
+  L-U1–L-U8 are listed individually with PASS / FAIL / NOT RUN / NOT OBSERVABLE, required (paths in use) vs. optional
+  (unused API paths); no provoked outages, quota exhaustion or reroutes.
+
 ## 1.0.0-rc.4 — 2026-12-06 (release candidate; not released — owner live gates and acceptance pending)
 Feature freeze: no new product functions; correctness and reliability fixes only. All 100 requirements unchanged.
 ### Fixed — usage & costs

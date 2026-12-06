@@ -2,9 +2,11 @@
 // Usage:
 //   node server/src/main.ts                 start the server
 //   node server/src/main.ts set-password    read a new owner passphrase from stdin (revokes all sessions)
+//   node server/src/main.ts usage-check [since]  CLI-reported usage totals vs. stored usage records (read-only)
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { openDb } from './db.ts';
+import { usageCheck } from './usage.ts';
 import { buildApp, type AppConfig } from './app.ts';
 import { setOwnerPassword } from './auth.ts';
 import { BlobStore } from './files.ts';
@@ -86,6 +88,15 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     return;
   }
   const backupRoot = process.env.DLX_BACKUP_DIR ?? join(env.dataDir, 'backups');
+  if (argv[0] === 'usage-check') {
+    // Owner acceptance aid (read-only): CLI-reported totals vs. stored usage records. usage-check [since-ISO-time]
+    const rows = usageCheck(db, { since: argv[1] });
+    const cols = ['ended_at', 'role', 'provider', 'auth', 'session', 'basis', 'cli_input', 'cli_output', 'stored_input', 'stored_output', 'span_input', 'span_output', 'check'] as const;
+    process.stdout.write(`${cols.join('\t')}\n${rows.map((r) => cols.map((c) => r[c] ?? '-').join('\t')).join('\n')}\n`);
+    const bad = rows.filter((r) => r.check === 'mismatch').length;
+    process.stdout.write(`${rows.length} call(s); ${bad} mismatch(es)\n`);
+    db.close(); process.exitCode = bad ? 1 : 0; return;
+  }
   if (argv[0] === 'backup') {
     const b = await createBackup(db, new BlobStore(join(env.dataDir, 'blobs')), backupRoot, { held: false });
     db.close();

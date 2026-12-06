@@ -19,7 +19,7 @@ import { buildApp } from '../src/app.ts';
 import { TEST_CLEARANCE } from '../src/clearance.ts';
 import { setOwnerPassword } from '../src/auth.ts';
 import { appendEvent } from '../src/events.ts';
-import { extractSnapshot, deltaSnapshot, totals, computeCost, recordUsage, backfillUsage, usageReport, usageRows, usageCsv, discussionUsage, usageMarkdown, dayKey, CSV_COLUMNS, type UsageSnapshot } from '../src/usage.ts';
+import { extractSnapshot, deltaSnapshot, totals, computeCost, recordUsage, backfillUsage, usageReport, usageRows, usageCsv, discussionUsage, usageMarkdown, dayKey, CSV_COLUMNS, costSign, joinBound, usageCheck, type UsageSnapshot } from '../src/usage.ts';
 import { PRICE_LIST } from '../src/pricing.ts';
 import { tempDb, seedModels, testDeps } from './helpers.ts';
 import { scripted } from './scripts.ts';
@@ -344,4 +344,96 @@ test('KNOWN_LIMITATIONS fix: an Observer instruction whose notebook update was r
   assert.deepEqual([st.state, st.status], ['queued', 'queued']);
   const t2 = x.call({ usage: codex(10), ref: 'O2', resume: false });
   assert.equal(claimForTurn(x.db, x.did, 'observer', t2).length, 1, 'the next notebook update receives it again');
+});
+
+// ------------------------------------------------------------------ rc.5: lower bound vs approximate (TST-USAGE-BOUND)
+
+const snap = (provider: 'openai' | 'anthropic', t: Partial<Record<'input' | 'cache_read' | 'cache_write' | 'cache_write_1h' | 'output' | 'reasoning' | 'web_search', number | null>>, model = provider === 'openai' ? 'gpt-6.2-sol' : 'claude-sonnet-5-5'): UsageSnapshot =>
+  ({ models: { [model]: { input: 0, cache_read: 0, cache_write: 0, cache_write_1h: 0, output: 0, reasoning: 0, web_search: 0, cost: null, ...t } }, reported_cost: null, cost_basis_unknown: false });
+
+test('rc.5: cached input unknown → estimate is approximate (≈), never a lower bound: it can exceed the true cost', () => {
+  const unknown = computeCost('openai', 'api', snap('openai', { input: 100_000, cache_read: null, output: 1_000 }));
+  const truth = computeCost('openai', 'api', snap('openai', { input: 100_000, cache_read: 90_000, output: 1_000 }));
+  assert.equal(unknown.bound, 'approx'); assert.equal(unknown.complete, false); assert.match(unknown.note!, /may overstate/);
+  assert.equal(truth.bound, 'exact');
+  assert.ok(unknown.usd! > truth.usd!, 'the incomplete estimate is ABOVE the true cost, so "≥" would be false');
+});
+
+test('rc.5: gaps that can only add cost are a lower bound (≥): missing web-search count, long context, Claude cache duration, unpriced model', () => {
+  assert.equal(computeCost('openai', 'api', snap('openai', { input: 1000, output: 10, web_search: null })).bound, 'lower');
+  assert.equal(computeCost('openai', 'api', snap('openai', { input: 300_000, output: 10 })).bound, 'lower');
+  const c = computeCost('anthropic', 'api', snap('anthropic', { input: 5000, cache_write: 4000, cache_write_1h: null, output: 10 }));
+  assert.equal(c.bound, 'lower'); assert.match(c.note!, /5-minute rate/);
+  const two: UsageSnapshot = { models: { ...snap('anthropic', { input: 1000, output: 10 }).models, 'claude-unknown-9': { input: 1, cache_read: 0, cache_write: 0, cache_write_1h: null, output: 1, reasoning: null, web_search: 0, cost: null } }, reported_cost: null, cost_basis_unknown: false };
+  assert.equal(computeCost('anthropic', 'api', two).bound, 'lower');
+  // Codex cache writes: accounting inside input_tokens unverified → direction unknown.
+  assert.equal(computeCost('openai', 'api', snap('openai', { input: 5000, cache_write: 1000, output: 10 })).bound, 'approx');
+  // One approximate part makes the whole estimate approximate.
+  assert.equal(computeCost('openai', 'api', snap('openai', { input: 1000, cache_read: null, output: 10, web_search: null })).bound, 'approx');
+  assert.equal(joinBound('lower', 'approx'), 'approx'); assert.equal(joinBound('exact', 'lower'), 'lower'); assert.equal(joinBound(null, 'exact'), 'exact');
+  // Reported, exact estimate, unavailable, subscription.
+  assert.equal(computeCost('anthropic', 'api', { ...snap('anthropic', { input: 10, output: 1 }), reported_cost: 0.01 }).bound, 'exact');
+  assert.equal(computeCost('openai', 'api', snap('openai', { input: 10, output: 1 })).bound, 'exact');
+  assert.equal(computeCost('openai', 'api', null).bound, null);
+  assert.equal(computeCost('openai', 'subscription', snap('openai', { input: 10 })).bound, null);
+});
+
+test('rc.5: a Claude cost difference is not "reported" when EITHER measurement had an unknown price basis', () => {
+  const s = (cost: number, basis: boolean): UsageSnapshot => ({ ...snap('anthropic', { input: 1000 * cost, output: 100 * cost }), reported_cost: cost, cost_basis_unknown: basis });
+  const d1 = deltaSnapshot(s(2, false), s(1, true))!;   // earlier total had an unknown basis, current is known
+  assert.equal(d1.cost_basis_unknown, true);
+  const c1 = computeCost('anthropic', 'api', d1); assert.equal(c1.kind, 'estimated', 'priced from tokens, not from the unreliable reported difference');
+  assert.equal(deltaSnapshot(s(2, true), s(1, false))!.cost_basis_unknown, true);
+  const ok = deltaSnapshot(s(2, false), s(1, false))!; assert.equal(ok.cost_basis_unknown, false); assert.equal(computeCost('anthropic', 'api', ok).kind, 'reported');
+});
+
+test('rc.5: bounds flow into records, spans, aggregates, Markdown report and CSV', () => {
+  const x = fixture();
+  const cx = (i: number, o: number) => ({ input_tokens: i, cached_input_tokens: null, cache_write_input_tokens: 0, output_tokens: o, reasoning_output_tokens: 0 });
+  const a = x.call({ usage: cx(100_000, 1_000), ref: 'B1', resume: false });        // cached input unknown → approx
+  assert.equal(x.row(a).cost_bound, 'approx'); assert.equal(x.row(a).cost_complete, 0);
+  let rep = usageReport(x.db, { discussion_id: x.did });
+  assert.equal(rep.summary.api_cost_approx, 1); assert.equal(costSign(rep.summary), '≈ ');
+  assert.match(usageMarkdown(discussionUsage(x.db, x.did)), /API cost[^\n]*: ≈ \$[^\n]*approximate/);
+  const csv = usageCsv(usageRows(x.db, {})); assert.ok((CSV_COLUMNS as readonly string[]).includes('cost_bound') && (CSV_COLUMNS as readonly string[]).includes('span_cost_bound'));
+  assert.match(csv, /,approx,/);
+  // Claude span after a killed call: reported difference + possibly missing spend → lower bound (≥), not approximate.
+  const y = fixture();
+  const claude = (cr: number, out: number, cost: number) => ({ modelUsage: { 'claude-sonnet-5-5': { inputTokens: 100, outputTokens: out, cacheReadInputTokens: cr, cacheCreationInputTokens: 0, webSearchRequests: 0, costUSD: cost, costBasis: 'list' } }, total_cost_usd_reported: cost });
+  y.call({ role: 'explorer', usage: claude(40_000, 2_000, 0.3), ref: 'CL', resume: false });
+  y.call({ role: 'explorer', ref: 'CL', status: 'unknown' });
+  const c = y.call({ role: 'explorer', usage: claude(70_000, 3_000, 0.45), ref: 'CL' });
+  assert.equal((JSON.parse(y.row(c).span_json!) as { cost_bound: string }).cost_bound, 'lower');
+  const un = usageReport(y.db, {}).summary.unattributed!; assert.equal(un.api_cost_approx, 0); assert.equal(un.api_cost_incomplete, 1);
+  assert.match(usageMarkdown(discussionUsage(y.db, y.did)), /API cost ≥ \$/);
+  // A call without cost (sent, no usage) only lowers the known sum: "≥"; exact when nothing is missing.
+  const z = fixture();
+  z.call({ usage: codex(1000, 0, 10), ref: 'Z', resume: false });
+  assert.equal(costSign(usageReport(z.db, {}).summary), '');
+  z.call({ ref: 'Z2', resume: false, status: 'failed' });
+  rep = usageReport(z.db, {}); assert.equal(rep.summary.api_cost_unavailable, 1); assert.equal(costSign(rep.summary), '≥ ');
+});
+
+test('rc.5: records from before cost_bound existed are read conservatively (incomplete → approximate)', () => {
+  const x = fixture();
+  const a = x.call({ usage: codex(1000, 0, 10), ref: 'O', resume: false });
+  x.db.prepare('UPDATE usage_record SET cost_bound = NULL, cost_complete = 0 WHERE turn_id = ?').run(a);
+  assert.equal(usageReport(x.db, {}).summary.api_cost_approx, 1);
+  assert.match(usageCsv(usageRows(x.db, {})), /,approx,/);
+});
+
+test('rc.5: usage-check compares the CLI-reported totals with the stored records (owner acceptance aid)', () => {
+  const x = fixture();
+  x.call({ usage: codex(1000, 0, 100), ref: 'K', resume: false });
+  x.call({ usage: codex(1600, 0, 160), ref: 'K' });                      // delta 600/60
+  x.call({ ref: 'K', status: 'failed' });                                  // no usage
+  const c = x.call({ usage: codex(3000, 0, 300), ref: 'K' });              // span 1400/140
+  let rows = usageCheck(x.db);
+  assert.deepEqual(rows.map((r) => r.check), ['ok', 'ok', 'no_usage', 'ok']);
+  assert.deepEqual([rows[1]!.cli_input, rows[1]!.stored_input], [1600, 600]);
+  assert.deepEqual([rows[3]!.span_input, rows[3]!.span_output], [1400, 140]);
+  assert.equal(usageCheck(x.db, { since: rows[3]!.ended_at }).length, 1, 'filtered after the session history was read');
+  assert.equal(usageCheck(x.db, { since: rows[3]!.ended_at })[0]!.check, 'ok');
+  x.db.prepare('UPDATE usage_record SET span_json = json_set(span_json, \'$.input\', 2000) WHERE turn_id = ?').run(c);  // a wrong record is detected
+  rows = usageCheck(x.db); assert.equal(rows[3]!.check, 'mismatch');
 });

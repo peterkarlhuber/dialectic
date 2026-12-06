@@ -418,4 +418,11 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE usage_record ADD COLUMN span_json TEXT;
   `,
+  /* v13 — 1.0.0-rc.5: an incomplete estimate is not always a lower bound (e.g. cached input priced as uncached may
+     overstate). cost_bound = exact | lower | approx; NULL for unavailable/subscription. Earlier incomplete records cannot
+     tell the direction and become 'approx' (conservative); spans without cost_bound are read the same way. */
+  `
+  ALTER TABLE usage_record ADD COLUMN cost_bound TEXT CHECK (cost_bound IN ('exact','lower','approx'));
+  UPDATE usage_record SET cost_bound = CASE cost_complete WHEN 1 THEN 'exact' WHEN 0 THEN 'approx' END WHERE cost_complete IS NOT NULL;
+  `,
 ];

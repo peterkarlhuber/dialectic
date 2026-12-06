@@ -6,6 +6,7 @@
 #   scripts/dialectic.sh poc          Phase 0 live gates; uses subscription quota, asks before it starts
 #   scripts/dialectic.sh up           start the app on 127.0.0.1, import the P09 clearance, Tailscale Serve (tailnet only)
 #   scripts/dialectic.sh status       containers, health, security clearance, P13 deployment check
+#   scripts/dialectic.sh usage-check [since]  CLI-reported usage totals vs. stored records (read-only, acceptance)
 #   scripts/dialectic.sh all          install → login → poc → up (stops at the first step that does not succeed)
 #
 # Exit codes: 0 = step fully succeeded; 1 = error / a check failed; 2 = usage; 3 = live gates skipped (not a success);
@@ -160,6 +161,7 @@ case "${1:-}" in
   poc) shift; poc "$@" ;;
   up) up ;;
   status) status ;;
+  usage-check) shift; compose exec -T app node --disable-warning=ExperimentalWarning server/src/main.ts usage-check "$@" ;;
   all) install; login; poc; up ;;
-  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

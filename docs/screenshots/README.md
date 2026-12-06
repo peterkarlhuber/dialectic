@@ -1,4 +1,4 @@
-# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.4
+# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.5
 
 > **Sample data · FakeRunner.** Every image is a real browser screenshot (Chromium via Playwright, device scale 2) of the running app, taken by
 > `npm run screenshots` (`ui-test/gallery.ts`). The agents are the **test-only FakeRunner** with realistic scientific sample content
@@ -270,7 +270,7 @@ Variants: desktop 1440×900 and mobile 390×844, each in light and dark. `before
 |---|---|
 | <img src="uj-11-map-mobile-light.jpg" width="300"> | <img src="uj-11-map-mobile-dark.jpg" width="300"> |
 
-## Usage · Usage & Costs (rc.3, rc.4 corrections)
+## Usage · Usage & Costs (rc.3, rc.4/rc.5 corrections)
 
 ### Breakdown by model and subscription vs API
 

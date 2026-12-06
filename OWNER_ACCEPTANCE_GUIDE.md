@@ -82,18 +82,41 @@ Good: both reports are labelled "Reviewed by Analyst and Explorer", exports open
 during the debate. Good: "Observer is updating the notebook in the background — the discussion continues." appears
 while an Analyst/Explorer turn is running at the same time, and the notebook version rises without the debate waiting.
 (With `DIALECTIC_OBSERVER_PARALLEL=0` the update runs between turns instead.)
-**Usage & Costs (rc.3):** after these discussions open *Usage & Costs* → *Today*. Good: the call count matches the
-turns you saw (agents, Observer, reviews), tokens are shown (not "not available") for both providers, a resumed
-agent turn is not much larger than the first one (no double counting), subscription roles show no cost, and the
-report shows "Usage for this version". If a role uses an API key: compare the cost with the provider console
-(Claude: "reported"; OpenAI: "estimated"). Export CSV once and check it contains no prompt text.
-**Usage correctness checks (rc.4, optional, ~3 small extra turns):** these confirm the CLI semantics listed in
-`docs/USAGE_AND_COSTS.md` → "Assumptions to verify live" (L-U1–L-U8). (a) In a running discussion press *Pause*
-while an agent is working (cancels the call), then *Resume*: the next call of that agent shows "not available" with
-"N-call total …" in the call log, and the page notice says the calls are "only known together" — never a large
-single-call number. (b) For an API-key role, compare the period total plus the "not attributable" amount with the
-provider console for that day. (c) Totals marked "≥" must be at most the console figure. Report anything that
-contradicts the table so the assumption can be corrected; do not run paid calls beyond what you authorise.
+**Usage & Costs:** after these discussions open *Usage & Costs* → *Today*. Good: the call count matches the turns
+you saw (agents, Observer, reviews), tokens are shown (not "not available") for both providers, subscription roles show
+no cost, and the report shows "Usage for this version". Export CSV once and check it contains no prompt text.
+Do **not** judge the size of a call by eye: a later call of the same agent can legitimately use far more tokens than
+the first, because its context grows. Instead compare the values the CLIs actually reported with the stored records:
+
+    scripts/dialectic.sh usage-check            # all calls; or: usage-check 2026-12-20T00:00:00Z
+
+It prints one line per call: `cli_input/cli_output` = the session total the CLI reported for that call,
+`stored_input/stored_output` = what Dialectic recorded as the call's own usage, `span_*` = a total that is only known
+for several calls together, and `check` = `ok` (the record follows exactly from the reported totals), `mismatch`
+(exit code 1: report it), `no_usage` (the CLI reported nothing) or `not_derivable` (no usable earlier total, nothing
+recorded). Read-only; it sends nothing anywhere.
+
+**Usage live checks L-U1–L-U8** (assumptions from `docs/USAGE_AND_COSTS.md`; no extra paid calls are needed — use the
+discussions above). Record each one as **PASS**, **FAIL**, **NOT RUN** or **NOT OBSERVABLE** (the situation did not
+occur). *Required* = for every provider and sign-in you actually use; *optional* = only if you choose to use that
+path (for example an API key you do not otherwise use). Never provoke provider outages, quota exhaustion or model
+rerouting for these checks.
+
+| ID | Required? | Check | PASS when | FAIL when |
+|---|---|---|---|---|
+| L-U1 | Required for OpenAI (Codex) | `usage-check`, Analyst/Codex lines of one `session` | `cli_output` never decreases within the session, every resumed line is `ok`, and `stored_output` is of the order of that call's visible answer (plus reasoning) | a `mismatch`, or `cli_output` drops within a session without a context-window overflow |
+| L-U2 | Required for Anthropic (Claude) | same, Claude lines of one `session` | same as L-U1; with an API key also: the day's total roughly matches the Console | same as L-U1 |
+| L-U3 | Optional | *Pause* while an agent works (cancels the call), then *Resume* | the next call of that agent shows "not available" with an "N-call total"; for Claude the page notice calls that total a lower bound | a large single-call number or a total without marker |
+| L-U4 | Required (observe only) | `usage-check` after a long discussion | no `mismatch`; `not_derivable` only right after a Codex context-window overflow (or in a session that started before this release) | a `mismatch`, or `not_derivable` without such a cause |
+| L-U5 | Optional (OpenAI API key) | one API-key Codex call vs. the OpenAI usage dashboard | input tokens agree (cache writes inside input) | they disagree |
+| L-U6 | Required if web access is allowed and Codex is used | web-enabled discussion: web searches in the call log vs. the searches shown in the discussion | counts agree (API key: also the dashboard) | counts disagree |
+| L-U7 | Optional (Anthropic API key) | one API-key Claude call vs. the Console | the cost is shown without "≥"/"≈" and agrees with the Console | it disagrees |
+| L-U8 | Observe only | only if a "model rerouted" note appears | the call shows its cost as not available with that note | rerouted call priced with the configured model |
+
+Cost markers when comparing with a provider console (API key only): an amount without marker should agree; "≥" must
+be **at most** the console figure; "≈" (incomplete price basis) may be off in **either** direction — note the size of
+the difference. Report the result table, and anything that contradicts it, in the project thread; do not run paid
+calls beyond what you authorise.
 
 ## 8. Backup and restore rehearsal (10 min)
 Settings → *Create backup now*. Then follow `BACKUP_RESTORE_GUIDE.md` → "Verified restore" (restore into an empty staging

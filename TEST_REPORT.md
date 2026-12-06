@@ -90,6 +90,23 @@ the target, a real-provider end-to-end run and a restore rehearsal there (see DE
 
 A FakeRunner pass is never a real-provider pass; requirement-level status: REQUIREMENTS_VERIFICATION_REPORT.md.
 
+## 1.0.0-rc.5 — 2026-12-06 (targeted fix: cost bounds, owner usage criteria; feature freeze)
+
+| Suite | Command | Result | Provider calls |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | PASS | none |
+| Unit + integration (TEST-ONLY FakeRunner) | `npm test` | 207/207 PASS | none |
+| Browser T-UX | `npm run test:ui` | 1/1 PASS | none |
+| Secret scan | `npm run scan:secrets` | no findings | none |
+| Requirements matrix | `node scripts/check-traceability.mjs` | OK, 100 requirements | none |
+| Screenshot gallery | `npm run screenshots` | regenerated in `docs/screenshots/` | none |
+
+New tests (`server/test/rc4.test.ts`, "rc.5:" prefix, 6, deterministic): cached input unknown → "≈" and the estimate
+provably exceeds the true cost; gaps that only add cost (web-search count, long context, Claude 5-minute cache-write
+assumption, unpriced model) → "≥"; Codex cache-write assumption and mixed gaps → "≈"; Claude cost difference with an
+unknown price basis on either side → estimated, not reported; bounds in records, spans, aggregates, Markdown and CSV;
+pre-rc.5 records read as "≈"; `usage-check` (CLI-reported totals vs. stored records, detects a wrong record).
+
 ## 1.0.0-rc.4 — 2026-12-06 (usage correctness & reliability pass, feature freeze)
 
 | Suite | Command | Result | Provider calls |

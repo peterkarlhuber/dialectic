@@ -1,4 +1,4 @@
-# Release readiness — 1.0.0-rc.4
+# Release readiness — 1.0.0-rc.5
 
 **Verdict: release candidate, NOT releasable as 1.0.0 yet.** The code is complete and checked offline and in CI.
 The final release is blocked only by owner-run steps that cannot be done without your server and subscriptions.
@@ -12,14 +12,14 @@ The final release is blocked only by owner-run steps that cannot be done without
 | 4 | Real end-to-end use, restore rehearsal | Acceptance criteria that need real providers stay live NOT_RUN |
 | 5 | Formal acceptance | All 100 requirements PENDING (F-001–F-084 + addenda F-085–F-092, F-093–F-100) |
 | 6 | API-key sign-in paths untested live | Only paths a live P09 covered may run; API paths are optional |
-| 7 | Usage/cost capture untested live | Token fields and cumulative-after-resume semantics were checked against the official docs/source of the pinned CLIs (rc.4) but not live; assumptions L-U1–L-U8 in docs/USAGE_AND_COSTS.md (OWNER_ACCEPTANCE_GUIDE.md step 7) |
+| 7 | Usage/cost capture untested live | Token fields and cumulative-after-resume semantics were checked against the official docs/source of the pinned CLIs (rc.4) but not live; assumptions L-U1–L-U8 in docs/USAGE_AND_COSTS.md, each to be recorded PASS / FAIL / NOT RUN / NOT OBSERVABLE via `scripts/dialectic.sh usage-check` (OWNER_ACCEPTANCE_GUIDE.md step 7) |
 
 ## What is ready
 | Area | State |
 |---|---|
 | Requirements | 100 IMPLEMENTED, offline test PASS 100/100, live PASS 0/67 (33 need no live test) — REQUIREMENTS_VERIFICATION_REPORT.md |
 | Audit A01–A07 | all fixed (A02 by owner decision) — FINAL_ENGINEERING_AUDIT.md |
-| Open findings | 0 CRITICAL, 0 HIGH, 0 MEDIUM; LOW only (KNOWN_LIMITATIONS.md). rc.4: independent usage review (2 agents, 13 findings incl. 1 HIGH, 3 MEDIUM) — all fixed with regression tests |
+| Open findings | 0 CRITICAL, 0 HIGH, 0 MEDIUM; LOW only (KNOWN_LIMITATIONS.md). rc.4: independent usage review (2 agents, 13 findings incl. 1 HIGH, 3 MEDIUM) — all fixed with regression tests. rc.5: external review finding (incomplete estimate shown as lower bound; Claude cost basis of the earlier measurement lost) — fixed with regression tests |
 | Tests | typecheck clean; 201/201 unit+integration (FakeRunner); browser suite T-UX 1/1 (320/390/430/768/1024/1440 px, both themes, axe WCAG 2.2 AA, XSS probe, Usage page incl. mobile call list, mobile long discussion); sandbox 15/15 (CI) |
 | Screenshots | 100 images in `docs/screenshots/` (sample data, FakeRunner) |
 | CI | GitHub Actions, every push and PR, green on the release branch (jobs below) |
