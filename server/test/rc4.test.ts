@@ -437,3 +437,11 @@ test('rc.5: usage-check compares the CLI-reported totals with the stored records
   x.db.prepare('UPDATE usage_record SET span_json = json_set(span_json, \'$.input\', 2000) WHERE turn_id = ?').run(c);  // a wrong record is detected
   rows = usageCheck(x.db); assert.equal(rows[3]!.check, 'mismatch');
 });
+
+test('rc.6: Codex without a cache-write count is never a complete estimate (OpenAI has cache-write prices)', () => {
+  const c = computeCost('openai', 'api', snap('openai', { input: 10_000, cache_write: null, output: 100 }));
+  assert.equal(c.complete, false); assert.equal(c.bound, 'lower'); assert.match(c.note!, /cache writes not reported by Codex/);
+  assert.equal(computeCost('openai', 'api', snap('openai', { input: 10_000, cache_write: 0, output: 100 })).bound, 'exact');
+  const raw = extractSnapshot('openai', { input_tokens: 10_000, cached_input_tokens: 0, output_tokens: 100, reasoning_output_tokens: 0 }, 'gpt-6.2-sol'); // older CLI shape
+  assert.equal(computeCost('openai', 'api', raw).complete, false);
+});

@@ -35,7 +35,7 @@ const PHASE: Record<string, string> = { initial: 'Initial analysis', debate: 'De
 /** Sign of a cost: "≥" only when every gap can only add cost (missing calls or parts, surcharges); "≈" when an estimate
  *  rests on an incomplete basis whose error can go either way (e.g. cached input priced as uncached). */
 export const BOUND_SIGN: Record<Bound, string> = { exact: '', lower: '≥ ', approx: '≈ ' };
-export const BOUND_HINT: Record<Bound, string> = { exact: '', lower: 'lower bound: the true cost is at least this', approx: 'approximate: incomplete basis, the true cost may be higher or lower' };
+export const BOUND_HINT: Record<Bound, string> = { exact: 'complete calculation basis (or Claude Code’s own estimate taken over in full) — not a verified provider bill', lower: 'lower bound: the true cost is at least this', approx: 'approximate: incomplete basis, the true cost may be higher or lower' };
 const boundOf = (b: Bound | null | undefined, complete: number | boolean | null | undefined): Bound | null => b ?? (complete === null || complete === undefined ? null : complete ? 'exact' : 'approx');
 /** API cost with its provenance; incomplete or missing parts are always visible. */
 export function CostValue({ a }: { a: Pick<Agg, 'api_calls' | 'api_cost_usd' | 'api_cost_unavailable' | 'api_cost_incomplete' | 'api_cost_approx'> & Partial<Pick<Agg, 'api_in_span'>> }) {
@@ -120,7 +120,7 @@ function Billing({ r }: { r: Report }) {
         <dl className="kv"><dt>Calls</dt><dd>{sub?.calls ?? 0}</dd><dt>Call time</dt><dd>{fmtDur(sub?.duration_ms ?? 0)}</dd><dt>Tokens reported</dt><dd>{sub ? `${tokOf(sub, 'input')} in · ${tokOf(sub, 'output')} out` : '—'}</dd>
           <dt>Usage-limit errors</dt><dd>{sub?.limit_errors ?? 0}</dd></dl></div>
       <div className="card bill-card"><h3><Icon name="key" size={16} />API key</h3>
-        <p className="muted"><small>Billed by the provider per use. Costs are reported by Claude Code (its own estimate) or estimated from the price list; the provider invoice is authoritative.</small></p>
+        <p className="muted"><small>Billed by the provider per use. Costs are reported by Claude Code (its own estimate) or estimated from the price list; even an amount without “≥”/“≈” is not a verified bill — the provider invoice is authoritative.</small></p>
         <dl className="kv"><dt>Calls</dt><dd>{api?.calls ?? 0}</dd><dt>Cost</dt><dd>{api ? <CostValue a={api} /> : '—'}</dd>
           <dt>Reported / estimated</dt><dd>{api ? `${fmtUsd(api.api_cost_reported_usd)} / ${fmtUsd(api.api_cost_estimated_usd)}` : '—'}</dd>
           <dt>Without cost</dt><dd>{api?.api_cost_unavailable ?? 0} call(s)</dd>
@@ -187,7 +187,7 @@ export function UsageView() {
         {s!.unattributed && <>In {s!.unattributed.spans} resumed session{s!.unattributed.spans === 1 ? '' : 's'}, {s!.unattributed.calls} calls are only known together: {fmtTok(s!.unattributed.input)} input / {fmtTok(s!.unattributed.output)} output tokens{s!.unattributed.api_cost_usd !== null ? ` and ${unSign(s!.unattributed)}${fmtUsd(s!.unattributed.api_cost_usd)} API cost` : ''}{s!.unattributed.lower_bound ? ' (a lower bound: Claude Code may not carry over the spend of calls that did not exit normally)' : ''}. This is not attributed to any single call, model, phase or day and is not included in the figures above or below.</>}
         {s!.truncated && <> Only the latest 100,000 calls are included; narrow the period to see the rest.</>}
       </small></div>}
-      <p className="muted" role="note"><small>Only usage the official CLIs report is shown. Unknown values say “{NA}”. API costs are estimates (USD); the provider's invoice is authoritative. “≥” marks a lower bound (missing parts can only add cost), “≈” an estimate on an incomplete basis that may be too high or too low. Subscription calls are not priced. {ROUNDING_NOTE}</small></p>
+      <p className="muted" role="note"><small>Only usage the official CLIs report is shown. Unknown values say “{NA}”. API costs are estimates (USD); the provider's invoice is authoritative. An amount without a marker has a complete calculation basis (or is Claude Code’s own estimate taken over in full); it is not a verified provider bill. “≥” marks a lower bound (missing parts can only add cost), “≈” an estimate on an incomplete basis that may be too high or too low. Subscription calls are not priced. {ROUNDING_NOTE}</small></p>
       <DailyChart days={r.data.by_day} />
       <Breakdown r={r.data} />
       <Billing r={r.data} />

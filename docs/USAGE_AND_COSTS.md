@@ -1,4 +1,4 @@
-# Usage & Costs — what is captured and how (1.0.0-rc.5, F-093–F-100)
+# Usage & Costs — what is captured and how (1.0.0-rc.6, F-093–F-100)
 
 Dialectic records **one usage record per provider call** (one agent, Observer, review or revision turn attempt) in the
 SQLite table `usage_record` (migration v11, `span_json` added in v12). Records are written once, in the same
@@ -82,8 +82,8 @@ Every API amount also carries a **bound** (`cost_bound`): how it relates to the 
 
 | Shown | `cost_bound` | When |
 |---|---|---|
-| `$1.23` | `exact` | `reported` by Claude Code, or `estimated` with every part known. |
-| `≥ $1.23` (lower bound) | `lower` | Incomplete, but every gap can only **add** cost: a model without price (when other models of the call are priced), incomplete token data of one model, unreported web-search count, a call above the long-context threshold (OpenAI > 272K, Claude Haiku 5.5 > 100K input per request — surcharge possible), Claude cache writes priced at the 5-minute rate because the 1-hour split is not provable (the 1-hour rate is higher), main-loop-only Claude usage (subagents missing), a Claude span after a call that did not exit normally. |
+| `$1.23` | `exact` | `reported` by Claude Code (its own client-side estimate, taken over in full), or `estimated` with every part known. **`exact` means a complete calculation basis, not a verified provider bill**: prices may differ from the price list, and only the provider invoice/console is authoritative. |
+| `≥ $1.23` (lower bound) | `lower` | Incomplete, but every gap can only **add** cost: Codex did not report `cache_write_input_tokens` (writes are then either priced at the lower input rate or missing), a model without price (when other models of the call are priced), incomplete token data of one model, unreported web-search count, a call above the long-context threshold (OpenAI > 272K, Claude Haiku 5.5 > 100K input per request — surcharge possible), Claude cache writes priced at the 5-minute rate because the 1-hour split is not provable (the 1-hour rate is higher), main-loop-only Claude usage (subagents missing), a Claude span after a call that did not exit normally. |
 | `≈ $1.23` (incomplete basis) | `approx` | The error can go **either way**: cached input not reported and priced as uncached (can overstate), Claude cache writes not reported, a model without a cache-write price (priced as uncached input), Codex cache writes priced at the 30-minute rate on the unverified assumption that they are part of `input_tokens` (L-U5). One approximate part makes the whole amount approximate. |
 | not available | – | `unavailable`: no usable own usage, no price for any model, or a Codex model reroute (cost not priced with the configured model). Never 0. |
 | subscription | – | `subscription`: no cost is computed. |
@@ -124,7 +124,7 @@ At most 100,000 rows per export (header `x-dialectic-truncated`; the page shows 
 ## Assumptions to verify live (owner, after the live gates; no paid call was made)
 Acceptance procedure, required vs. optional checks and the result states (PASS / FAIL / NOT RUN / NOT OBSERVABLE):
 `OWNER_ACCEPTANCE_GUIDE.md` step 7. The main tool is `scripts/dialectic.sh usage-check`, which compares the totals the
-CLIs actually reported with the stored records. Status of every item today: **NOT RUN**.
+CLIs actually reported with the stored records. It checks the **internal consistency** of the usage recording only; it is no independent proof of the cumulative CLI semantics or of the actual API billing (for that: plausibility checks and the provider console/invoice). Status of every item today: **NOT RUN**.
 
 | ID | Assumption | How to check |
 |---|---|---|

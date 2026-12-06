@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc.6 — 2026-12-06 (release candidate; not released — owner live gates and acceptance pending)
+Feature freeze: narrow follow-up fixes to rc.5. All 100 requirements unchanged.
+- OpenAI/Codex: an unreported cache-write count (`cache_write_input_tokens`) no longer yields a complete estimate; it is
+  a lower bound ("≥"), since OpenAI cache writes are priced above uncached input.
+- UI, report and docs state that an amount without "≥"/"≈" (`cost_bound = exact`) means a complete calculation basis
+  or Claude Code's own estimate taken over in full, not a verified provider bill.
+- Docs: `usage-check` proves the internal consistency of the usage recording only, not the cumulative CLI semantics
+  or the actual API billing.
+
 ## 1.0.0-rc.5 — 2026-12-06 (release candidate; not released — owner live gates and acceptance pending)
 Feature freeze: targeted correctness fix only. All 100 requirements unchanged.
 ### Fixed — usage & costs

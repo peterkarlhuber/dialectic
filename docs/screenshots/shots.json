@@ -1,9 +1,9 @@
 [
  {
-  "file": "uj-01-sign-in-mobile-light.jpg",
+  "file": "uj-01-sign-in-desktop-dark.jpg",
   "station": "UJ-01",
   "caption": "Sign-in (private, single owner)",
-  "variant": "mobile-light"
+  "variant": "desktop-dark"
  },
  {
   "file": "uj-01-sign-in-desktop-light.jpg",
@@ -18,28 +18,10 @@
   "variant": "mobile-dark"
  },
  {
-  "file": "uj-01-sign-in-desktop-dark.jpg",
+  "file": "uj-01-sign-in-mobile-light.jpg",
   "station": "UJ-01",
   "caption": "Sign-in (private, single owner)",
-  "variant": "desktop-dark"
- },
- {
-  "file": "uj-01-shell-desktop-light.jpg",
-  "station": "UJ-01",
-  "caption": "Application shell with navigation and recent discussions",
-  "variant": "desktop-light"
- },
- {
-  "file": "uj-01-shell-mobile-light.jpg",
-  "station": "UJ-01",
-  "caption": "Application shell with navigation and recent discussions",
   "variant": "mobile-light"
- },
- {
-  "file": "uj-01-shell-mobile-dark.jpg",
-  "station": "UJ-01",
-  "caption": "Application shell with navigation and recent discussions",
-  "variant": "mobile-dark"
  },
  {
   "file": "uj-01-shell-desktop-dark.jpg",
@@ -48,22 +30,22 @@
   "variant": "desktop-dark"
  },
  {
-  "file": "uj-02-setup-mobile-dark.jpg",
-  "station": "UJ-02",
-  "caption": "Smart Setup",
-  "variant": "mobile-dark"
- },
- {
-  "file": "uj-02-setup-desktop-dark.jpg",
-  "station": "UJ-02",
-  "caption": "Smart Setup",
-  "variant": "desktop-dark"
- },
- {
-  "file": "uj-02-setup-mobile-light.jpg",
-  "station": "UJ-02",
-  "caption": "Smart Setup",
+  "file": "uj-01-shell-mobile-light.jpg",
+  "station": "UJ-01",
+  "caption": "Application shell with navigation and recent discussions",
   "variant": "mobile-light"
+ },
+ {
+  "file": "uj-01-shell-desktop-light.jpg",
+  "station": "UJ-01",
+  "caption": "Application shell with navigation and recent discussions",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-01-shell-mobile-dark.jpg",
+  "station": "UJ-01",
+  "caption": "Application shell with navigation and recent discussions",
+  "variant": "mobile-dark"
  },
  {
   "file": "uj-02-setup-desktop-light.jpg",
@@ -72,10 +54,22 @@
   "variant": "desktop-light"
  },
  {
-  "file": "uj-03-studio-mobile-light.jpg",
-  "station": "UJ-03",
-  "caption": "Discovery Studio with a typed question",
+  "file": "uj-02-setup-mobile-dark.jpg",
+  "station": "UJ-02",
+  "caption": "Smart Setup",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-02-setup-mobile-light.jpg",
+  "station": "UJ-02",
+  "caption": "Smart Setup",
   "variant": "mobile-light"
+ },
+ {
+  "file": "uj-02-setup-desktop-dark.jpg",
+  "station": "UJ-02",
+  "caption": "Smart Setup",
+  "variant": "desktop-dark"
  },
  {
   "file": "uj-03-studio-desktop-light.jpg",
@@ -90,6 +84,12 @@
   "variant": "mobile-dark"
  },
  {
+  "file": "uj-03-studio-mobile-light.jpg",
+  "station": "UJ-03",
+  "caption": "Discovery Studio with a typed question",
+  "variant": "mobile-light"
+ },
+ {
   "file": "uj-03-studio-desktop-dark.jpg",
   "station": "UJ-03",
   "caption": "Discovery Studio with a typed question",
@@ -102,21 +102,39 @@
   "variant": "mobile-light"
  },
  {
-  "file": "uj-04-brief-mobile-dark.jpg",
-  "station": "UJ-04",
-  "caption": "Discussion brief: original prompt, objective and direction",
-  "variant": "mobile-dark"
- },
- {
   "file": "uj-04-brief-desktop-dark.jpg",
   "station": "UJ-04",
   "caption": "Discussion brief: original prompt, objective and direction",
   "variant": "desktop-dark"
  },
  {
+  "file": "uj-04-brief-mobile-dark.jpg",
+  "station": "UJ-04",
+  "caption": "Discussion brief: original prompt, objective and direction",
+  "variant": "mobile-dark"
+ },
+ {
   "file": "uj-04-brief-desktop-light.jpg",
   "station": "UJ-04",
   "caption": "Discussion brief: original prompt, objective and direction",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-05-configuration-mobile-dark.jpg",
+  "station": "UJ-05",
+  "caption": "Agent and session configuration (draft)",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-05-configuration-mobile-light.jpg",
+  "station": "UJ-05",
+  "caption": "Agent and session configuration (draft)",
+  "variant": "mobile-light"
+ },
+ {
+  "file": "uj-05-configuration-desktop-light.jpg",
+  "station": "UJ-05",
+  "caption": "Agent and session configuration (draft)",
   "variant": "desktop-light"
  },
  {
@@ -126,34 +144,16 @@
   "variant": "desktop-dark"
  },
  {
-  "file": "uj-05-configuration-mobile-light.jpg",
+  "file": "uj-05-agents-swapped-mobile-light.jpg",
   "station": "UJ-05",
-  "caption": "Agent and session configuration (draft)",
+  "caption": "Swap Analyst ↔ Explorer: the Analyst now uses Anthropic, the Explorer OpenAI",
   "variant": "mobile-light"
- },
- {
-  "file": "uj-05-configuration-mobile-dark.jpg",
-  "station": "UJ-05",
-  "caption": "Agent and session configuration (draft)",
-  "variant": "mobile-dark"
- },
- {
-  "file": "uj-05-configuration-desktop-light.jpg",
-  "station": "UJ-05",
-  "caption": "Agent and session configuration (draft)",
-  "variant": "desktop-light"
  },
  {
   "file": "uj-05-agents-swapped-mobile-dark.jpg",
   "station": "UJ-05",
   "caption": "Swap Analyst ↔ Explorer: the Analyst now uses Anthropic, the Explorer OpenAI",
   "variant": "mobile-dark"
- },
- {
-  "file": "uj-05-agents-swapped-mobile-light.jpg",
-  "station": "UJ-05",
-  "caption": "Swap Analyst ↔ Explorer: the Analyst now uses Anthropic, the Explorer OpenAI",
-  "variant": "mobile-light"
  },
  {
   "file": "uj-05-agents-swapped-desktop-light.jpg",
@@ -168,16 +168,16 @@
   "variant": "desktop-dark"
  },
  {
-  "file": "uj-05-mixed-auth-mobile-dark.jpg",
-  "station": "UJ-05",
-  "caption": "Mixed sign-in: Explorer on the Anthropic API key (billed per use, shown before start), others on subscriptions",
-  "variant": "mobile-dark"
- },
- {
   "file": "uj-05-mixed-auth-mobile-light.jpg",
   "station": "UJ-05",
   "caption": "Mixed sign-in: Explorer on the Anthropic API key (billed per use, shown before start), others on subscriptions",
   "variant": "mobile-light"
+ },
+ {
+  "file": "uj-05-mixed-auth-mobile-dark.jpg",
+  "station": "UJ-05",
+  "caption": "Mixed sign-in: Explorer on the Anthropic API key (billed per use, shown before start), others on subscriptions",
+  "variant": "mobile-dark"
  },
  {
   "file": "uj-05-mixed-auth-desktop-dark.jpg",
@@ -192,18 +192,6 @@
   "variant": "desktop-light"
  },
  {
-  "file": "uj-02-connections-desktop-dark.jpg",
-  "station": "UJ-02",
-  "caption": "Provider connections: subscription and API-key paths per provider (key shown only as a hint)",
-  "variant": "desktop-dark"
- },
- {
-  "file": "uj-02-connections-mobile-dark.jpg",
-  "station": "UJ-02",
-  "caption": "Provider connections: subscription and API-key paths per provider (key shown only as a hint)",
-  "variant": "mobile-dark"
- },
- {
   "file": "uj-02-connections-mobile-light.jpg",
   "station": "UJ-02",
   "caption": "Provider connections: subscription and API-key paths per provider (key shown only as a hint)",
@@ -216,10 +204,16 @@
   "variant": "desktop-light"
  },
  {
-  "file": "uj-07-workspace-mobile-light.jpg",
-  "station": "UJ-07",
-  "caption": "Research workspace: debate stream after the reveal",
-  "variant": "mobile-light"
+  "file": "uj-02-connections-mobile-dark.jpg",
+  "station": "UJ-02",
+  "caption": "Provider connections: subscription and API-key paths per provider (key shown only as a hint)",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "uj-02-connections-desktop-dark.jpg",
+  "station": "UJ-02",
+  "caption": "Provider connections: subscription and API-key paths per provider (key shown only as a hint)",
+  "variant": "desktop-dark"
  },
  {
   "file": "uj-07-workspace-mobile-dark.jpg",
@@ -228,10 +222,10 @@
   "variant": "mobile-dark"
  },
  {
-  "file": "uj-07-workspace-desktop-light.jpg",
+  "file": "uj-07-workspace-mobile-light.jpg",
   "station": "UJ-07",
   "caption": "Research workspace: debate stream after the reveal",
-  "variant": "desktop-light"
+  "variant": "mobile-light"
  },
  {
   "file": "uj-07-workspace-desktop-dark.jpg",
@@ -240,10 +234,16 @@
   "variant": "desktop-dark"
  },
  {
-  "file": "uj-07-files-desktop-dark.jpg",
+  "file": "uj-07-workspace-desktop-light.jpg",
+  "station": "UJ-07",
+  "caption": "Research workspace: debate stream after the reveal",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-07-files-mobile-dark.jpg",
   "station": "UJ-07",
   "caption": "Files published by the agents (versioned)",
-  "variant": "desktop-dark"
+  "variant": "mobile-dark"
  },
  {
   "file": "uj-07-files-mobile-light.jpg",
@@ -258,22 +258,10 @@
   "variant": "desktop-light"
  },
  {
-  "file": "uj-07-files-mobile-dark.jpg",
+  "file": "uj-07-files-desktop-dark.jpg",
   "station": "UJ-07",
   "caption": "Files published by the agents (versioned)",
-  "variant": "mobile-dark"
- },
- {
-  "file": "uj-08-notebook-mobile-dark.jpg",
-  "station": "UJ-08",
-  "caption": "Living Knowledge Notebook",
-  "variant": "mobile-dark"
- },
- {
-  "file": "uj-08-notebook-desktop-light.jpg",
-  "station": "UJ-08",
-  "caption": "Living Knowledge Notebook",
-  "variant": "desktop-light"
+  "variant": "desktop-dark"
  },
  {
   "file": "uj-08-notebook-mobile-light.jpg",
@@ -282,9 +270,27 @@
   "variant": "mobile-light"
  },
  {
+  "file": "uj-08-notebook-mobile-dark.jpg",
+  "station": "UJ-08",
+  "caption": "Living Knowledge Notebook",
+  "variant": "mobile-dark"
+ },
+ {
   "file": "uj-08-notebook-desktop-dark.jpg",
   "station": "UJ-08",
   "caption": "Living Knowledge Notebook",
+  "variant": "desktop-dark"
+ },
+ {
+  "file": "uj-08-notebook-desktop-light.jpg",
+  "station": "UJ-08",
+  "caption": "Living Knowledge Notebook",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-10-report-desktop-dark.jpg",
+  "station": "UJ-10",
+  "caption": "Reviewed final report",
   "variant": "desktop-dark"
  },
  {
@@ -294,22 +300,16 @@
   "variant": "desktop-light"
  },
  {
-  "file": "uj-10-report-mobile-dark.jpg",
-  "station": "UJ-10",
-  "caption": "Reviewed final report",
-  "variant": "mobile-dark"
- },
- {
   "file": "uj-10-report-mobile-light.jpg",
   "station": "UJ-10",
   "caption": "Reviewed final report",
   "variant": "mobile-light"
  },
  {
-  "file": "uj-10-report-desktop-dark.jpg",
+  "file": "uj-10-report-mobile-dark.jpg",
   "station": "UJ-10",
   "caption": "Reviewed final report",
-  "variant": "desktop-dark"
+  "variant": "mobile-dark"
  },
  {
   "file": "uj-11-library-mobile-dark.jpg",
@@ -318,10 +318,10 @@
   "variant": "mobile-dark"
  },
  {
-  "file": "uj-11-library-desktop-dark.jpg",
+  "file": "uj-11-library-desktop-light.jpg",
   "station": "UJ-11",
   "caption": "Connected Discovery Library",
-  "variant": "desktop-dark"
+  "variant": "desktop-light"
  },
  {
   "file": "uj-11-library-mobile-light.jpg",
@@ -330,10 +330,10 @@
   "variant": "mobile-light"
  },
  {
-  "file": "uj-11-library-desktop-light.jpg",
+  "file": "uj-11-library-desktop-dark.jpg",
   "station": "UJ-11",
   "caption": "Connected Discovery Library",
-  "variant": "desktop-light"
+  "variant": "desktop-dark"
  },
  {
   "file": "uj-11-map-mobile-dark.jpg",
@@ -342,10 +342,10 @@
   "variant": "mobile-dark"
  },
  {
-  "file": "uj-11-map-desktop-light.jpg",
+  "file": "uj-11-map-desktop-dark.jpg",
   "station": "UJ-11",
   "caption": "Discovery map: branches and their parents",
-  "variant": "desktop-light"
+  "variant": "desktop-dark"
  },
  {
   "file": "uj-11-map-mobile-light.jpg",
@@ -354,22 +354,10 @@
   "variant": "mobile-light"
  },
  {
-  "file": "uj-11-map-desktop-dark.jpg",
+  "file": "uj-11-map-desktop-light.jpg",
   "station": "UJ-11",
   "caption": "Discovery map: branches and their parents",
-  "variant": "desktop-dark"
- },
- {
-  "file": "usage-overview-mobile-light.jpg",
-  "station": "Usage",
-  "caption": "Usage & Costs: API cost, calls, tokens, discussions and active time; tokens per day",
-  "variant": "mobile-light"
- },
- {
-  "file": "usage-overview-mobile-dark.jpg",
-  "station": "Usage",
-  "caption": "Usage & Costs: API cost, calls, tokens, discussions and active time; tokens per day",
-  "variant": "mobile-dark"
+  "variant": "desktop-light"
  },
  {
   "file": "usage-overview-desktop-light.jpg",
@@ -378,9 +366,33 @@
   "variant": "desktop-light"
  },
  {
+  "file": "usage-overview-mobile-dark.jpg",
+  "station": "Usage",
+  "caption": "Usage & Costs: API cost, calls, tokens, discussions and active time; tokens per day",
+  "variant": "mobile-dark"
+ },
+ {
+  "file": "usage-overview-mobile-light.jpg",
+  "station": "Usage",
+  "caption": "Usage & Costs: API cost, calls, tokens, discussions and active time; tokens per day",
+  "variant": "mobile-light"
+ },
+ {
   "file": "usage-overview-desktop-dark.jpg",
   "station": "Usage",
   "caption": "Usage & Costs: API cost, calls, tokens, discussions and active time; tokens per day",
+  "variant": "desktop-dark"
+ },
+ {
+  "file": "usage-breakdown-desktop-light.jpg",
+  "station": "Usage",
+  "caption": "Breakdown by model and subscription vs API",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "usage-breakdown-desktop-dark.jpg",
+  "station": "Usage",
+  "caption": "Breakdown by model and subscription vs API",
   "variant": "desktop-dark"
  },
  {
@@ -390,34 +402,10 @@
   "variant": "mobile-light"
  },
  {
-  "file": "usage-breakdown-desktop-dark.jpg",
-  "station": "Usage",
-  "caption": "Breakdown by model and subscription vs API",
-  "variant": "desktop-dark"
- },
- {
   "file": "usage-breakdown-mobile-dark.jpg",
   "station": "Usage",
   "caption": "Breakdown by model and subscription vs API",
   "variant": "mobile-dark"
- },
- {
-  "file": "usage-breakdown-desktop-light.jpg",
-  "station": "Usage",
-  "caption": "Breakdown by model and subscription vs API",
-  "variant": "desktop-light"
- },
- {
-  "file": "usage-call-log-desktop-light.jpg",
-  "station": "Usage",
-  "caption": "Call log with reported, estimated and subscription calls; CSV export",
-  "variant": "desktop-light"
- },
- {
-  "file": "usage-call-log-desktop-dark.jpg",
-  "station": "Usage",
-  "caption": "Call log with reported, estimated and subscription calls; CSV export",
-  "variant": "desktop-dark"
  },
  {
   "file": "usage-call-log-mobile-light.jpg",
@@ -432,16 +420,16 @@
   "variant": "mobile-dark"
  },
  {
-  "file": "usage-discussion-desktop-dark.jpg",
+  "file": "usage-call-log-desktop-light.jpg",
   "station": "Usage",
-  "caption": "Usage summary of a discussion (quiet, collapsed by default; opened here)",
-  "variant": "desktop-dark"
+  "caption": "Call log with reported, estimated and subscription calls; CSV export",
+  "variant": "desktop-light"
  },
  {
-  "file": "usage-discussion-mobile-dark.jpg",
+  "file": "usage-call-log-desktop-dark.jpg",
   "station": "Usage",
-  "caption": "Usage summary of a discussion (quiet, collapsed by default; opened here)",
-  "variant": "mobile-dark"
+  "caption": "Call log with reported, estimated and subscription calls; CSV export",
+  "variant": "desktop-dark"
  },
  {
   "file": "usage-discussion-mobile-light.jpg",
@@ -450,16 +438,22 @@
   "variant": "mobile-light"
  },
  {
+  "file": "usage-discussion-mobile-dark.jpg",
+  "station": "Usage",
+  "caption": "Usage summary of a discussion (quiet, collapsed by default; opened here)",
+  "variant": "mobile-dark"
+ },
+ {
   "file": "usage-discussion-desktop-light.jpg",
   "station": "Usage",
   "caption": "Usage summary of a discussion (quiet, collapsed by default; opened here)",
   "variant": "desktop-light"
  },
  {
-  "file": "usage-report-mobile-dark.jpg",
+  "file": "usage-discussion-desktop-dark.jpg",
   "station": "Usage",
-  "caption": "Usage of a final report version (only calls up to that version)",
-  "variant": "mobile-dark"
+  "caption": "Usage summary of a discussion (quiet, collapsed by default; opened here)",
+  "variant": "desktop-dark"
  },
  {
   "file": "usage-report-mobile-light.jpg",
@@ -468,10 +462,10 @@
   "variant": "mobile-light"
  },
  {
-  "file": "usage-report-desktop-dark.jpg",
+  "file": "usage-report-mobile-dark.jpg",
   "station": "Usage",
   "caption": "Usage of a final report version (only calls up to that version)",
-  "variant": "desktop-dark"
+  "variant": "mobile-dark"
  },
  {
   "file": "usage-report-desktop-light.jpg",
@@ -480,22 +474,28 @@
   "variant": "desktop-light"
  },
  {
+  "file": "usage-report-desktop-dark.jpg",
+  "station": "Usage",
+  "caption": "Usage of a final report version (only calls up to that version)",
+  "variant": "desktop-dark"
+ },
+ {
   "file": "uj-11-branch-mobile-dark.jpg",
   "station": "UJ-11",
   "caption": "Branch with a previewed, frozen context",
   "variant": "mobile-dark"
  },
  {
-  "file": "uj-11-branch-desktop-light.jpg",
-  "station": "UJ-11",
-  "caption": "Branch with a previewed, frozen context",
-  "variant": "desktop-light"
- },
- {
   "file": "uj-11-branch-mobile-light.jpg",
   "station": "UJ-11",
   "caption": "Branch with a previewed, frozen context",
   "variant": "mobile-light"
+ },
+ {
+  "file": "uj-11-branch-desktop-light.jpg",
+  "station": "UJ-11",
+  "caption": "Branch with a previewed, frozen context",
+  "variant": "desktop-light"
  },
  {
   "file": "uj-11-branch-desktop-dark.jpg",
@@ -528,16 +528,16 @@
   "variant": "desktop-light"
  },
  {
-  "file": "uj-08-observer-parallel-desktop-dark.jpg",
-  "station": "UJ-08",
-  "caption": "Observer updates the notebook in the background while the debate continues (F-031)",
-  "variant": "desktop-dark"
- },
- {
   "file": "uj-08-observer-parallel-desktop-light.jpg",
   "station": "UJ-08",
   "caption": "Observer updates the notebook in the background while the debate continues (F-031)",
   "variant": "desktop-light"
+ },
+ {
+  "file": "uj-08-observer-parallel-desktop-dark.jpg",
+  "station": "UJ-08",
+  "caption": "Observer updates the notebook in the background while the debate continues (F-031)",
+  "variant": "desktop-dark"
  },
  {
   "file": "uj-08-observer-parallel-mobile-light.jpg",
@@ -552,16 +552,22 @@
   "variant": "mobile-dark"
  },
  {
-  "file": "uj-09-intervention-mobile-dark.jpg",
-  "station": "UJ-09",
-  "caption": "Paused discussion with a queued instruction to the Analyst",
-  "variant": "mobile-dark"
- },
- {
   "file": "uj-09-intervention-mobile-light.jpg",
   "station": "UJ-09",
   "caption": "Paused discussion with a queued instruction to the Analyst",
   "variant": "mobile-light"
+ },
+ {
+  "file": "uj-09-intervention-desktop-light.jpg",
+  "station": "UJ-09",
+  "caption": "Paused discussion with a queued instruction to the Analyst",
+  "variant": "desktop-light"
+ },
+ {
+  "file": "uj-09-intervention-mobile-dark.jpg",
+  "station": "UJ-09",
+  "caption": "Paused discussion with a queued instruction to the Analyst",
+  "variant": "mobile-dark"
  },
  {
   "file": "uj-09-intervention-desktop-dark.jpg",
@@ -570,10 +576,10 @@
   "variant": "desktop-dark"
  },
  {
-  "file": "uj-09-intervention-desktop-light.jpg",
-  "station": "UJ-09",
-  "caption": "Paused discussion with a queued instruction to the Analyst",
-  "variant": "desktop-light"
+  "file": "uj-07-long-discussion-desktop-dark.jpg",
+  "station": "UJ-07",
+  "caption": "Long discussion while scrolling: tab bar with controls and the composer stay reachable (mobile)",
+  "variant": "desktop-dark"
  },
  {
   "file": "uj-07-long-discussion-mobile-dark.jpg",
@@ -586,12 +592,6 @@
   "station": "UJ-07",
   "caption": "Long discussion while scrolling: tab bar with controls and the composer stay reachable (mobile)",
   "variant": "mobile-light"
- },
- {
-  "file": "uj-07-long-discussion-desktop-dark.jpg",
-  "station": "UJ-07",
-  "caption": "Long discussion while scrolling: tab bar with controls and the composer stay reachable (mobile)",
-  "variant": "desktop-dark"
  },
  {
   "file": "uj-07-long-discussion-desktop-light.jpg",

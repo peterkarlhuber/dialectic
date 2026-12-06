@@ -90,6 +90,17 @@ the target, a real-provider end-to-end run and a restore rehearsal there (see DE
 
 A FakeRunner pass is never a real-provider pass; requirement-level status: REQUIREMENTS_VERIFICATION_REPORT.md.
 
+## 1.0.0-rc.6 — 2026-12-06 (narrow follow-up fixes; feature freeze)
+
+| Suite | Command | Result | Provider calls |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | PASS | none |
+| Unit + integration (TEST-ONLY FakeRunner) | `npm test` | 208/208 PASS | none |
+| Browser T-UX | `npm run test:ui` | 1/1 PASS | none |
+| Secret scan / requirements matrix | `npm run scan:secrets`, `node scripts/check-traceability.mjs` | no findings / OK, 100 | none |
+
+New test: "rc.6: Codex without a cache-write count is never a complete estimate" (`server/test/rc4.test.ts`). Changed expectation in `usage.test.ts`: the complete-estimate test now uses the current Codex shape with `cache_write_input_tokens`.
+
 ## 1.0.0-rc.5 — 2026-12-06 (targeted fix: cost bounds, owner usage criteria; feature freeze)
 
 | Suite | Command | Result | Provider calls |

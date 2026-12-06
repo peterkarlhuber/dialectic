@@ -1,4 +1,4 @@
-# Requirements verification report — 1.0.0-rc.5
+# Requirements verification report — 1.0.0-rc.6
 
 rc.2 update (2026-12-05): F-031 is now IMPLEMENTED (background Observer job, PR #10); addendum F-085–F-092 (flexible agents, premium UI) added as new requirements — F-001–F-084 are unchanged.
 
@@ -7,6 +7,8 @@ rc.3 update (2026-12-06): addendum F-093–F-100 (Usage & Costs ledger and page,
 rc.4 update (2026-12-06, feature freeze, correctness pass): no new requirements; all 100 stay IMPLEMENTED / offline PASS / acceptance PENDING. F-093–F-100 re-verified after fixes: a resumed call no longer receives a cumulative difference that includes earlier calls without usage (kept as a not-attributable span, Claude spans marked lower bound); unknown values never become 0 in differences, totals or costs; cost completeness (cache categories, OpenAI cache writes, web search, multiple models, reroutes); native session reference stored per call; missing records backfilled on restart in order; restart downtime not counted as active time; historical report versions limited to records existing at their creation; DST-correct day grouping; CSV span columns; mobile compact call list. Two independent review agents (data/cost/continuity; persistence/privacy/UI) — 13 findings, all fixed with regression tests in `server/test/rc4.test.ts`. Also fixed from the LOW list: an Observer instruction whose notebook update is rejected is re-queued instead of counted as delivered (F-051 family). Live semantics still to verify: L-U1–L-U8 (`docs/USAGE_AND_COSTS.md`).
 
 rc.5 update (2026-12-06, feature freeze, targeted fix): no new requirements. F-094–F-097 re-verified: an incomplete cost estimate is a lower bound ("≥") only when every gap can only add cost, otherwise approximate ("≈"); bounds are carried through calls, spans, aggregates, Workspace, report, Markdown and CSV (TST-USAGE-BOUND, server/test/rc4.test.ts "rc.5:" tests); a Claude cost difference with an unknown price basis on either side is estimated, not reported. Owner live criteria for usage rewritten (usage-check, L-U1–L-U8 required vs. optional).
+
+rc.6 update (2026-12-06, narrow fixes): F-096 — an unreported Codex cache-write count makes an OpenAI estimate a lower bound, not complete; "exact" is documented as complete calculation basis, not verified billing; usage-check documented as internal-consistency check only.
 
 Requirement-by-requirement review of F-001–F-084 (four independent review agents read code, tests and test output; this
 session then fixed the HIGH and MEDIUM findings and merged the results). Source of truth: `REQUIREMENTS_TRACEABILITY.json`
