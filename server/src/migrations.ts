@@ -425,4 +425,53 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE usage_record ADD COLUMN cost_bound TEXT CHECK (cost_bound IN ('exact','lower','approx'));
   UPDATE usage_record SET cost_bound = CASE cost_complete WHEN 1 THEN 'exact' WHEN 0 THEN 'approx' END WHERE cost_complete IS NOT NULL;
   `,
+  /* v14 — usage survives deletion (Peter, 2026-12-06): deleting a discussion removes its content, but its usage records
+     (provider, model, role, tokens, costs, times; no prompts, outputs or titles) stay so totals do not shrink. The records
+     keep their turn/discussion ids without foreign keys; the Usage page shows them as "Deleted discussion". Rebuilt table,
+     same columns in the same order. Records already removed by earlier deletions cannot be restored. */
+  `
+  CREATE TABLE usage_record_v14 (
+    turn_id TEXT PRIMARY KEY,
+    discussion_id TEXT NOT NULL,
+    epoch INTEGER NOT NULL,
+    round INTEGER NOT NULL,
+    phase TEXT NOT NULL,
+    role TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    auth TEXT NOT NULL CHECK (auth IN ('subscription','api')),
+    model TEXT,
+    models_reported TEXT,
+    effort TEXT,
+    started_at TEXT NOT NULL,
+    ended_at TEXT NOT NULL,
+    duration_ms INTEGER,
+    status TEXT NOT NULL,
+    reason TEXT,
+    submitted INTEGER NOT NULL,
+    native_ref TEXT,
+    usage_basis TEXT NOT NULL CHECK (usage_basis IN ('call','delta','unavailable')),
+    usage_note TEXT,
+    input_tokens INTEGER,
+    cache_read_tokens INTEGER,
+    cache_write_tokens INTEGER,
+    output_tokens INTEGER,
+    reasoning_tokens INTEGER,
+    web_search_requests INTEGER,
+    cumulative_json TEXT,
+    cost_kind TEXT NOT NULL CHECK (cost_kind IN ('reported','estimated','unavailable','subscription')),
+    cost_usd REAL,
+    cost_complete INTEGER,
+    cost_note TEXT,
+    price_version TEXT,
+    recorded_at TEXT NOT NULL,
+    span_json TEXT,
+    cost_bound TEXT CHECK (cost_bound IN ('exact','lower','approx'))
+  ) STRICT;
+  INSERT INTO usage_record_v14 SELECT * FROM usage_record;
+  DROP TABLE usage_record;
+  ALTER TABLE usage_record_v14 RENAME TO usage_record;
+  CREATE INDEX usage_by_time ON usage_record(ended_at);
+  CREATE INDEX usage_by_discussion ON usage_record(discussion_id, ended_at);
+  CREATE INDEX usage_by_native ON usage_record(provider, native_ref, ended_at);
+  `,
 ];

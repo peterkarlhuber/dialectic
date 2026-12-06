@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — usage kept when a discussion is deleted
+- Deleting a discussion no longer removes its usage records: provider, model, role, tokens, costs and times stay in
+  Usage & Costs (shown as "Deleted discussion", without link), so totals do not shrink. Content, title, prompts, reports,
+  files and workspaces are still deleted. Migration v14 rebuilds `usage_record` without the delete cascade; records
+  removed by earlier deletions cannot be restored. `usage-check` marks such records `not_derivable` (CLI output gone).
+
 ## Unreleased — deletion without a false error
 - Deleting a discussion whose agents had written files no longer reports "internal": agent files belong to the runner
   user and could not be removed by the app, which failed the request after the discussion was already deleted. They are

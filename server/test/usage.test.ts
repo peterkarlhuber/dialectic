@@ -24,7 +24,8 @@ import { migrate, now } from '../src/db.ts';
 import { MIGRATIONS } from '../src/migrations.ts';
 import { setOwnerPassword } from '../src/auth.ts';
 import { appendEvent } from '../src/events.ts';
-import { extractSnapshot, deltaSnapshot, computeCost, recordUsage, usageReport, usageRows, usageCsv, discussionUsage, usageMarkdown, activeMs, CSV_COLUMNS, type UsageRow } from '../src/usage.ts';
+import { deletePreview, deleteDiscussion } from '../src/library.ts';
+import { extractSnapshot, usageCheck, deltaSnapshot, computeCost, recordUsage, usageReport, usageRows, usageCsv, discussionUsage, usageMarkdown, activeMs, CSV_COLUMNS, type UsageRow } from '../src/usage.ts';
 import { PRICE_LIST, type PriceList } from '../src/pricing.ts';
 import { tempDb, seedModels, testDeps } from './helpers.ts';
 import { scripted } from './scripts.ts';
@@ -142,7 +143,8 @@ function setup(o: { script?: FakeScript; cfg?: (c: SessionConfig) => void } = {}
   const base = mkdtempSync(join(tmpdir(), 'dlx-usage-'));
   const store = new BlobStore(join(base, 'blobs'));
   const runner = new FakeRunner(o.script ?? cumulativeUsage());
-  const c = new Controller({ clearance: TEST_CLEARANCE, db, runner, store, workspaces: new Workspaces(join(base, 'work')), hooks: observerHooks, perTurnCapMs: 60_000 });
+  const ws = new Workspaces(join(base, 'work'));
+  const c = new Controller({ clearance: TEST_CLEARANCE, db, runner, store, workspaces: ws, hooks: observerHooks, perTurnCapMs: 60_000 });
   const d = createWithBrief(db, store, { prompt: 'Is n^2+n+41 always prime?', language: 'en' }, [], 'owner');
   const cfg = draftConfig(db, 'quick'); cfg.observer_interval = 1; cfg.final_review = true; cfg.max_rounds = 2; cfg.mode = 'fixed';
   Object.assign(cfg.roles.analyst, { provider: 'openai', auth: 'api', model: 'gpt-6.2-sol', effort: 'high' });
@@ -150,7 +152,7 @@ function setup(o: { script?: FakeScript; cfg?: (c: SessionConfig) => void } = {}
   Object.assign(cfg.roles.observer, { provider: 'anthropic', auth: 'subscription', model: 'sonnet', effort: 'medium', final_effort: 'high' });
   o.cfg?.(cfg);
   saveConfig(db, d.id, cfg, { actor: 'owner', preset: 'quick' });
-  return { db, c, runner, id: d.id, store, path };
+  return { db, c, runner, id: d.id, store, path, ws };
 }
 async function run(x: ReturnType<typeof setup>) { startGate(x.db, x.id); transition(x.db, x.id, 'start', { actor: 'owner' }); x.c.kick(x.id); await x.c.settled(); }
 
@@ -252,6 +254,44 @@ test('existing installation: migration adds the ledger; old discussions show "no
   const u = discussionUsage(db, did);
   assert.equal(u.recorded, false); assert.equal(u.unrecorded_calls, 1); assert.equal(u.summary.calls, 0); assert.equal(u.summary.input, null);
   assert.match(usageMarkdown(u), /not recorded/);
+});
+
+test('deleting a discussion keeps its usage (no content): totals unchanged, shown as "Deleted discussion"', async () => {
+  const x = setup(); await run(x);
+  const before = usageReport(x.db, {}); const n = usageRows(x.db, {}).length; assert.ok(n > 0);
+  deleteDiscussion(x.db, x.store, x.ws, x.id, deletePreview(x.db, x.id).confirm_token, { held: false });
+  assert.equal((x.db.prepare('SELECT COUNT(*) AS n FROM turn WHERE discussion_id = ?').get(x.id) as { n: number }).n, 0, 'content gone');
+  assert.equal(x.db.prepare('SELECT 1 FROM discussion WHERE id = ?').get(x.id), undefined);
+  const after = usageReport(x.db, {});
+  assert.equal(usageRows(x.db, {}).length, n, 'usage records kept');
+  assert.deepEqual(after.summary, before.summary, 'totals unchanged');
+  const g = after.by.discussion.find((d) => d.key === x.id)!;
+  assert.equal(g.label, 'Deleted discussion'); assert.equal((g as { deleted?: boolean }).deleted, true);
+  assert.ok(after.recent.every((r) => r.title === null && r.deleted === 1));
+  assert.ok(!JSON.stringify(after).includes('n^2+n+41'), 'no prompt or title text kept');
+  assert.ok(usageCheck(x.db).every((r) => r.check === 'not_derivable'), 'CLI output is gone, nothing is claimed');
+});
+
+test('migration v14 keeps existing usage records and drops only the delete cascade', () => {
+  const { db } = tempDb();
+  const cols = (db.prepare('PRAGMA table_info(usage_record)').all() as Array<{ name: string }>).map((c) => c.name);
+  assert.deepEqual(cols.slice(-2), ['span_json', 'cost_bound']);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_list(usage_record)').all(), []);
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'index' AND tbl_name = 'usage_record' AND name LIKE 'usage_by_%'").get() as { n: number }).n, 3);
+  const p = join(mkdtempSync(join(tmpdir(), 'dlx-mig14-')), 'v13.sqlite');
+  const old = new DatabaseSync(p); old.exec('PRAGMA foreign_keys = ON');
+  old.exec('CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)');
+  for (let v = 0; v < 13; v++) { old.exec(MIGRATIONS[v]!); old.prepare('INSERT INTO schema_migrations VALUES (?, ?)').run(v + 1, now()); }
+  const did = randomUUID(), tid = randomUUID(), t = now();
+  old.prepare("INSERT INTO discussion (id, title, profile, state, version, epoch, completed_rounds, active_ms, brief_version, config_version, created_at, updated_at) VALUES (?, 'old', 'auto', 'COMPLETED', 1, 1, 2, 60000, 1, 1, ?, ?)").run(did, t, t);
+  old.prepare("INSERT INTO turn (id, discussion_id, epoch, round, role, kind, status, started_at, ended_at, metadata_json) VALUES (?, ?, 1, 1, 'analyst', 'initial', 'complete', ?, ?, '{}')").run(tid, did, t, t);
+  old.prepare(`INSERT INTO usage_record (turn_id, discussion_id, epoch, round, phase, role, provider, auth, started_at, ended_at, status, submitted, usage_basis, input_tokens, output_tokens, cost_kind, cost_usd, cost_complete, cost_bound, recorded_at)
+    VALUES (?, ?, 1, 1, 'initial', 'analyst', 'openai', 'api', ?, ?, 'complete', 1, 'call', 1000, 100, 'estimated', 0.5, 1, 'exact', ?)`).run(tid, did, t, t, t);
+  assert.equal(migrate(old), MIGRATIONS.length);
+  const r = old.prepare('SELECT * FROM usage_record').get() as Record<string, unknown>;
+  assert.deepEqual([r.turn_id, r.input_tokens, r.output_tokens, r.cost_usd, r.cost_bound], [tid, 1000, 100, 0.5, 'exact']);
+  old.prepare('DELETE FROM discussion WHERE id = ?').run(did);
+  assert.equal((old.prepare('SELECT COUNT(*) AS n FROM usage_record').get() as { n: number }).n, 1, 'no cascade');
 });
 
 // ------------------------------------------------------------------ filters, aggregation, CSV (TST-USAGE-AGG / CSV)

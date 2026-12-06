@@ -17,6 +17,11 @@ reconnects, resume and restart cannot create a second record. Turns refused befo
 are not provider calls. Turns from before the ledger existed (rc.3 upgrade) stay "not recorded" — nothing is
 reconstructed. PoC / live-gate calls are not in the ledger.
 
+Deleting a discussion keeps its usage records (migration v14, no delete cascade): they hold no prompt, output or title,
+only attribution, tokens, costs and times. The Usage page shows them as "Deleted discussion" without a link, so totals
+do not shrink. `usage-check` reports them as `not_derivable`, since the CLI output they were derived from is deleted.
+Records removed by deletions before v14 are gone.
+
 ## Fields per record
 ids (turn, discussion, epoch, round), phase, role, provider, sign-in method (`subscription` / `api`), configured model,
 model ids reported by the CLI (Claude only), effort, start/end, duration, status, reason, submitted flag, native

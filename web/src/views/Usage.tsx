@@ -11,15 +11,15 @@ type TokenField = 'input' | 'cache_read' | 'cache_write' | 'output' | 'reasoning
 export interface Agg { calls: number; completed: number; failed: number; duration_ms: number; usage_calls: number; usage_missing: number; usage_in_span: number; api_in_span: number; partial: TokenField[]; input: number | null; cache_read: number | null; cache_write: number | null; output: number | null; reasoning: number | null;
   web_search: number | null; api_calls: number; api_cost_usd: number | null; api_cost_reported_usd: number | null; api_cost_estimated_usd: number | null; api_cost_unavailable: number; api_cost_incomplete: number; api_cost_approx: number; subscription_calls: number; limit_errors: number }
 type Bound = 'exact' | 'lower' | 'approx';
-interface Row { turn_id: string; discussion_id: string; title: string | null; round: number; phase: string; role: string; provider: string; auth: string; model: string | null; models_reported: string | null; effort: string | null; ended_at: string;
+interface Row { turn_id: string; discussion_id: string; title: string | null; deleted?: number; round: number; phase: string; role: string; provider: string; auth: string; model: string | null; models_reported: string | null; effort: string | null; ended_at: string;
   duration_ms: number | null; status: string; reason: string | null; usage_basis: string; usage_note: string | null; input_tokens: number | null; output_tokens: number | null; cache_read_tokens: number | null; cache_write_tokens: number | null;
   reasoning_tokens: number | null; cost_kind: string; cost_usd: number | null; cost_complete: number | null; cost_bound: Bound | null; cost_note: string | null; price_version: string | null;
   span: { calls: number; input: number | null; output: number | null; cost_usd: number | null; cost_complete: boolean | null; cost_bound?: Bound | null } | null }
 /** Usage revealed by a resumed call for itself and earlier calls without usage data: known in total, attributed to no call. */
 export interface Unattributed { spans: number; calls: number; lower_bound: boolean; input: number | null; output: number | null; cache_read: number | null; cache_write: number | null; api_cost_usd: number | null; api_cost_incomplete: number; api_cost_approx: number; api_cost_unavailable: number }
 type Dim = 'discussion' | 'provider' | 'model' | 'role' | 'effort' | 'billing';
-interface Report { price_list_version: string; summary: Agg & { discussions: number; active_ms: number; price_versions: string[]; unattributed: Unattributed | null; truncated: boolean }; by: Record<Dim, Array<Agg & { key: string; label: string }>>;
-  by_day: Array<Agg & { day: string }>; limit_errors: Array<{ at: string; provider: string; auth: string; role: string; discussion_id: string; title: string | null }>; recent: Row[] }
+interface Report { price_list_version: string; summary: Agg & { discussions: number; active_ms: number; price_versions: string[]; unattributed: Unattributed | null; truncated: boolean }; by: Record<Dim, Array<Agg & { key: string; label: string; deleted?: boolean }>>;
+  by_day: Array<Agg & { day: string }>; limit_errors: Array<{ at: string; provider: string; auth: string; role: string; discussion_id: string; title: string | null; deleted?: boolean }>; recent: Row[] }
 
 // ---------------------------------------------------------------- formatting (shared with the workspace and report)
 export const na = () => t('not available');
@@ -104,13 +104,18 @@ function Breakdown({ r }: { r: Report }) {
     <div className="table-scroll"><table className="table usage-table"><thead><tr><th scope="col">{t(DIMS.find((d) => d[0] === dim)![1])}</th><th scope="col" className="num">{t('Calls')}</th><th scope="col" className="num">{t('Input')}</th><th scope="col" className="num">{t('Output')}</th>
       <th scope="col" className="num">{t('Cache read / write')}</th><th scope="col" className="num">{t('API cost')}</th><th scope="col" className="num">{t('Time')}</th></tr></thead>
       <tbody>{rows.map((g) => { const tok = (g.input ?? 0) + (g.output ?? 0); return <tr key={g.key}>
-        <th scope="row">{dim === 'discussion' ? <a {...linkProps(`/d/${g.key}`)}>{g.label}</a> : dimLabel(dim, g)}<span className="share" aria-hidden="true"><i style={{ width: `${(tok / total) * 100}%` }} /></span></th>
+        <th scope="row">{dim === 'discussion' ? <DiscLink id={g.key} title={g.label} deleted={g.deleted} /> : dimLabel(dim, g)}<span className="share" aria-hidden="true"><i style={{ width: `${(tok / total) * 100}%` }} /></span></th>
         <td className="num">{g.calls}{g.failed ? <small className="muted"> ({t('{n} not complete', { n: g.failed })})</small> : null}</td>
         <td className="num">{tokOf(g, 'input')}</td><td className="num">{tokOf(g, 'output')}</td>
         <td className="num">{g.cache_read === null && g.cache_write === null ? na() : `${tokOf(g, 'cache_read')} / ${g.cache_write === null ? '—' : tokOf(g, 'cache_write')}`}</td>
         <td className="num"><CostValue a={g} /></td><td className="num">{fmtDur(g.duration_ms)}</td></tr>; })}
         {!rows.length && <tr><td colSpan={7} className="muted">{t('No calls in this period.')}</td></tr>}</tbody></table></div>
   </section>;
+}
+
+/** Link to the discussion, or a plain label when it was deleted (its usage is kept, its content is gone). */
+function DiscLink({ id, title, deleted }: { id: string; title: string | null; deleted?: boolean | number }) {
+  return deleted ? <span className="muted">{t('Deleted discussion')}</span> : <a {...linkProps(`/d/${id}`)}>{title || t('Untitled')}</a>;
 }
 
 function Billing({ r }: { r: Report }) {
@@ -148,7 +153,7 @@ function Ledger({ rows, csv }: { rows: Row[]; csv: string }) {
     <a className="button" href={csv} download><Icon name="download" size={16} />{t('Export CSV')}</a></div>
     <p className="muted"><small>{t('Latest {n} calls of the selected period. The CSV contains every call of the period with usage and attribution only — no prompts, answers or credentials.', { n: rows.length })}</small></p>
     <ul className="ledger-cards" aria-label={t('Latest calls')}>{rows.map((x) => <li key={x.turn_id}>
-      <div className="lc-top"><a {...linkProps(`/d/${x.discussion_id}`)}>{x.title || t('Untitled')}</a><span className="lc-cost" title={x.cost_note ?? undefined}><CostCell x={x} /></span></div>
+      <div className="lc-top"><DiscLink id={x.discussion_id} title={x.title} deleted={x.deleted} /><span className="lc-cost" title={x.cost_note ?? undefined}><CostCell x={x} /></span></div>
       <div className="lc-meta">{ROLE_LABEL[x.role] ?? x.role} · {PHASE[x.phase] ?? x.phase}{x.phase === 'debate' ? ` ${x.round}` : ''} · <span className={`chip ${x.status === 'complete' ? '' : 'warn'}`}>{t(x.status)}</span>{x.reason === 'quota' ? ` · ${t('usage limit')}` : ''}</div>
       <div className="lc-meta"><span className="lc-model">{PROVIDER_NAME[x.provider] ?? x.provider} · {modelsOf(x)}{x.effort ? ` · ${x.effort}` : ''}</span> · {BILLING[x.auth]}</div>
       <div className="lc-meta lc-foot"><span title={x.usage_note ?? undefined}>{t('In / out')} <TokensCell x={x} /></span><span>{fmtDateTime(x.ended_at, { dateStyle: 'short', timeStyle: 'short' })}{x.duration_ms ? ` · ${fmtDur(x.duration_ms)}` : ''}</span></div>
@@ -156,7 +161,7 @@ function Ledger({ rows, csv }: { rows: Row[]; csv: string }) {
     <div className="table-scroll ledger-table"><table className="table usage-table ledger"><thead><tr><th scope="col">{t('Finished')}</th><th scope="col">{t('Call')}</th><th scope="col">{t('Agent')}</th><th scope="col">{t('Status')}</th><th scope="col" className="num">{t('In / out')}</th><th scope="col" className="num">{t('Cost')}</th></tr></thead>
       <tbody>{rows.map((x) => <tr key={x.turn_id}>
         <td><small>{fmtDateTime(x.ended_at)}</small></td>
-        <td><a {...linkProps(`/d/${x.discussion_id}`)}>{x.title || t('Untitled')}</a><br /><small className="muted">{ROLE_LABEL[x.role] ?? x.role} · {PHASE[x.phase] ?? x.phase}{x.phase === 'debate' ? ` ${x.round}` : ''}</small></td>
+        <td><DiscLink id={x.discussion_id} title={x.title} deleted={x.deleted} /><br /><small className="muted">{ROLE_LABEL[x.role] ?? x.role} · {PHASE[x.phase] ?? x.phase}{x.phase === 'debate' ? ` ${x.round}` : ''}</small></td>
         <td><small>{PROVIDER_NAME[x.provider] ?? x.provider} · {modelsOf(x)}{x.effort ? ` · ${x.effort}` : ''}<br /><span className="muted">{BILLING[x.auth]}{x.duration_ms ? ` · ${fmtDur(x.duration_ms)}` : ''}</span></small></td>
         <td><span className={`chip ${x.status === 'complete' ? '' : 'warn'}`}>{t(x.status)}</span>{x.reason === 'quota' && <><br /><small className="muted">{t('usage limit')}</small></>}</td>
         <td className="num" title={x.usage_note ?? undefined}><TokensCell x={x} /></td>
@@ -194,7 +199,7 @@ export function UsageView() {
       <Breakdown r={r.data} />
       <Billing r={r.data} />
       {r.data.limit_errors.length > 0 && <section aria-labelledby="lim-title"><h2 id="lim-title">{t('Usage-limit messages')}</h2><ul className="plain">{r.data.limit_errors.map((e, i) => <li key={i}>
-        <span className="chip warn"><Icon name="alert" size={13} />{BILLING[e.auth]}</span> {PROVIDER_NAME[e.provider] ?? e.provider} · {ROLE_LABEL[e.role] ?? e.role} {t('in')} <a {...linkProps(`/d/${e.discussion_id}`)}>{e.title || t('Untitled')}</a> <small className="muted">{fmtDateTime(e.at)}</small></li>)}</ul></section>}
+        <span className="chip warn"><Icon name="alert" size={13} />{BILLING[e.auth]}</span> {PROVIDER_NAME[e.provider] ?? e.provider} · {ROLE_LABEL[e.role] ?? e.role} {t('in')} <DiscLink id={e.discussion_id} title={e.title} deleted={e.deleted} /> <small className="muted">{fmtDateTime(e.at)}</small></li>)}</ul></section>}
       <Ledger rows={r.data.recent} csv={`/api/usage/export.csv?${qs}`} />
     </>}
   </div>;

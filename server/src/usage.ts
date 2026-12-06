@@ -283,13 +283,13 @@ export function backfillUsage(db: Db): number {
 /** Owner acceptance aid (read-only): for each recorded call, the totals the CLI actually reported (re-read from the turn's
  *  stored CLI result) next to the stored record, and whether the record follows from them: own usage = reported total
  *  (fresh call) or reported total minus the previous reported total of the same native session (resumed call / span).
- *  check: ok | mismatch | no_usage (CLI reported none) | not_derivable (no usable earlier total; nothing stored)
+ *  check: ok | mismatch | no_usage (CLI reported none) | not_derivable (no usable earlier total; nothing stored; or the discussion was deleted)
  *  This proves internal consistency only, not the CLI's cumulative semantics or the actual provider billing. */
 export interface UsageCheckRow { ended_at: string; turn_id: string; role: string; provider: string; auth: string; basis: string; session: string | null;
   cli_input: number | null; cli_output: number | null; stored_input: number | null; stored_output: number | null; span_input: number | null; span_output: number | null; check: 'ok' | 'mismatch' | 'no_usage' | 'not_derivable' }
 export function usageCheck(db: Db, o: { since?: string; discussion_id?: string } = {}): UsageCheckRow[] {
   const since = isoBound(o.since); // all records are read: a resumed call is checked against its session's previous total
-  const rows = db.prepare(`SELECT u.*, t.metadata_json FROM usage_record u JOIN turn t ON t.id = u.turn_id ORDER BY u.started_at, u.rowid`).all() as unknown as Array<UsageRow & { native_ref: string | null; cumulative_json: string | null; metadata_json: string | null }>;
+  const rows = db.prepare(`SELECT u.*, t.id AS t_id, t.metadata_json FROM usage_record u LEFT JOIN turn t ON t.id = u.turn_id ORDER BY u.started_at, u.rowid`).all() as unknown as Array<UsageRow & { native_ref: string | null; cumulative_json: string | null; metadata_json: string | null; t_id: string | null }>;
   const last = new Map<string, { input: number | null; output: number | null }>();
   return rows.map((r) => {
     const raw = (() => { try { return (JSON.parse(r.metadata_json ?? '{}') as { usage?: unknown }).usage; } catch { return undefined; } })();
@@ -299,7 +299,8 @@ export function usageCheck(db: Db, o: { since?: string; discussion_id?: string }
     const own = { input: r.input_tokens, output: r.output_tokens };
     const diff = (k: 'input' | 'output') => ct?.[k] == null ? null : prev ? sub(ct[k], prev[k]) : ct[k];
     let check: UsageCheckRow['check'];
-    if (!ct) check = own.input === null && own.output === null && !sp ? 'no_usage' : 'mismatch';
+    if (r.t_id === null) check = 'not_derivable'; // discussion deleted: the CLI output is gone, only the record is kept
+    else if (!ct) check = own.input === null && own.output === null && !sp ? 'no_usage' : 'mismatch';
     else if (r.usage_basis === 'call') check = own.input === ct.input && own.output === ct.output ? 'ok' : 'mismatch';
     else if (r.usage_basis === 'delta') check = prev && own.input === diff('input') && own.output === diff('output') ? 'ok' : 'mismatch';
     else if (sp) check = sp.input === diff('input') && sp.output === diff('output') ? 'ok' : 'mismatch';
@@ -315,7 +316,7 @@ export function usageCheck(db: Db, o: { since?: string; discussion_id?: string }
 export interface UsageFilter { from?: string; to?: string; discussion_id?: string; provider?: string; auth?: string; model?: string; role?: string; effort?: string; phase?: string;
   /** Only records that already existed at this time (historical report versions: later backfills never change them). */
   recorded_to?: string }
-export interface UsageRow { turn_id: string; discussion_id: string; title: string | null; epoch: number; round: number; phase: string; role: string; provider: string; auth: string; model: string | null; models_reported: string | null; effort: string | null;
+export interface UsageRow { turn_id: string; discussion_id: string; title: string | null; /** 1 = discussion was deleted; its usage is kept (v14). */ deleted: number; epoch: number; round: number; phase: string; role: string; provider: string; auth: string; model: string | null; models_reported: string | null; effort: string | null;
   started_at: string; ended_at: string; duration_ms: number | null; status: string; reason: string | null; submitted: number; usage_basis: string; usage_note: string | null;
   input_tokens: number | null; cache_read_tokens: number | null; cache_write_tokens: number | null; output_tokens: number | null; reasoning_tokens: number | null; web_search_requests: number | null;
   cost_kind: string; cost_usd: number | null; cost_complete: number | null; cost_bound: CostBound | null; cost_note: string | null; price_version: string | null; recorded_at: string; span_json: string | null }
@@ -334,7 +335,7 @@ export function usageRows(db: Db, f: UsageFilter, limit = MAX_ROWS): UsageRow[] 
   for (const k of ['discussion_id', 'provider', 'auth', 'role', 'phase'] as const) if (f[k]) { w.push(`u.${k} = ?`); p.push(f[k]!); }
   if (f.model) { w.push("COALESCE(u.model, '') = ?"); p.push(f.model === '(CLI default)' ? '' : f.model); }
   if (f.effort) { w.push("COALESCE(u.effort, '') = ?"); p.push(f.effort === '(default)' ? '' : f.effort); }
-  return db.prepare(`SELECT u.turn_id, u.discussion_id, d.title, u.epoch, u.round, u.phase, u.role, u.provider, u.auth, u.model, u.models_reported, u.effort, u.started_at, u.ended_at, u.duration_ms, u.status, u.reason, u.submitted,
+  return db.prepare(`SELECT u.turn_id, u.discussion_id, d.title, (d.id IS NULL) AS deleted, u.epoch, u.round, u.phase, u.role, u.provider, u.auth, u.model, u.models_reported, u.effort, u.started_at, u.ended_at, u.duration_ms, u.status, u.reason, u.submitted,
     u.usage_basis, u.usage_note, u.input_tokens, u.cache_read_tokens, u.cache_write_tokens, u.output_tokens, u.reasoning_tokens, u.web_search_requests, u.cost_kind, u.cost_usd, u.cost_complete, u.cost_bound, u.cost_note, u.price_version, u.recorded_at, u.span_json
     FROM usage_record u LEFT JOIN discussion d ON d.id = u.discussion_id ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY u.ended_at DESC, u.turn_id LIMIT ${Math.max(1, Math.min(limit, MAX_ROWS))}`).all(...p) as unknown as UsageRow[];
 }
@@ -427,14 +428,15 @@ export function usageReport(db: Db, f: UsageFilter, o: { tz?: string | number; r
   const rows = usageRows(db, f);
   const { covered, un } = spansOf(rows);
   const summary = emptyAgg(); const groups: Record<Dim, Map<string, Agg>> = { discussion: new Map(), provider: new Map(), model: new Map(), role: new Map(), effort: new Map(), billing: new Map(), phase: new Map() };
-  const days = new Map<string, Agg>(); const titles = new Map<string, string>();
+  const days = new Map<string, Agg>(); const titles = new Map<string, string>(); const gone = new Set<string>();
   for (const r of rows) {
     fold(summary, r, covered);
     for (const [d, key] of Object.entries(DIMS) as Array<[Dim, (r: UsageRow) => string]>) { const k = key(r); const g = groups[d].get(k) ?? emptyAgg(); fold(g, r, covered); groups[d].set(k, g); }
     const day = dayKey(r.ended_at, o.tz); const g = days.get(day) ?? emptyAgg(); fold(g, r, covered); days.set(day, g);
     if (r.title !== null) titles.set(r.discussion_id, r.title);
+    if (r.deleted) gone.add(r.discussion_id);
   }
-  const list = (d: Dim) => [...groups[d]].map(([key, agg]) => ({ key, label: d === 'discussion' ? titles.get(key) || 'Untitled discussion' : key, ...agg }))
+  const list = (d: Dim) => [...groups[d]].map(([key, agg]) => ({ key, label: d === 'discussion' ? (gone.has(key) ? 'Deleted discussion' : titles.get(key) || 'Untitled discussion') : key, ...(d === 'discussion' && gone.has(key) ? { deleted: true } : {}), ...agg }))
     .sort((a, b) => (b.input ?? 0) + (b.output ?? 0) - ((a.input ?? 0) + (a.output ?? 0)) || b.calls - a.calls);
   const discussionsActive = new Set(rows.map((r) => r.discussion_id));
   return {
@@ -443,7 +445,7 @@ export function usageReport(db: Db, f: UsageFilter, o: { tz?: string | number; r
       price_versions: [...new Set(rows.map((r) => r.price_version).filter(Boolean))], unattributed: un, truncated: rows.length >= MAX_ROWS },
     by: Object.fromEntries((Object.keys(DIMS) as Dim[]).map((d) => [d, list(d)])) as Record<Dim, Array<Agg & { key: string; label: string }>>,
     by_day: [...days].sort((a, b) => a[0].localeCompare(b[0])).map(([day, agg]) => ({ day, ...agg })),
-    limit_errors: rows.filter((r) => r.reason === 'quota').slice(0, 20).map((r) => ({ at: r.ended_at, provider: r.provider, auth: r.auth, role: r.role, discussion_id: r.discussion_id, title: r.title })),
+    limit_errors: rows.filter((r) => r.reason === 'quota').slice(0, 20).map((r) => ({ at: r.ended_at, provider: r.provider, auth: r.auth, role: r.role, discussion_id: r.discussion_id, title: r.title, deleted: !!r.deleted })),
     recent: rows.slice(0, o.recent ?? 50).map(({ span_json, ...r }) => ({ ...r, span: span_json ? JSON.parse(span_json) as UsageSpan : null })),
   };
 }
