@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Levuvo Dialectic — update script for ~/docker/dialectic/update.sh (copy it there once; DEPLOYMENT_GUIDE.md).
-# Same pattern as your other services: pull the source, build the images, restart the stack, show it.
+# Same pattern as your other services: pull the source, build the images (app, runner, test-only srt-test, harness), restart the stack, show it.
 # No Node.js/npm on the host; nothing is written outside ~/src/dialectic and ~/docker/dialectic.
 set -euo pipefail
 SRC=${DIALECTIC_SRC_DIR:-$HOME/src/dialectic}
@@ -10,6 +10,7 @@ cd "$SRC"
 git pull --ff-only
 docker build -t dialectic-app:local -f deploy/Dockerfile.app .
 docker build -t dialectic-runner:poc -f poc/docker/Dockerfile.runner poc/docker
+docker build -t dialectic-runner:srt-test -f poc/docker/Dockerfile.srt-test poc/docker   # test-only (offline Claude sandbox check), FROM the runner image
 docker build -t dialectic-harness:local -f poc/docker/Dockerfile.harness poc/docker
 cmp -s deploy/docker-compose.yml "$OPS/docker-compose.yml" \
   || echo "note: deploy/docker-compose.yml changed upstream — review: diff $SRC/deploy/docker-compose.yml $OPS/docker-compose.yml"

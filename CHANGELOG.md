@@ -14,8 +14,18 @@ Feature freeze: deployment and owner tooling only. All 100 requirements unchange
 - **`deploy/update.sh`**: git pull, three `docker build`s, `docker compose up -d`, `ps`, clearance status.
 - **AppArmor only on request:** `install --with-apparmor`; default writes nothing to the host (on AppArmor hosts the
   runner sandbox then fails closed; DEPLOYMENT_GUIDE.md shows the two manual commands).
+- **Test image `dialectic-runner:srt-test`** (offline Claude sandbox check in `poc`) is now built in INSTALLATION_GUIDE
+  step 1 and in `update.sh`; `install` and `poc` stop with the build hint when it is missing (found on the owner server).
 - **Tailscale Serve by hand:** `up` no longer runs `sudo tailscale serve`; it prints the command (`DLX_SERVE_PORT`).
 ### Fixed
+- **First owner live run (2026-12-06), harness fixes only — no runner/policy change:**
+  P14 wrote the reveal files into directories it had already handed to the runner UID (EACCES); only the agents'
+  workspaces are handed over now, the read-only published dirs stay with the calling user.
+  P09 asked the models to read credentials and print secret variables themselves; both refused, so nothing was
+  tested ("0 tool starts"). The probes are now one owner-written script the model only runs; results go to files that
+  the harness scans for the sentinel and key material (plus a new "credential files unreadable" check).
+  P08 (Claude) ran with an empty tool list unlike the app; it now uses the app's minimal tool set and the FAIL line
+  shows status, reason and detail.
 - The app image lacked `deploy/compose.infra.yaml`, which is part of the clearance fingerprint: the clearance import
   would always have reported "not determinable". It is now copied into the image.
 - `up` aborted (exit 2) before the clearance step when no live P09 evidence existed yet (`ls` without match under

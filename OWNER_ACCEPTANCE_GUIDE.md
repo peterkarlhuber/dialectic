@@ -21,10 +21,11 @@ mkdir -p ~/src && git clone git@github.com:peterkarlhuber/dialectic.git ~/src/di
 ```sh
 docker build -t dialectic-app:local -f deploy/Dockerfile.app .
 docker build -t dialectic-runner:poc -f poc/docker/Dockerfile.runner poc/docker
+docker build -t dialectic-runner:srt-test -f poc/docker/Dockerfile.srt-test poc/docker   # test-only, after the runner image
 docker build -t dialectic-harness:local -f poc/docker/Dockerfile.harness poc/docker
 scripts/dialectic.sh install          # optional: install --with-apparmor (see below)
 ```
-Builds the three images, creates `~/docker/dialectic/` (`docker-compose.yml`, `.env` from your Tailscale name and login,
+Builds the four images (app, runner, test-only srt-test, harness), creates `~/docker/dialectic/` (`docker-compose.yml`, `.env` from your Tailscale name and login,
 `data/`), the two credential volumes, the private runner network and the egress proxy. By default nothing is written
 to the host. On Ubuntu/Debian (AppArmor) the runner sandbox then cannot start and step 4 fails (fail closed): load the
 runner profile by hand (`DEPLOYMENT_GUIDE.md` → *AppArmor*) or use `install --with-apparmor` (asks for sudo once).
