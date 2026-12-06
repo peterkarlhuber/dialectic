@@ -110,7 +110,7 @@ Independent security review agent plus CI. Full list: FINAL_ENGINEERING_AUDIT.md
 | S3 | MEDIUM | No disk/memory bound on agent output snapshots | Fixed for snapshots (20 MB/file, 100 MB/turn); hard quota for work dirs documented as a deployment option |
 | S4 | LOW | Fingerprint gaps (runtime-config copies, tool mapping, network flag) | Fixed |
 | S5 | — (CI) | AppArmor `docker-default` blocks bubblewrap → sandbox fails closed on Ubuntu | Fixed: `poc/docker/apparmor-dialectic-runner` (docker-default + mount/pivot_root/userns), part of the fingerprint, CI-verified on Ubuntu 24.04 with restricted user namespaces |
-| S6 | LOW | Egress proxy has no domain allowlist (web on → any public HTTPS host) | Accepted risk, documented (RELEASE_READINESS.md) |
+| S6 | LOW | Egress allowlist limits (rc.3 correction: earlier text said "no domain allowlist", which was out of date). Enforced: suffix host allowlist `EGRESS_ALLOW_HOSTS` in the proxy (sandbox-test: non-listed host → 403). Not covered: provider-side web tools (Claude WebSearch, Codex hosted `web_search`); allowlisted hosts can still receive data; suffix match admits subdomains | Accepted risk, documented (RELEASE_READINESS.md, KNOWN_LIMITATIONS.md) |
 | S7 | LOW | Codex ChatGPT login checked in setup/PoC, not per production turn | Open, documented |
 | S8 | LOW | Base images / CI actions pinned by tag | Open, documented |
 

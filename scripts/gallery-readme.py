@@ -6,15 +6,15 @@ after = json.load(open(f'{root}/shots.json'))
 before = json.load(open(f'{root}/before/shots.json'))
 key = lambda s: s['file'].rsplit('-', 2)[0]  # uj-07-workspace
 STATION = {'UJ-01': 'Shell and sign-in', 'UJ-02': 'Setup and provider connections', 'UJ-03': 'Discovery Studio', 'UJ-04': 'Brief', 'UJ-05': 'Configuration and agents',
-  'UJ-06': 'Independent initial analysis', 'UJ-07': 'Research workspace', 'UJ-08': 'Living notebook and parallel Observer', 'UJ-09': 'Interventions', 'UJ-10': 'Report', 'UJ-11': 'Library, map and branches'}
+  'UJ-06': 'Independent initial analysis', 'UJ-07': 'Research workspace', 'UJ-08': 'Living notebook and parallel Observer', 'UJ-09': 'Interventions', 'UJ-10': 'Report', 'UJ-11': 'Library, map and branches', 'Usage': 'Usage & Costs (rc.3)'}
 by = collections.OrderedDict()
 for s in sorted(after, key=lambda s: s['file']): by.setdefault(key(s), []).append(s)
 bfiles = {s['file'] for s in before}
-L = ['# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.2', '',
+L = ['# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.3', '',
   '> **Sample data · FakeRunner.** Every image is a real browser screenshot (Chromium via Playwright, device scale 2) of the running app, taken by',
   '> `npm run screenshots` (`ui-test/gallery.ts`). The agents are the **test-only FakeRunner** with realistic scientific sample content',
   '> (`server/test/demo-data.ts`); **no provider was called**, and each image carries a visible "Sample data · FakeRunner (no real provider)" label.',
-  '> Model ids shown are the official ids configured for the sample roles; they were not executed. The API-key hint `…x7Qa` is sample data (no key exists).',
+  '> Model ids shown are the official ids configured for the sample roles; they were not executed. The API-key hints `…x7Qa`/`…k2Pz` are sample data (no key exists). Token counts and costs are FakeRunner sample usage in the CLI reporting shape, not real consumption; the earlier sample discussion was moved three days back to show the daily chart.',
   '> These are not mockups and not evidence of a real provider pass.', '',
   'Variants: desktop 1440×900 and mobile 390×844, each in light and dark. `before/` holds the same stations before the redesign (desktop light, mobile dark).', '',
   '## Before / after', '', '| Station | Before (desktop, light) | After (desktop, light) |', '|---|---|---|']

@@ -368,4 +368,48 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE delivery_v10 RENAME TO delivery;
   CREATE INDEX delivery_by_role ON delivery(role, state);
   `,
+  /* v11 — 1.0.0-rc.3 Usage & Costs (F-093..F-100): one immutable usage record per provider call (turn attempt). The turn id is the
+     primary key, so streaming events, resume, reconnect and restart can never record a call twice. Unknown values stay NULL
+     (never 0). Costs are computed once at record time with the price list version stored next to them. Turns from before
+     this migration have no record ("not recorded"); nothing is reconstructed retroactively. */
+  `
+  CREATE TABLE usage_record (
+    turn_id TEXT PRIMARY KEY REFERENCES turn(id) ON DELETE CASCADE,
+    discussion_id TEXT NOT NULL REFERENCES discussion(id) ON DELETE CASCADE,
+    epoch INTEGER NOT NULL,
+    round INTEGER NOT NULL,
+    phase TEXT NOT NULL,
+    role TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    auth TEXT NOT NULL CHECK (auth IN ('subscription','api')),
+    model TEXT,
+    models_reported TEXT,
+    effort TEXT,
+    started_at TEXT NOT NULL,
+    ended_at TEXT NOT NULL,
+    duration_ms INTEGER,
+    status TEXT NOT NULL,
+    reason TEXT,
+    submitted INTEGER NOT NULL,
+    native_ref TEXT,
+    usage_basis TEXT NOT NULL CHECK (usage_basis IN ('call','delta','unavailable')),
+    usage_note TEXT,
+    input_tokens INTEGER,
+    cache_read_tokens INTEGER,
+    cache_write_tokens INTEGER,
+    output_tokens INTEGER,
+    reasoning_tokens INTEGER,
+    web_search_requests INTEGER,
+    cumulative_json TEXT,
+    cost_kind TEXT NOT NULL CHECK (cost_kind IN ('reported','estimated','unavailable','subscription')),
+    cost_usd REAL,
+    cost_complete INTEGER,
+    cost_note TEXT,
+    price_version TEXT,
+    recorded_at TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX usage_by_time ON usage_record(ended_at);
+  CREATE INDEX usage_by_discussion ON usage_record(discussion_id, ended_at);
+  CREATE INDEX usage_by_native ON usage_record(provider, native_ref, ended_at);
+  `,
 ];

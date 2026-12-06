@@ -1,6 +1,7 @@
 // Deterministic discussion controller (PROTOCOL.md, UJ-05/06/09). The only writer of lifecycle decisions.
 // Server-side loop per discussion: no client timers (F-081). Every provider invocation is a `turn` row
 // created before submission; ambiguous outcomes become UNKNOWN and are never repeated automatically.
+import { recordUsage } from './usage.ts';
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { type Db, tx, now, AppError } from './db.ts';
 import { getDiscussion, transition, busyGate, dropQueuedRefresh, type DiscussionRow, type State } from './state.ts';
@@ -172,6 +173,7 @@ export class Controller {
     for (const t of running) {
       tx(this.db, () => {
         this.db.prepare("UPDATE turn SET status = 'unknown', ended_at = ?, error = ? WHERE id = ?").run(now(), 'server restarted while the provider call was in flight; outcome unknown', t.id);
+        try { recordUsage(this.db, t.id); } catch { /* usage accounting never blocks recovery */ }
         appendEvent(this.db, t.discussion_id, 'turn_unknown', 'controller', { turn_id: t.id, reason: 'restart' }, t.id);
         markUnknown(this.db, t.discussion_id, t.id);
       });
@@ -415,6 +417,8 @@ export class Controller {
   private finishTurn(id: string, turnId: string, status: string, output: string | null, meta: Record<string, unknown>, elapsed = 0): void {
     this.db.prepare('UPDATE turn SET status = ?, ended_at = ?, output = ?, metadata_json = ?, error = ?, active_ms = ? WHERE id = ?')
       .run(status, now(), output, JSON.stringify(meta), (meta.error as string | undefined) ?? null, elapsed, turnId);
+    // F-094: exactly one usage record per call (idempotent). Usage accounting must never break committing the turn itself.
+    try { recordUsage(this.db, turnId); } catch (e) { appendEvent(this.db, id, 'controller_error', 'controller', { message: `usage record: ${sanitize((e as Error).message, 500)}` }, turnId); }
   }
 
   /** Map a provider result to a committed turn (unique terminal completion enforced by index). */
@@ -491,7 +495,11 @@ export class Controller {
       const marker = `DLX-${randomBytes(6).toString('hex')}`;
       // Isolation: separate sessions/workspaces, no /published mount, no interventions until reveal.
       const results = await this.timed(d.id, () => Promise.all(todo.map((role) => this.runAgentTurn({ d, cfg, role, round: 1, kind: 'initial', schema: 'turn', deadlineMs: deadline,
-        published: false, claimInterventions: false, prompt: () => initialPrompt({ role, brief, inputs, language: lang, marker }) }))));
+        published: false, claimInterventions: false, prompt: (turnId) => {
+          // rc.3: record which brief version the initial position saw, so a brief edited before start is not announced
+          // again as a "revised direction" in the first debate turn.
+          appendEvent(this.db, d.id, 'turn_context', 'controller', { role, turn_id: turnId, brief_version: brief.version, resumed: false, peer_turns: [] }, turnId);
+          return initialPrompt({ role, brief, inputs, language: lang, marker }); } }))));
       const bad = results.find((t) => t.status !== 'complete');
       if (bad) { this.afterFailure(d.id, bad); return true; }
     }

@@ -95,7 +95,40 @@ const NB: Array<Array<{ type: string; title: string; body: string; lifecycle: st
 export interface DemoOptions { agentDelayMs: number; observerDelayMs: number; finalDelayMs?: number }
 
 /** Realistic sample answers (German discussion language). Deterministic per role and call count. */
-export function demoScript(o: DemoOptions): FakeScript {
+export function demoScript(o: DemoOptions): FakeScript { return withDemoUsage(demoTurns(o)); }
+
+/** Sample usage in the exact shape the CLIs report it (TEST-ONLY): Codex thread totals and Claude Code session totals are
+ *  cumulative per native session, so the app has to reduce resumed calls to their own share. Sizes are plausible, not real. */
+export function withDemoUsage(inner: FakeScript): FakeScript {
+  const cum = new Map<string, { i: number; c: number; w: number; o: number; r: number; cost: number; calls: number }>();
+  let k = 0;
+  return (req, n) => {
+    const s = inner(req, n);
+    if (s.result.status !== 'complete') return s;
+    const ref = req.resumeRef ?? `00000000-0000-4000-8000-${(0xd000 + ++k).toString(16).padStart(12, '0')}`;
+    const t = cum.get(ref) ?? { i: 0, c: 0, w: 0, o: 0, r: 0, cost: 0, calls: 0 };
+    t.calls++;
+    const big = req.schema === 'report' ? 2.2 : req.schema === 'notebook-update' ? 1.4 : 1;
+    const j = 0.8 + ((n * 37) % 41) / 100; // deterministic variation
+    const ctx = Math.round((12_000 + t.calls * 5_500) * big * j); const out = Math.round((1_600 + (n % 5) * 420) * big * j);
+    let model = req.model;
+    if (req.provider === 'openai') { t.i += ctx; t.c += Math.round(ctx * 0.72); t.o += out; t.r += Math.round(out * 0.55); }
+    else {
+      model = req.model === 'opus' ? 'claude-opus-5-5' : req.model === 'sonnet' ? 'claude-sonnet-5-5' : req.model;
+      const p = model === 'claude-opus-5-5' ? { i: 4, w: 5, r: 0.2, o: 20 } : { i: 2, w: 2.5, r: 0.1, o: 10 };
+      const fresh = 40 + (n % 7) * 9; const read = Math.round(ctx * 0.8); const write = ctx - read - fresh;
+      t.i += fresh; t.c += read; t.w += write; t.o += out; t.cost += (fresh * p.i + read * p.r + write * p.w + out * p.o) / 1e6;
+    }
+    cum.set(ref, t);
+    const usage = req.provider === 'openai' ? { input_tokens: t.i, cached_input_tokens: t.c, output_tokens: t.o, reasoning_output_tokens: t.r }
+      : { usage: { input_tokens: t.i, cache_read_input_tokens: t.c, cache_creation_input_tokens: t.w, output_tokens: t.o, cache_creation: { ephemeral_5m_input_tokens: t.w, ephemeral_1h_input_tokens: 0 } },
+        modelUsage: { [model]: { inputTokens: t.i, outputTokens: t.o, cacheReadInputTokens: t.c, cacheCreationInputTokens: t.w, webSearchRequests: 0, costUSD: Math.round(t.cost * 1e6) / 1e6, costBasis: 'list' } },
+        total_cost_usd_reported: Math.round(t.cost * 1e6) / 1e6 };
+    return { ...s, result: { ...s.result, sessionRef: ref, usage } };
+  };
+}
+
+function demoTurns(o: DemoOptions): FakeScript {
   const count = { analyst: 0, explorer: 0 } as Record<'analyst' | 'explorer', number>;
   return (req, n) => {
     const ts = Number(/through_seq = (\d+)/.exec(req.prompt)?.[1] ?? 0);

@@ -1,8 +1,8 @@
 {
- "generated_by": "1.0.0-rc.2 (rc.1 audit + 2026-12-05 addendum: async Observer, flexible agents, premium UI)",
+ "generated_by": "1.0.0-rc.3 (rc.2 + 2026-12-06 addendum: Usage & Costs F-093–F-099, mobile F-100)",
  "source": "spec/requirements.json",
  "baseline": "1.0",
- "version": "1.0.0-rc.2",
+ "version": "1.0.0-rc.3",
  "status_dimensions": {
   "implementation": [
    "IMPLEMENTED",
@@ -2728,6 +2728,221 @@
    "limitations": [],
    "open_findings": [],
    "addendum": "2026-12-05"
+  },
+  {
+   "id": "F-093",
+   "title": "Usage & Costs page",
+   "decision": "UJ-11",
+   "target_release": "V1.0",
+   "acceptance_criterion": "Main navigation entry “Usage & Costs” with its own page in the design system: API cost (reported or estimated), agent calls, input/output/cache/reasoning tokens where available, number of discussions and active discussion time; periods Today, Last 7 days, This month, All time and a custom date range; breakdowns by discussion, provider, model, role, reasoning effort and subscription vs API with one daily chart and plain tables.",
+   "acceptance_test": "AT-093",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_REQUIRED",
+   "acceptance": "PENDING",
+   "tests": [
+    "usage: filters and aggregation: period, provider, role, model, effort, billing; active time counts overlaps once",
+    "usage: API: /api/usage and the CSV download require the owner session and validate filters",
+    "T-UX: /usage at 320–1440 px, light/dark, axe WCAG 2.2 AA, breakdown tabs, custom range"
+   ],
+   "source_files": [
+    "server/src/usage.ts",
+    "server/src/routes-usage.ts",
+    "web/src/views/Usage.tsx",
+    "web/src/App.tsx",
+    "web/src/icons.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "addendum": "2026-12-06"
+  },
+  {
+   "id": "F-094",
+   "title": "Per-call usage ledger",
+   "decision": "UJ-07",
+   "target_release": "V1.0",
+   "acceptance_criterion": "Exactly one immutable usage record per provider call (turn attempt) with turn id, timestamps, discussion, phase, role, provider, configured model (and the model ids the CLI reports), effort, sign-in method, duration, status and reason; initial analysis, debate, Observer updates, final synthesis, reviews, revisions, failed, cancelled, restart-interrupted and repeated calls are all recorded; streaming events, resume, reconnect and restart never record a call twice.",
+   "acceptance_test": "AT-094",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "usage: every provider call gets exactly one record with attribution; resumed calls count only their own tokens",
+    "usage: failed, cancelled and restart-interrupted calls are recorded with status; unknown usage stays null"
+   ],
+   "source_files": [
+    "server/src/migrations.ts",
+    "server/src/usage.ts",
+    "server/src/controller.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).",
+   "limitations": [],
+   "open_findings": [],
+   "addendum": "2026-12-06"
+  },
+  {
+   "id": "F-095",
+   "title": "Official CLI usage data only",
+   "decision": "UJ-07",
+   "target_release": "V1.0",
+   "acceptance_criterion": "Only machine-readable usage the pinned CLIs actually report is used (Codex turn.completed.usage; Claude Code result usage/modelUsage/total_cost_usd); cumulative session totals are reduced to per-call deltas; cache and reasoning tokens are never counted twice; no extra provider call is made for usage; unknown values are stored as null and shown as “not available”, never as 0.",
+   "acceptance_test": "AT-095",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "usage: Codex turn.completed usage: input includes cached, output includes reasoning; no model or cost from the CLI",
+    "usage: Claude result usage: modelUsage per resolved model, cache read/write folded into total input exactly once",
+    "usage: missing, malformed or all-zero usage is \"not available\", never zero tokens",
+    "usage: cumulative session totals → per-call delta; inconsistent totals → not available"
+   ],
+   "source_files": [
+    "server/src/usage.ts",
+    "docs/USAGE_AND_COSTS.md"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).",
+   "limitations": [],
+   "open_findings": [],
+   "addendum": "2026-12-06"
+  },
+  {
+   "id": "F-096",
+   "title": "API cost with versioned prices",
+   "decision": "UJ-05",
+   "target_release": "V1.0",
+   "acceptance_criterion": "API cost is the cost Claude Code reports (its own estimate) or an estimate from a small, hand-maintained, versioned price list (input, cached input, cache writes 5m/1h, output, web search); the price-list version and amount are stored with each call and never recomputed; reported, estimated, unavailable and subscription are distinguished; unknown models or missing usage give no cost, partial estimates are marked incomplete; USD only; the provider invoice is authoritative.",
+   "acceptance_test": "AT-096",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "usage: estimated API cost from official prices: input, cached input, output; reasoning not added twice",
+    "usage: Anthropic cache write 5m/1h, cache read and web search are priced; unknown split is flagged incomplete",
+    "usage: reported cost (Claude Code), unknown model, subscription and long-context cases are labelled, never invented",
+    "usage: historical price basis: stored cost and price version never change when the price list changes"
+   ],
+   "source_files": [
+    "server/src/pricing.ts",
+    "server/src/usage.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).",
+   "limitations": [],
+   "open_findings": [],
+   "addendum": "2026-12-06"
+  },
+  {
+   "id": "F-097",
+   "title": "Subscription usage",
+   "decision": "UJ-05",
+   "target_release": "V1.0",
+   "acceptance_criterion": "Subscription calls show count, duration, reported tokens and usage-limit errors; no fictitious remaining quota, no hypothetical API-equivalent cost added to API costs, no subscription fee allocation and no automatic switch to API billing.",
+   "acceptance_test": "AT-097",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_RUN",
+   "acceptance": "PENDING",
+   "tests": [
+    "usage: subscription and API are kept apart: subscription never priced; API cost reported (Claude) or estimated (Codex)",
+    "usage: failed, cancelled and restart-interrupted calls are recorded with status; unknown usage stays null"
+   ],
+   "source_files": [
+    "server/src/usage.ts",
+    "web/src/views/Usage.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).",
+   "limitations": [],
+   "open_findings": [],
+   "addendum": "2026-12-06"
+  },
+  {
+   "id": "F-098",
+   "title": "Usage per discussion and report version",
+   "decision": "UJ-10",
+   "target_release": "V1.0",
+   "acceptance_criterion": "A quiet, collapsed usage summary in the research workspace and on each report version (calls, active time, usage per role, API cost, providers, models, billing methods); report metadata and Markdown/JSON/PDF/DOCX/ZIP exports carry the usage of that version only (calls finished before it was created); discussions without records show “not recorded”; nothing is reconstructed retroactively.",
+   "acceptance_test": "AT-098",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_REQUIRED",
+   "acceptance": "PENDING",
+   "tests": [
+    "usage: historical report versions contain only the usage up to their own creation; exports carry it",
+    "usage: existing installation: migration adds the ledger; old discussions show \"not recorded\", nothing is invented",
+    "T-UX: workspace usage line and report usage block"
+   ],
+   "source_files": [
+    "server/src/usage.ts",
+    "server/src/exports.ts",
+    "server/src/routes-run.ts",
+    "web/src/views/Workspace.tsx",
+    "web/src/views/Report.tsx"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "addendum": "2026-12-06"
+  },
+  {
+   "id": "F-099",
+   "title": "Usage CSV export",
+   "decision": "UJ-10",
+   "target_release": "V1.0",
+   "acceptance_criterion": "CSV download of the filtered usage ledger with usage and attribution data only (ids, phase, role, provider, sign-in, model, effort, status, tokens, cost, price version) — no credentials, prompts, answers, titles or discussion content; unknown values empty; spreadsheet formula injection neutralized.",
+   "acceptance_test": "AT-099",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_REQUIRED",
+   "acceptance": "PENDING",
+   "tests": [
+    "usage: CSV export: usage columns only, unknown values empty (not 0), formula injection neutralized, no prompt text",
+    "usage: API: /api/usage and the CSV download require the owner session and validate filters",
+    "T-UX: CSV download contains no discussion content"
+   ],
+   "source_files": [
+    "server/src/usage.ts",
+    "server/src/routes-usage.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "addendum": "2026-12-06"
+  },
+  {
+   "id": "F-100",
+   "title": "Mobile operation of long discussions",
+   "decision": "UJ-07",
+   "target_release": "V1.0",
+   "acceptance_criterion": "On phones the composer stays reachable at the bottom, the tab bar (Discussion / Notebook / Activity / Files) and the essential controls (pause, resume, next, write) stay reachable at the top while scrolling, inputs use 16 px (no iOS focus zoom), safe areas and the on-screen keyboard are respected, and no control is covered.",
+   "acceptance_test": "AT-100",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_REQUIRED",
+   "acceptance": "PENDING",
+   "tests": [
+    "T-UX: mobile tab bar is sticky (390 px)",
+    "T-UX: no horizontal overflow at 320–1440 px"
+   ],
+   "source_files": [
+    "web/src/views/Workspace.tsx",
+    "web/src/styles.css",
+    "web/index.html"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [],
+   "open_findings": [],
+   "addendum": "2026-12-06"
   }
  ]
 }

@@ -5,6 +5,7 @@ import { get, post, idempotencyKey } from '../api.ts';
 import { linkProps } from '../router.ts';
 import { ErrorNotice, Loading, Markdown, useLoad } from '../ui.tsx';
 import { Icon } from '../icons.tsx';
+import { UsageSummary, type DiscussionUsage } from './Usage.tsx';
 
 interface Report { id: string; version: number; status: string; status_label: string; watermark: number; draft_hash: string; markdown: string; summary: string; created_at: string; reason: string | null;
   meta: { title?: string; limitations?: string[]; unresolved_questions?: string[]; refs?: Array<{ kind: string; id: string }>; incomplete_turns?: Array<{ role: string; round: number; status: string }>;
@@ -21,7 +22,7 @@ const NOTE: Record<string, string> = {
 const PKG = ['transcript', 'notebook', 'sources', 'reviews', 'artifacts', 'inputs'] as const;
 
 export function ReportView({ id, version }: { id: string; version: number }) {
-  const r = useLoad(() => get<{ report: Report }>(`/api/discussions/${id}/reports/${version}`), [id, version]);
+  const r = useLoad(() => get<{ report: Report; usage: DiscussionUsage }>(`/api/discussions/${id}/reports/${version}`), [id, version]);
   const list = useLoad(() => get<{ reports: Array<{ version: number; status_label: string; reason: string | null }> }>(`/api/discussions/${id}/reports`), [id]);
   const fin = useLoad(() => get<{ findings: Finding[] }>(`/api/discussions/${id}/reviews`), [id]);
   const snap = useLoad(() => get<{ discussion: { state: string } }>(`/api/discussions/${id}`), [id]);
@@ -66,7 +67,7 @@ export function ReportView({ id, version }: { id: string; version: number }) {
         {findings.map((f) => <tr key={f.id}><td>{f.id}</td><td>{f.reviewer}</td><td><span className={`chip ${['critical', 'high'].includes(f.severity) ? 'fail' : ''}`}>{f.severity}</span></td>
           <td><strong>{f.code}</strong>: {f.description}<br /><small className="muted">Recommendation: {f.recommendation}</small></td>
           <td>{f.disposition ? <><span className="chip">{f.disposition.replace(/_/g, ' ')}</span><br /><small>{f.disposition_reason}</small></> : <span className="chip warn">pending</span>}</td></tr>)}</tbody></table></>}
-    <div className="hide-reading"><h2>Export</h2>
+    <div className="hide-reading"><UsageSummary u={r.data.usage} title="Usage for this version" /><h2>Export</h2>
     <div className="row">{(formats.data?.formats ?? ['md', 'json']).filter((f) => f !== 'zip').map((f) => <button key={f} disabled={busy} onClick={() => exp(f)}>{f.toUpperCase()}</button>)}</div>
     {formats.data?.formats.includes('zip') && <fieldset className="card"><legend>Research package (ZIP with SHA-256 manifest)</legend>
       <div className="row">{PKG.map((k) => <label key={k} className="check"><input type="checkbox" checked={!!pkg[k]} onChange={(e) => setPkg({ ...pkg, [k]: e.target.checked })} />{k}</label>)}</div>

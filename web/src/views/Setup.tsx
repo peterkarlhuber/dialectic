@@ -17,10 +17,10 @@ export interface Prefs { theme: 'light' | 'dark' | 'system'; discussion_language
   tools: { web: boolean; read_inputs: boolean; python: boolean; write_artifacts: boolean }; setup_completed: boolean }
 
 /** Effort values accepted by the pinned CLIs (mirrors server/src/models.ts). */
-export const EFFORTS: Record<Provider, string[]> = { openai: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'], anthropic: ['low', 'medium', 'high', 'xhigh', 'max'] };
+export const EFFORTS: Record<Provider, string[]> = { openai: ['low', 'medium', 'high', 'xhigh', 'max'], anthropic: ['low', 'medium', 'high', 'xhigh', 'max'] };
 export const MODEL_HINTS: Record<Provider, string[]> = {
   openai: ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna'],
-  anthropic: ['opus', 'sonnet', 'haiku', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'] };
+  anthropic: ['opus', 'sonnet', 'haiku', 'fable', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'] };
 
 /** Model id as accepted by the CLI (free text with suggestions). */
 export function ModelInput({ id, provider, value, onChange }: { id: string; provider: Provider; value: string; onChange: (v: string) => void }) {

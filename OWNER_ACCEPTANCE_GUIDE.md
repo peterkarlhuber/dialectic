@@ -82,6 +82,11 @@ Good: both reports are labelled "Reviewed by Analyst and Explorer", exports open
 during the debate. Good: "Observer is updating the notebook in the background — the discussion continues." appears
 while an Analyst/Explorer turn is running at the same time, and the notebook version rises without the debate waiting.
 (With `DIALECTIC_OBSERVER_PARALLEL=0` the update runs between turns instead.)
+**Usage & Costs (rc.3):** after these discussions open *Usage & Costs* → *Today*. Good: the call count matches the
+turns you saw (agents, Observer, reviews), tokens are shown (not "not available") for both providers, a resumed
+agent turn is not much larger than the first one (no double counting), subscription roles show no cost, and the
+report shows "Usage for this version". If a role uses an API key: compare the cost with the provider console
+(Claude: "reported"; OpenAI: "estimated"). Export CSV once and check it contains no prompt text.
 
 ## 8. Backup and restore rehearsal (10 min)
 Settings → *Create backup now*. Then follow `BACKUP_RESTORE_GUIDE.md` → "Verified restore" (restore into an empty staging
@@ -93,6 +98,7 @@ directory and open it). Good: the restored copy shows your discussions.
   per requirement, marks live tests PASS only where your evidence shows it, and tags `v1.0.0`.
 
 Nothing in steps 1–8 sends data anywhere except to OpenAI and Anthropic through their official CLIs, and to
-websites the agents look up when you allow web access for a discussion — only hosts on the approved research
+websites the agents look up when you allow web access for a discussion. Fetches from the runner reach only hosts on the approved research
 allowlist (`DIALECTIC_EGRESS_ALLOW_HOSTS` in `deploy/.env`, default: the two providers plus encyclopedias, arXiv,
-DOI/Crossref, PubMed, OEIS, Wolfram, StackExchange/MathOverflow, GitHub, python.org and major publishers).
+DOI/Crossref, PubMed, OEIS, Wolfram, StackExchange/MathOverflow, GitHub, python.org and major publishers); the
+providers' own web search tools (Claude WebSearch, Codex web search) run on the provider side and are not limited by it.

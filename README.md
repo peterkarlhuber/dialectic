@@ -5,11 +5,11 @@ Two minds. New perspectives.
 Private, self-hosted personal discovery workspace: two AI agents discuss your question while an Observer keeps a living
 notebook and writes a reviewed report. Each role (Analyst, Explorer, Observer) chooses its own provider (OpenAI via the
 Codex CLI or Anthropic via Claude Code), sign-in method (your subscription or an API key), model and effort.
-Approved baseline: UJ-01–UJ-11, F-001–F-084, addendum F-085–F-092 (2026-12-05).
+Approved baseline: UJ-01–UJ-11, F-001–F-084, addenda F-085–F-092 (2026-12-05) and F-093–F-100 (Usage & Costs, mobile; 2026-12-06).
 
 Screenshots (sample data, FakeRunner): [`docs/screenshots/README.md`](docs/screenshots/README.md)
 
-**Status: 1.0.0-rc.2 — release candidate, not released.** All requirements are implemented and pass offline tests and
+**Status: 1.0.0-rc.3 — release candidate, not released.** All requirements are implemented and pass offline tests and
 CI; nothing is verified against real providers yet. The release waits for the owner steps in
 `OWNER_ACCEPTANCE_GUIDE.md` (live PoC on the target server, deployment, real use, acceptance). See
 `RELEASE_READINESS.md`.
@@ -35,4 +35,5 @@ Start with `CLAUDE.md`, `spec/README.md` and `DEVELOPMENT_STATUS.md`.
 - `poc/` Phase 0 harness (runner image, policies, live gates); `evidence/poc/` sanitized evidence
 - `deploy/` Docker Compose, app image, `.env.example`; `scripts/dialectic.sh` owner command
 - Guides: `INSTALLATION_GUIDE.md`, `DEPLOYMENT_GUIDE.md`, `USER_GUIDE.md`, `BACKUP_RESTORE_GUIDE.md`, `TROUBLESHOOTING.md`
+- Usage and API cost capture: `docs/USAGE_AND_COSTS.md`
 - Reports: `SECURITY_REPORT.md`, `TEST_REPORT.md`, `KNOWN_LIMITATIONS.md`, `CHANGELOG.md`; `docs/` analysis and ADRs

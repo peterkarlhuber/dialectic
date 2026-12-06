@@ -1,4 +1,4 @@
-# Known limitations (current: 1.0.0-rc.2, unreleased — owner live gates pending)
+# Known limitations (current: 1.0.0-rc.3, unreleased — owner live gates pending)
 
 * **Not verified with real providers.** All controller/UI tests use the TEST-ONLY fake provider. No requirement has a
   live PASS; 1.0.0 must not be released before the live gates pass on the target host (RELEASE_READINESS.md).
@@ -46,8 +46,15 @@
   someone with write access to the backup directory.
 * **Quota**: remaining subscription quota is never shown as a number (neither CLI reports it); the status page shows
   "unknown" and the last usage-limit error.
-* **Web access**: with web on, agents can reach any public HTTPS site through the egress proxy (private, metadata and
-  non-443 targets are refused); there is no domain allowlist. Keep web off for confidential briefs.
+* **Web access** (with web on for a discussion): the runner has no direct network; all its HTTPS traffic goes through
+  the egress proxy, which refuses private, metadata, CGNAT and non-443 targets and every host outside the suffix
+  allowlist `DIALECTIC_EGRESS_ALLOW_HOSTS` (default in `deploy/compose.infra.yaml`: provider/sign-in hosts plus
+  research sources such as Wikipedia, arXiv, DOI/Crossref, NIH, GitHub; sandbox-test checks that `example.com` gets 403).
+  Limits: (1) **provider-side web tools are outside the proxy** — Claude's WebSearch and Codex's hosted `web_search`
+  run on the provider's servers and can reach any site the provider allows; the proxy only governs fetches made from
+  inside the runner (e.g. Claude WebFetch, shell `curl`). (2) An allowlisted host can still receive data (e.g. a
+  query string or a GitHub gist). (3) The allowlist is suffix-based, so every subdomain of an allowed domain is
+  allowed. It reduces exfiltration paths; it is not full exfiltration protection. Keep web off for confidential briefs.
 * **AppArmor hosts** need the runner profile `poc/docker/apparmor-dialectic-runner` (installed by
   `scripts/dialectic.sh install`); without it the CLIs' sandbox fails closed and agent tools do not work.
 * **Codex ChatGPT sign-in** is checked by setup and before PoC runs, not before every production turn (Claude is
@@ -56,20 +63,28 @@
   unverified until P12 (`DIALECTIC_OBSERVER_PARALLEL=0` falls back to between-turn updates).
 * **API-key sign-in is untested against real providers.** The four sign-in paths are implemented and tested offline
   (argv, mounts, policies, key handling); every path stays blocked for real turns until a live P09 run covers it.
-  API usage is billed by the provider; Dialectic shows which roles use it but cannot show prices or remaining credit.
+  API usage is billed by the provider; Dialectic estimates cost from its price list but cannot show remaining credit.
 * **Model ids are not verified** by the app: suggestions are the official ids of 2026-12-05; a wrong id is rejected by
   the CLI and blocks the discussion with its message.
 * **Python switch**: when off, Python, Perl and (in the Codex sandbox) Node cannot run; the shell itself stays
   available when file reading/writing needs it.
 * Residual LOW findings of the final audit (details per requirement in REQUIREMENTS_VERIFICATION_REPORT.md):
-  multipart upload turns line breaks of a typed prompt into CRLF; the default prompt v0 is re-read from file (hash not
-  re-checked); peers see only the latest published copy of a file, not its version hash; session continuity
-  (resumed/rebuilt) is not shown in the UI; "claim-checked" is never downgraded; position references are not shown in
-  item history; interventions never claimed before End stay "queued"; an Observer instruction counts as delivered even
-  if that notebook update is rejected; a brief edited before start triggers a needless "direction revised" notice;
-  an interrupted turn is stored as "cancelled" (partial text kept, not given to the peer); the HTML report reader does
-  not show the app-generated provenance appendix (exports do); exports of an older report version use the current
-  brief/notebook in the appendix; research packages do not secret-scan artifact bytes; a branch stores the context at
-  creation, not the previewed one; the CLI backup command uses its own lock (it can abort, never corrupts); the setup
-  network check does not probe the egress proxy; images and CI actions are pinned by tag, not digest.
+  the default prompt v0 is re-read from file (hash not re-checked); peers see only the latest published copy of a
+  file, not its version hash; "claim-checked" is never downgraded; position references are not shown in item history;
+  an Observer instruction counts as delivered even if that notebook update is rejected; an interrupted turn is stored
+  as "cancelled" (partial text kept, not given to the peer); the HTML report reader does not show the app-generated
+  provenance appendix (exports do); research packages do not secret-scan artifact bytes; a branch stores the context
+  at creation, not the previewed one; the CLI backup command uses its own lock (it can abort, never corrupts); the
+  setup network check does not probe the egress proxy; images and CI actions are pinned by tag, not digest.
+  Fixed since rc.1/rc.2 and removed from this list: multipart CRLF in typed prompts, interventions left "queued"
+  (now "not delivered"), session continuity shown in the UI, exports of older report versions use the brief of their
+  own time, needless "direction revised" notice when the brief is edited before start (rc.3).
+* **Usage & Costs** (rc.3, details in `docs/USAGE_AND_COSTS.md`): only what the CLIs report is recorded. Token
+  shapes and cumulative-after-resume semantics follow the documented CLI output and are unverified live. Codex reports
+  no model and no cost, so OpenAI API cost is always an estimate from the price list; Claude's `total_cost_usd` is
+  itself a client-side estimate. A resumed call whose earlier cumulative value is unknown (e.g. calls made before
+  rc.3) gets usage "not available" instead of a guess. Calls before the rc.3 upgrade are not in the ledger
+  ("not recorded"). Prices change: estimates use the price list version stored with each record; an unknown model id
+  or long-context pricing beyond the list marks cost incomplete. Subscription quota is never shown as a number.
+  PoC/live-gate calls are not in the ledger (none has run).
 * **Screenshots** in `docs/screenshots/` show FakeRunner sample data, not real provider output.

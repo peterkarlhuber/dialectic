@@ -6,6 +6,7 @@ import { linkProps, navigate } from '../router.ts';
 import { ErrorNotice, Loading, Markdown, RoleTag, Confirm, fmtMs, STATE_LABEL, ROLE_LABEL, agentLine } from '../ui.tsx';
 import { Icon, RoleMark } from '../icons.tsx';
 import { FilesPanel, DirectionPanel, RunSettings, InterventionCard } from './WorkspacePanels.tsx';
+import { UsageSummary, type DiscussionUsage } from './Usage.tsx';
 import { DiscoveryActions, BranchDialog, type BranchOrigin } from './Discovery.tsx';
 
 interface NotebookResp { notebook: { version: number; through_seq: number; overview: string; items: Array<{ id: string; type: string; title: string; lifecycle: string; evidence_status: string }> }; status: string; observer_job: { state: string; trigger: string; since: string } | null }
@@ -178,6 +179,7 @@ export function Workspace({ id }: { id: string }) {
       </div>
     </div>
     {cfg && <div className="agent-strip" aria-label="Agents">{(['analyst', 'explorer', 'observer'] as const).map((r) => <span key={r}><RoleMark role={r} size={20} /><b className={`role-${r}`}>{ROLE_LABEL[r]}</b>{agentOf(r)}</span>)}</div>}
+    <UsageLine id={id} finished={turns.filter((t) => t.status !== 'running').length} />
     {d.state === 'BLOCKED' && <div className="notice warn" role="alert"><strong>Blocked:</strong> {d.block_reason ?? 'see events'}
       {needsAck && <p style={{ margin: '6px 0 0' }}><small>A provider call was already sent and did not complete (outcome unknown, timed out, cancelled or partial); the provider may have processed it. “Acknowledge and resume” allows one new attempt; it is never repeated automatically.</small></p>}</div>}
     {snap.awaiting_next && <div className="banner">Manual mode: the next turn ({d.next_role}) starts only when you click “Next turn”.</div>}
@@ -185,8 +187,15 @@ export function Workspace({ id }: { id: string }) {
     <ErrorNotice error={err} />
     <DiscoveryActions key={d.version} d={d} onChanged={() => void refresh()} onBranch={() => setBranch({ type: 'discussion' })} />
     <BranchDialog id={id} origin={branch} turns={turns} onClose={() => { setBranch(null); if (location.search) history.replaceState(null, '', location.pathname); }} />
-    <div className="tabs"><div role="tablist" aria-label="Workspace view" style={{ display: 'flex', gap: 2 }}>{(['discussion', 'notebook', 'activity', 'files'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+    <div className="tabs"><div role="tablist" aria-label="Workspace view" className="tablist">{(['discussion', 'notebook', 'activity', 'files'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={(e) => { setTab(t); const bar = (e.currentTarget as HTMLElement).closest('.tabs'); if (!wide && bar && bar.getBoundingClientRect().top < 70) setTimeout(() => window.scrollTo({ top: window.scrollY + (bar.parentElement?.querySelector('.ws')?.getBoundingClientRect().top ?? 0) - 120 }), 0); }}
       hidden={t === 'notebook' && wide && !barHidden}>{t[0]!.toUpperCase() + t.slice(1)}{t === 'notebook' && obsRunning ? ' •' : ''}</button>)}</div>
+      {/* rc.3 mobile: the tab bar stays reachable while scrolling a long discussion, with the essential controls beside it. */}
+      {!wide && <div className="ws-mini" role="group" aria-label="Discussion controls">
+        {can('pause') && <button disabled={busy} onClick={() => act('pause')} aria-label="Pause"><Icon name="pause" size={14} /></button>}
+        {can('resume') && <button className="primary" disabled={busy} onClick={() => act('resume', needsAck ? { acknowledge_unknown: true } : {})} aria-label={needsAck ? 'Acknowledge and resume' : 'Resume'}><Icon name="play" size={14} /></button>}
+        {snap.awaiting_next && <button className="primary" disabled={busy} onClick={() => act('next')} aria-label="Next turn"><Icon name="next" size={14} /></button>}
+        {!['COMPLETED', 'FAILED'].includes(d.state) && <button onClick={() => { setTab('discussion'); setTimeout(() => { endRef.current?.scrollIntoView({ block: 'end' }); (document.getElementById('iv') as HTMLTextAreaElement | null)?.focus({ preventScroll: true }); }, 0); }} aria-label="Write a message"><Icon name="send" size={14} /></button>}
+      </div>}
       {wide && <><span className="spacer" /><button className="quiet" aria-pressed={barHidden} onClick={() => { localStorage.setItem('dlx-nb-hidden', barHidden ? '' : '1'); setBarHidden(!barHidden); }}><Icon name="sidebar" size={14} />{barHidden ? 'Show notebook' : 'Hide notebook'}</button></>}</div>
     <div className={`ws ${barHidden && wide ? 'nobar' : ''}`}>
       <section aria-label="Discussion" hidden={tab === 'activity' || tab === 'files' || (tab === 'notebook' && window.innerWidth < 1100)}>
@@ -226,6 +235,14 @@ export function Workspace({ id }: { id: string }) {
     <Confirm open={confirm === 'end'} title="End the discussion?" confirmLabel="End and write report" danger onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void act('end'); }}>
       <p>No new debate turns start. The current turn finishes, then the Observer writes the final report within the reserved time.</p></Confirm>
   </div>;
+}
+
+/** F-099: quiet usage summary; reloads only when another call has finished. */
+function UsageLine({ id, finished }: { id: string; finished: number }) {
+  const [u, setU] = useState<DiscussionUsage | null>(null);
+  useEffect(() => { let live = true; get<{ usage: DiscussionUsage }>(`/api/discussions/${id}/usage`).then((r) => { if (live) setU(r.usage); }, () => {}); return () => { live = false; }; }, [id, finished]);
+  if (!u || (!u.recorded && !u.unrecorded_calls)) return null;
+  return <UsageSummary u={u} title="Usage" />;
 }
 
 /** Structured review output as a readable list instead of raw JSON (the full table is on the report page). */

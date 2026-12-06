@@ -7,6 +7,7 @@ import { latestNotebook, listReports, getReport } from './observer.ts';
 import { createExport, getExport, STATUS_LABEL, EXPORT_FORMATS, type ExportFormat } from './exports.ts';
 import type { BlobStore } from './files.ts';
 import { getConfig } from './config.ts';
+import { discussionUsage } from './usage.ts';
 import { listFindings, requestReportRevision } from './synthesis.ts';
 import type { PackageOptions } from './docexport.ts';
 import type { Profile } from './prompts.ts';
@@ -106,7 +107,8 @@ export function registerRunRoutes(app: FastifyInstance, db: Db, store: BlobStore
   app.get('/api/discussions/:id/reports/:version', { schema: { params: { type: 'object', required: ['id', 'version'], properties: { id: { type: 'string', pattern: UUID }, version: { type: 'string', pattern: '^\\d{1,6}$' } } } } },
     async (req: FastifyRequest<{ Params: { id: string; version: string } }>) => {
       const r = getReport(db, req.params.id, Number(req.params.version));
-      return { report: { ...r, meta: JSON.parse(r.meta_json), meta_json: undefined, status_label: STATUS_LABEL[r.status] ?? r.status } };
+      // F-098: usage as of this version (calls finished before the version was created; later extensions excluded).
+      return { report: { ...r, meta: JSON.parse(r.meta_json), meta_json: undefined, status_label: STATUS_LABEL[r.status] ?? r.status }, usage: discussionUsage(db, req.params.id, r.created_at) };
     });
 
   app.get('/api/export-formats', async () => ({ formats: EXPORT_FORMATS }));

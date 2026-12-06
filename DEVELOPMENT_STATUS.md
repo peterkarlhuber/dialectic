@@ -1,16 +1,16 @@
 # Development status
 
-_Last updated: 2026-12-05, rc.2 (flexible agents + premium UI; session: Claude Code Web, Opus 5.5). Update this file at the end of every session._
+_Last updated: 2026-12-06, rc.3 (Usage & Costs, mobile, RC.2 follow-ups; session: Claude Code Web, Opus 5.5). Update this file at the end of every session._
 
 | Item | Value |
 |---|---|
-| Current phase | **1.0.0-rc.2 release candidate (unreleased)** — flexible agents, premium UI, async Observer done; all owner-dependent gates pending |
-| Current release version | none released; code at **1.0.0-rc.2** (no 1.0.0 before the owner live gates and acceptance) |
-| Last completed work | rc.2: per-role provider/sign-in/model/effort, provider connections (API keys server-side), P09 per path, credential queue, UI redesign of all 11 stations, screenshot gallery `docs/screenshots/` |
+| Current phase | **1.0.0-rc.3 release candidate (unreleased)** — Usage & Costs ledger/page, mobile long discussions, doc sync done; all owner-dependent gates pending |
+| Current release version | none released; code at **1.0.0-rc.3** (no 1.0.0 before the owner live gates and acceptance) |
+| Last completed work | rc.3: usage ledger (migration v11) from CLI output, versioned price list, Usage & Costs page, per-discussion/report usage, CSV, mobile workspace, effort list per docs, allowlist doc correction. rc.2: per-role provider/sign-in/model/effort, provider connections (API keys server-side), P09 per path, credential queue, UI redesign of all 11 stations, screenshot gallery `docs/screenshots/` |
 | In progress | nothing in code; waiting for the owner steps in OWNER_ACCEPTANCE_GUIDE.md |
 | Last stable commit | `main` after the final-audit PR (evidence JSON records the exact SHA) |
-| Requirements | 92 IMPLEMENTED (F-001–F-084 + addendum F-085–F-092); offline PASS 92; live PASS 0 (63 NOT_RUN, 29 NOT_REQUIRED); acceptance PENDING 92 |
-| Failing tests | none (`npm test` 166/166, `npm run test:ui` 1/1 at 320–1440 px both themes + axe, typecheck clean, secret scan clean) |
+| Requirements | 100 IMPLEMENTED (F-001–F-084 + addenda F-085–F-092, F-093–F-100); offline PASS 100; live PASS 0 (67 NOT_RUN, 33 NOT_REQUIRED); acceptance PENDING 100 |
+| Failing tests | none (`npm test` 183/183, `npm run test:ui` 1/1 at 320–1440 px both themes + axe, typecheck clean, secret scan clean) |
 
 ## PoC gate status (details: `evidence/poc/REPORT.md`)
 * Live (real provider): **NOT_RUN** for P01–P10, P12, P14 (owner credentials + authorization required). P11 executed
@@ -103,6 +103,12 @@ Release blockers and residual risks: RELEASE_READINESS.md.
 * UI: design system in `web/src/styles.css` + `web/src/icons.tsx`; agent cards `web/src/views/Agents.tsx`.
 * Gallery: `npm run screenshots` then `python3 scripts/gallery-readme.py`.
 * Untested live: every API path, P05/P12 concurrency per path.
+
+## rc.3 — 2026-12-06 (owner directive: Usage & Costs + RC.2 follow-ups A–E)
+* `server/src/usage.ts` (record/aggregate/CSV), `server/src/pricing.ts` (edit + bump version to change prices),
+  `server/src/routes-usage.ts`, `web/src/views/Usage.tsx`; docs `docs/USAGE_AND_COSTS.md`.
+* Demo/test usage: `withDemoUsage` in `server/test/demo-data.ts` emits CLI-shaped cumulative usage.
+* Untested live: real usage shapes and cumulative semantics (F-094–F-097).
 
 ## Release checklist (owner, in this order)
 OWNER_ACCEPTANCE_GUIDE.md steps 1–9. After "Abnahme erteilt": record acceptance and live results per requirement in

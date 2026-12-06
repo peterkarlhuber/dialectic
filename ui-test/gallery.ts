@@ -42,8 +42,9 @@ async function main() {
   const srv = await startUiServer(0, 0, { script: demoScript({ agentDelayMs: 40, observerDelayMs: 40 }) });
   const { db, controller: c, store } = srv;
   patchPreferences(db, { roles: ROLE_MODELS } as Any);
-  // Sample: an Anthropic API key is "stored" (only the 4-character hint exists in the database; no key anywhere).
-  db.prepare("INSERT INTO preferences (key, json) VALUES ('connections', ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json").run(JSON.stringify({ 'anthropic:api': { hint: '…x7Qa', configured_at: new Date().toISOString() } }));
+  // Sample: API keys are "stored" (only the 4-character hints exist in the database; no key anywhere).
+  db.prepare("INSERT INTO preferences (key, json) VALUES ('connections', ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json").run(JSON.stringify({ 'anthropic:api': { hint: '…x7Qa', configured_at: new Date().toISOString() },
+    'openai:api': { hint: '…k2Pz', configured_at: new Date().toISOString() } }));
   const runner = srv.runner as Any;
 
   const make = (prompt: string, o: { profile?: string; objective?: string; title?: string; cfg?: (c: SessionConfig) => void }) => {
@@ -56,11 +57,17 @@ async function main() {
 
   // Library content: one completed reviewed discussion (the main example), a branch, drafts and an archived one.
   const MAIN_PROMPT = 'Warum liefert n² + n + 41 für n = 0 bis 39 nur Primzahlen – und gibt es ein Polynom, das ausschließlich Primzahlen liefert?';
-  const d1 = make(MAIN_PROMPT, { objective: 'Beweis oder Widerlegung, mit Erklärung der Primkette', title: 'Primzahlen aus n² + n + 41' });
+  // Usage & Costs sample (rc.3): an earlier discussion three days ago with the Analyst on the OpenAI API key (estimated cost),
+  // then the main discussion with the Explorer on the Anthropic API key (cost reported by Claude Code) — FakeRunner usage in CLI shape.
+  const early = make('Welche Annahmen stecken in der Aussage „Benchmarks messen Intelligenz"? Prüfe kritisch.', { profile: 'critical_review', title: 'Was messen KI-Benchmarks wirklich?',
+    cfg: (c) => { Object.assign(c.roles.analyst, { provider: 'openai', auth: 'api', model: 'gpt-6.2-sol', effort: 'high' }); c.final_review = false; c.max_rounds = 2; } });
+  await run(early);
+  for (const t of ['turn', 'usage_record']) db.prepare(`UPDATE ${t} SET started_at = strftime('%Y-%m-%dT%H:%M:%fZ', started_at, '-3 days'), ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', ended_at, '-3 days') WHERE discussion_id = ?`).run(early);
+  const d1 = make(MAIN_PROMPT, { objective: 'Beweis oder Widerlegung, mit Erklärung der Primkette', title: 'Primzahlen aus n² + n + 41',
+    cfg: (c) => { Object.assign(c.roles.explorer, { auth: 'api' }); } });
   await run(d1);
   setFavorite(db, d1, true); setTags(db, d1, ['Zahlentheorie', 'Beweis']);
-  const old = make('Welche Annahmen stecken in der Aussage „Benchmarks messen Intelligenz"? Prüfe kritisch.', { profile: 'critical_review', title: 'Was messen KI-Benchmarks wirklich?' });
-  setTags(db, old, ['Methodik']); setArchived(db, old, true, getDiscussion(db, old).version);
+  setTags(db, early, ['Methodik']); setArchived(db, early, true, getDiscussion(db, early).version);
   make('Entwirf drei unkonventionelle Experimente, um die Wirkung von Pausen auf kreatives Problemlösen zu testen.', { profile: 'creativity', title: 'Pausen und kreatives Problemlösen' });
   const draft = make('Lässt sich das Collatz-Problem für Startwerte der Form 2^k − 1 vereinfachen?', { title: 'Collatz für Mersenne-Startwerte' });
   const k = latestNotebook(db, d1).items.find((i) => i.type === 'next_step')?.id ?? 'K1';
@@ -110,6 +117,15 @@ async function main() {
   await shot('UJ-10', 'report', 'Reviewed final report', go(`/d/${d1}/reports/2`, 'main h1, main h2'));
   await shot('UJ-11', 'library', 'Connected Discovery Library', go('/library', 'main'));
   await shot('UJ-11', 'map', 'Discovery map: branches and their parents', async (p) => { await go('/library', 'main')(p); await p.click('button[role="tab"]:has-text("Map")'); await p.waitForTimeout(300); });
+  // rc.3 Usage & Costs
+  const allTime = async (p: Any) => { await go('/usage', 'h1')(p); await p.click('[role="radio"]:has-text("All time")'); await p.waitForSelector('.tile'); await p.waitForTimeout(300); };
+  await shot('Usage', 'overview', 'Usage & Costs: API cost, calls, tokens, discussions and active time; tokens per day', allTime);
+  await shot('Usage', 'breakdown', 'Breakdown by model and subscription vs API', async (p) => { await allTime(p); await p.click('[role="tab"]:has-text("Model")'); await p.locator('#bd-title').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, -80)); });
+  await shot('Usage', 'call-log', 'Call log with reported, estimated and subscription calls; CSV export', async (p) => { await allTime(p); await p.locator('#led-title').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, -60)); });
+  await shot('Usage', 'discussion', 'Usage summary of a discussion (quiet, collapsed by default; opened here)', async (p) => {
+    await go(`/d/${d1}`, 'details.usage-line')(p); await p.click('details.usage-line > summary'); await p.locator('details.usage-line').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, -120)); });
+  await shot('Usage', 'report', 'Usage of a final report version (only calls up to that version)', async (p) => {
+    await go(`/d/${d1}/reports/2`, 'details.usage-line')(p); await p.click('details.usage-line > summary'); await p.locator('details.usage-line').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, -160)); });
   await shot('UJ-11', 'branch', 'Branch with a previewed, frozen context', async (p) => {
     await go(`/d/${d1}/notebook`, 'main h2')(p); await p.locator('button:has-text("Branch from this")').first().click();
     await p.click('dialog[open] button:has-text("Preview context")'); await p.waitForSelector('dialog[open] [aria-label="Context preview"]');
@@ -146,6 +162,8 @@ async function main() {
     await go(`/d/${live}`, 'main')(p); await p.click('button[role="tab"]:has-text("Discussion")').catch(() => {});
     const ta = p.locator('form textarea').last(); if (await ta.count()) { await ta.fill('Explorer: Welche Rolle spielt die Diskriminante bei längeren Ketten?'); await ta.scrollIntoViewIfNeeded(); }
   });
+  await shot('UJ-07', 'long-discussion', 'Long discussion while scrolling: tab bar with controls and the composer stay reachable (mobile)', async (p) => {
+    await go(`/d/${live}`, 'article.msg')(p); await p.click('button[role="tab"]:has-text("Discussion")').catch(() => {}); await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight * 0.45)); });
   await browser.close();
   transition(db, live, 'end', { actor: 'owner' }); c.kick(live);
   await c.settled().catch(() => {});

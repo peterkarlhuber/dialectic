@@ -49,7 +49,7 @@ Fixed (each with a regression test unless noted):
 | — | found while fixing | Report-revision route rejected every real request (integer path param without coercion) | Fixed + test |
 
 Remaining open (all LOW, listed per requirement in REQUIREMENTS_VERIFICATION_REPORT.md and KNOWN_LIMITATIONS.md):
-19 requirement findings, plus security LOWs: no host allowlist in the egress proxy when web access is on, Codex
+19 requirement findings, plus security LOWs: egress allowlist limits (rc.3 correction: the proxy does enforce a suffix host allowlist; provider-side web tools are outside it — see SECURITY_REPORT.md S6), Codex
 ChatGPT-login check only in setup and the PoC (Claude is checked every turn), images/actions pinned by tag, not digest.
 F-031 stays PARTIAL: the Observer runs between debate turns instead of in parallel (allowed by the criterion only if
 provider concurrency requires it; P12 has not run).

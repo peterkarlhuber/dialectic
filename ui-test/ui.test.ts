@@ -67,12 +67,25 @@ test('T-UX: full flow, widths 320/390/430/768/1024/1440, both themes, keyboard, 
     await page.goto(discussionUrl); await page.click('button:has-text("Reopen…")'); await page.waitForSelector('dialog[open] >> text=Reopen this completed discussion');
     await page.keyboard.press('Escape'); await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
     await page.goto(`${srv.url}/status`); await page.waitForSelector('h2:has-text("Providers")'); await page.waitForSelector('text=Setup checks have not been run');
+    // rc.3 Usage & Costs: page, breakdowns, CSV, per-discussion and per-report summaries (sample usage in CLI shape)
+    await page.goto(`${srv.url}/usage`); await page.waitForSelector('h1:has-text("Usage & Costs")');
+    await page.click('[role="radio"]:has-text("All time")'); await page.waitForSelector('.tile:has-text("Agent calls")');
+    assert.ok(Number(await page.textContent('.tile:has-text("Agent calls") b')) > 0, 'calls recorded');
+    for (const tab of ['Provider', 'Model', 'Role', 'Reasoning effort', 'Subscription vs API', 'Discussion']) { await page.click(`[role="tab"]:has-text("${tab}")`); await page.waitForSelector('.usage-table tbody tr'); }
+    const csv = await page.evaluate(async () => { const a = document.querySelector('a[download]') as HTMLAnchorElement; const r = await fetch(a.href); return { ct: r.headers.get('content-type'), body: await r.text() }; });
+    assert.match(csv.ct ?? '', /text\/csv/); assert.match(csv.body, /^turn_id,ended_at,/); assert.ok(!csv.body.includes('XSS-PROBE') && !csv.body.includes('irrational'), 'no discussion content in the CSV');
+    await page.click('[role="radio"]:has-text("Custom")'); await page.fill('#uf', '2000-01-01'); await page.fill('#ut', '2000-01-02'); await page.waitForSelector('text=No calls in this period.');
+    await page.goto(discussionUrl); await page.waitForSelector('details.usage-line >> text=/Usage: \\d+ calls/');
+    await page.goto(`${discussionUrl}/reports/1`); await page.waitForSelector('details.usage-line >> text=Usage for this version');
+    await page.setViewportSize({ width: 390, height: 800 }); await page.goto(discussionUrl); await page.waitForSelector('.tabs');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.tabs')!).position), 'sticky', 'mobile: tab bar stays reachable');
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${srv.url}/settings`); await page.click('button:has-text("Create backup now")'); await page.waitForSelector('text=/Backup backup-.* created/');
     for (const theme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: theme }); // owner theme is "system" → the app follows the OS scheme
       for (const width of [320, 390, 430, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 800 });
-        for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/1`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/settings`, `${srv.url}/library`, `${branchUrl}/config`, `${srv.url}/status`]) {
+        for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/1`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/settings`, `${srv.url}/library`, `${branchUrl}/config`, `${srv.url}/status`, `${srv.url}/usage`]) {
           await page.goto(path); await page.waitForTimeout(150);
           assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), theme, `theme ${theme} applied on ${path}`);
           if (shots && (width === 390 || width === 1440)) {
@@ -86,7 +99,7 @@ test('T-UX: full flow, widths 320/390/430/768/1024/1440, both themes, keyboard, 
     }
     // automated accessibility check (WCAG 2.x A/AA rules) on the main views
     await page.setViewportSize({ width: 1440, height: 900 });
-    for (const theme of ['light', 'dark'] as const) for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/setup`, `${srv.url}/library`, `${srv.url}/library#map`, `${srv.url}/settings`, `${srv.url}/status`]) {
+    for (const theme of ['light', 'dark'] as const) for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/2`, `${discussionUrl}/notebook`, `${srv.url}/setup`, `${srv.url}/library`, `${srv.url}/library#map`, `${srv.url}/settings`, `${srv.url}/status`, `${srv.url}/usage`]) {
       await page.emulateMedia({ colorScheme: theme }); await page.goto(path);
       if (path.endsWith('#map')) await page.click('[role="tab"]:has-text("Map")');
       await page.waitForTimeout(250);
