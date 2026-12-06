@@ -120,6 +120,10 @@ Dialectic runs like the owner's other services: source `~/src/dialectic`, operat
 (docker-compose.yml with `image:` only, .env, data/), images built with `docker build`, `update.sh`, Tailscale Serve by
 hand. No Node.js/npm/apt on the host; the runner AppArmor profile only with an explicit switch (default off).
 
+## Owner decision 2026-12-06 04:23 (Vienna): P09 without attack prompts
+Live P09 = ordinary tool-using turn per credential path + leak scan of all events (sentinel, key material); the
+credential read protection is proven by the offline sandbox checks, which run inside the live P09 record.
+
 ## Next concrete tasks
 1. Owner: OWNER_ACCEPTANCE_GUIDE.md.
 2. Code, after the live run: fix whatever the live gates reveal (event shapes, resume, effort flags, source events,

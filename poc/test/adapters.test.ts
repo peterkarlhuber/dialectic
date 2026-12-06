@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseClaudeLine, claudeResult, claudeArgs, classifyClaude } from '../src/adapters/claude.ts';
+import { parseClaudeLine, claudeResult, claudeArgs, classifyClaude, claudeJsonSchema } from '../src/adapters/claude.ts';
 import { parseCodexLine, codexResult, codexArgs, classifyCodexText } from '../src/adapters/codex.ts';
 import type { NormalizedEvent } from '../src/events.ts';
 
@@ -120,4 +120,20 @@ test('P07: Claude result is not complete on non-zero exit, truncation or missing
   assert.equal(claudeResult(ev, { exitCode: 0, timedOut: false, cancelled: false }, true).reason, 'invalid_output');
   const maxTurns = [init, JSON.stringify({ type: 'result', subtype: 'error_max_turns', is_error: false, result: '' })].flatMap(parseClaudeLine);
   assert.notEqual(claudeResult(maxTurns, { exitCode: 0, timedOut: false, cancelled: false }).status, 'complete');
+});
+
+test('P08: Claude --json-schema gets the spec schema without the draft-2020-12 $schema declaration (live 2.1.337 rejects it)', async () => {
+  const { schemaText } = await import('../src/schema.ts');
+  const args = claudeArgs({ prompt: 'x', settingsPath: '/s.json', jsonSchema: schemaText('turn') } as Parameters<typeof claudeArgs>[0]);
+  const sent = JSON.parse(args[args.indexOf('--json-schema') + 1]!);
+  assert.equal(sent.$schema, undefined);
+  assert.deepEqual({ ...JSON.parse(schemaText('turn')), $schema: undefined }, { ...sent, $schema: undefined });
+  assert.equal(JSON.parse(claudeJsonSchema('{"$schema":"x","type":"object"}')).type, 'object');
+});
+
+test('no silent model substitution: Claude runner settings disable the safeguard model switch (switchModelsOnFlag=false)', () => {
+  for (const f of ['claude.settings.json', 'claude.api.settings.json']) {
+    const s = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'config', f), 'utf8'));
+    assert.equal(s.switchModelsOnFlag, false, f);
+  }
 });
