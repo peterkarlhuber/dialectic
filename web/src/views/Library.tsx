@@ -6,6 +6,7 @@ import { linkProps } from '../router.ts';
 import { ErrorNotice, Loading, useLoad, STATE_LABEL } from '../ui.tsx';
 import { Icon } from '../icons.tsx';
 import { PROFILES } from './Studio.tsx';
+import { DeleteDialog } from './Discovery.tsx';
 import { t, tmap, fmtDateTime } from '../i18n.ts';
 
 interface Row extends Discussion { favorite: number; tags: string[]; hits?: Array<{ kind: string; ref: string; snippet: string }> }
@@ -52,6 +53,8 @@ export function Library() {
     .filter(([, x]) => x !== undefined && x !== '') as Array<[string, string]>).toString();
   const r = useLoad(() => view ? get<{ discussions: Row[] }>(`/api/discussions?${qs}`) : Promise.resolve(undefined), [qs, !!view]);
   const set = (p: Partial<View>) => { setView({ ...v, ...p }); setSaved(false); };
+  const [delRow, setDelRow] = useState<Row | null>(null);
+  const ACTIVE = ['PREFLIGHT', 'INITIAL', 'REVEAL', 'DEBATE', 'PAUSING', 'INTERRUPTING', 'FINALIZING'];
   const fav = (row: Row) => put(`/api/discussions/${row.id}/favorite`, { favorite: !row.favorite }).then(r.reload, () => {});
   return <div>
     <div className="page-head"><div><div className="eyebrow">{t('Connected discovery')}</div><h1>{t('Library')}</h1></div>
@@ -78,6 +81,9 @@ export function Library() {
             {d.hits?.map((h, i) => <div key={i} className="hit"><span className="chip">{KIND[h.kind] ?? h.kind}</span> <Snippet s={h.snippet} /></div>)}
             <div style={{ marginTop: 6 }}><Tags row={d} onSaved={() => { r.reload(); meta.reload(); }} /></div>
           </div>
+          <button className="quiet lib-del" disabled={ACTIVE.includes(d.state)} title={ACTIVE.includes(d.state) ? t('Pause or end the discussion first') : undefined}
+            aria-label={t('Delete {title}…', { title: d.title || t('Untitled') })} onClick={() => setDelRow(d)}><Icon name="trash" size={14} /></button>
         </li>)}</ul>}</>}
+    {delRow && <DeleteDialog d={delRow} onClose={() => setDelRow(null)} onDeleted={() => { r.reload(); meta.reload(); }} />}
   </div>;
 }

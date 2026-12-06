@@ -128,7 +128,8 @@ export function Workspace({ id }: { id: string }) {
     if (kind === 'agent_event' && typeof data.turnId === 'string') { const ev = { seq: data.seq as number, ts: data.ts as string, actor: data.actor as string, ...(data.payload as object) } as AgentEvent; setLive((l) => ({ ...l, [data.turnId as string]: [...(l[data.turnId as string] ?? []), ev].slice(-200) })); return; }
     clearTimeout(timer.current); timer.current = setTimeout(() => void refresh(), 150);
   });
-  useEffect(() => { const onScroll = () => { atBottom.current = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80; }; window.addEventListener('scroll', onScroll); return () => window.removeEventListener('scroll', onScroll); }, []);
+  const [farDown, setFarDown] = useState(false); // long discussions: offer a quick way back to the top (owner 2026-12-06)
+  useEffect(() => { const onScroll = () => { atBottom.current = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80; setFarDown(window.scrollY > 1200); }; window.addEventListener('scroll', onScroll, { passive: true }); return () => window.removeEventListener('scroll', onScroll); }, []);
   useEffect(() => { if (atBottom.current) endRef.current?.scrollIntoView({ block: 'end' }); }, [turns.length]);
 
   if (err && !snap) return <ErrorNotice error={err} />;
@@ -224,6 +225,7 @@ export function Workspace({ id }: { id: string }) {
         {revealed && turns.some((x) => x.kind === 'initial') && <div className="reveal-line">{t('Revealed together · both initial positions were committed before either was shared')}</div>}
         {stream.map((s) => s.node)}
         <div ref={endRef} />
+        {farDown && <button type="button" className="to-top" onClick={() => { window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); (document.querySelector('main h1') as HTMLElement | null)?.focus?.(); }}><Icon name="back" size={16} />{t('Back to top')}</button>}
         {!['COMPLETED', 'FAILED'].includes(d.state) && <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }} aria-label={t('Message the agents')}>
           <div className="composer-box">
             <label htmlFor="iv" className="sr-only">{t('Your message')}</label>

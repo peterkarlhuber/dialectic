@@ -245,3 +245,11 @@ test('F-004: the discussion language also covers interim messages between tool s
   assert.match(de, /German/); assert.match(de, /interim progress messages/);
   assert.match(languageLine({ language: 'auto' } as Parameters<typeof languageLine>[0], 'auto'), /interim progress messages.*language of the original brief/);
 });
+
+test('Owner 2026-12-06: derived titles are short (first sentence or ≤ 70 chars at a word boundary), not the whole prompt', async () => {
+  const { deriveTitle } = await import('../src/brief.ts');
+  assert.equal(deriveTitle('Beweise oder widerlege: √2 ist irrational. Danach mehr Text, der nicht in den Titel gehört.', []), 'Beweise oder widerlege: √2 ist irrational.');
+  const long = deriveTitle('Ist intermittierendes Fasten (z. B. 16:8) für gesunde Erwachsene beim Gewichtsverlust und bei Stoffwechselmarkern überlegen?', []);
+  assert.ok(long.length <= 71 && long.endsWith('…') && !long.includes('(z.…'), long);
+  assert.equal(deriveTitle('# Titel\nText', []), 'Titel');
+});

@@ -45,8 +45,15 @@ export function createWithBrief(db: Db, store: BlobStore, b: BriefInput, files: 
 }
 
 export function deriveTitle(prompt: string, files: ValidatedFile[]): string {
-  const line = prompt.trim().split('\n')[0]?.trim() ?? '';
-  if (line) return line.length > 80 ? line.slice(0, 79) + '…' : line;
+  // Short, readable title: the first sentence of the first line if it fits, otherwise cut at a word boundary.
+  const line = (prompt.trim().split('\n')[0] ?? '').replace(/^#+\s*/, '').trim();
+  if (line) {
+    const sentence = /^.{8,80}?(?:[?!]|(?<=\p{L}{3})\.)(?=\s|$)/u.exec(line)?.[0]; // "z. B." is no sentence end
+    if (sentence) return sentence;
+    if (line.length <= 70) return line;
+    const cut = line.slice(0, 70); const sp = cut.lastIndexOf(' ');
+    return `${(sp > 30 ? cut.slice(0, sp) : cut).replace(/[\s,;:–-]+$/u, '')}…`;
+  }
   return files[0] ? `Files: ${files.map((f) => f.name).join(', ')}`.slice(0, 80) : 'Untitled';
 }
 

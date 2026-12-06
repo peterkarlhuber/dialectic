@@ -7,6 +7,10 @@
 - Desktop: no separate "Notebook" tab next to the side panel and its show/hide button (the tab stays on narrow screens).
 - The discussion-language instruction now explicitly covers interim messages between tool steps (shown live as
   provisional text), not only the final answer. Prompt text only; runner, policies and fingerprint unchanged.
+- Deleting: a hint explains why Archive/Delete are unavailable while a discussion runs; delete directly from the
+  library (trash button per entry); confirmation by typing DELETE (German: LÖSCHEN) instead of the whole title.
+- Titles: automatic titles are short (first sentence, or ≤ 70 characters cut at a word); "Rename…" on the discussion page.
+- Long discussions: a "Back to top" button appears after scrolling far down.
 
 ## Unreleased — Observer notebook in short discussions (owner's first real run)
 - The Observer's final notebook reconciliation may now use the final reserve (it is part of the final phase) and

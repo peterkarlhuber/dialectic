@@ -810,4 +810,13 @@ export const DE: Record<string, string> = {
   "File created": "Datei erstellt",
   "Tool": "Werkzeug",
   "Error": "Fehler",
+  "Pause or end the discussion first": "Erst pausieren oder beenden",
+  "Archive and delete are available once the discussion is paused, ended or blocked.": "Archivieren und Löschen gehen, sobald die Diskussion pausiert, beendet oder blockiert ist.",
+  "Delete {title}…": "{title} löschen …",
+  "Back to top": "Nach oben",
+  "DELETE": "LÖSCHEN",
+  "Type {word} to confirm:": "Zur Bestätigung {word} eintippen:",
+  "Rename…": "Umbenennen …",
+  "Rename discussion": "Diskussion umbenennen",
+  "Save": "Speichern",
 };
