@@ -83,7 +83,7 @@ test('AT-050: invalid review output is handled safely → partially reviewed; mi
 });
 
 test('AT-049 + budget: no time for reviews → the draft stays labelled "Draft — not reviewed"', async () => {
-  const x = setup({ script: (clock) => scripted((req) => { if (req.schema === 'report' && !/REVISION/.test(req.prompt)) clock.t += 20 * 60_000; return undefined; }, clock) });
+  const x = setup({ script: (clock) => scripted((req) => { if (req.schema === 'report' && !/REVISION/.test(req.prompt)) clock.t += 30 * 60_000; return undefined; }, clock) });
   const d = await start(x);
   assert.equal(d.state, 'COMPLETED', d.block_reason ?? '');
   assert.deepEqual(listReports(x.db, x.id).map((r) => r.status), ['draft']);

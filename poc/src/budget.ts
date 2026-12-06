@@ -26,6 +26,12 @@ export function debateTurnDeadlineMs(b: Budget, u: Usage, perTurnCapMs: number):
   return Math.max(0, Math.min(perTurnCapMs, b.maxActiveMs - b.finalReserveMs - u.activeMs));
 }
 
+/** Deadline for the Observer's final notebook reconciliation (final phase): may use the reserve, but always leaves
+ * at least one minute for each planned report turn (same minimum the config validation requires). */
+export function finalNotebookDeadlineMs(b: Budget, u: Usage, perTurnCapMs: number, review: boolean): number {
+  return Math.max(0, Math.min(perTurnCapMs, b.maxActiveMs - u.activeMs - plannedFinalTurns(review) * 60_000));
+}
+
 /** Final synthesis may start only if the remaining time covers it; otherwise BLOCKED with partial results. */
 export function mayFinalize(b: Budget, u: Usage): boolean {
   return b.maxActiveMs - u.activeMs > 0;

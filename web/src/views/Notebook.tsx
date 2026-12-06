@@ -66,7 +66,7 @@ export function NotebookView({ id }: { id: string }) {
           {r.data.versions.map((v) => <option key={v.version} value={v.version}>v{v.version} · {t('through #{n}', { n: v.through_seq })} · {fmtDateTime(v.created_at)}</option>)}</select>
         <span className={`chip ${r.data.status === 'current' ? 'ok' : 'warn'}`}>{t(r.data.status)}</span></div></div>
     {version && <div className="notice">{t('Read-only snapshot of version {v}, exactly as recorded.', { v: version })}</div>}
-    {r.data.status !== 'current' && r.data.last_status && <div className="notice warn"><small>{String(r.data.last_status.reason ?? r.data.last_status.error ?? '')}</small></div>}
+    {r.data.status !== 'current' && r.data.last_status && <div className="notice warn"><small>{t(String(r.data.last_status.reason ?? r.data.last_status.error ?? ''))}</small></div>}
     {err !== undefined && <ErrorNotice error={err} />}
     {!nb.version ? <p className="muted">{t('The Observer has not produced a notebook version yet.')}</p> : <>
       <div className="overview"><Markdown text={nb.overview} /></div>

@@ -209,7 +209,7 @@ test('AT-081/T-STATE: restart recovery marks in-flight turns UNKNOWN and blocks;
 
 test('AT-016/T-LIMIT: active time cap with final reserve stops debate; no extra spend after the cap', async () => {
   const clock = new FakeClock();
-  // quick: 15 min total, 5 min reserve. Each turn costs 4 min of fake wall clock; parallel initial counted once.
+  // quick: 25 min total, 10 min reserve. Each turn costs 4 min of fake wall clock; parallel initial counted once.
   const x = setup({ clock, script: scripted(undefined, clock, 4 * 60_000), cfg: (c) => { c.max_rounds = 30; } });
   const d = await start(x);
   const t = turnRows(x.db, x.id);
@@ -219,6 +219,11 @@ test('AT-016/T-LIMIT: active time cap with final reserve stops debate; no extra 
   assert.equal(JSON.parse(lr.payload_json).reason, 'reserve_reached');
   assert.ok(t.filter((r) => r.role !== 'observer').length <= 4);
   assert.ok(x.runner.calls.every((r) => r.deadlineMs <= 60_000));
+  // 2026-12-06 (owner's first real run): the debate ran up to the reserve, so the final notebook reconciliation was
+  // skipped ("no budget before final reserve") and the notebook stayed stale. It belongs to the final phase and may
+  // use the reserve (leaving 1 min per planned report turn).
+  assert.ok(kinds(x.db, x.id).includes('notebook_version'), 'final reconciliation ran from the reserve');
+  assert.equal(x.db.prepare("SELECT COUNT(*) AS n FROM event WHERE discussion_id = ? AND kind = 'notebook_stale'").get(x.id)!.n, 0);
 
   const clock2 = new FakeClock();
   const y = setup({ clock: clock2, script: scripted(undefined, clock2, 8 * 60_000), cfg: (c) => { c.max_rounds = 30; c.final_reserve_ms = 2 * 60_000; c.max_active_ms = 15 * 60_000; } });

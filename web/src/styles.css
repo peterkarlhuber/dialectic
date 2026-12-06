@@ -13,6 +13,7 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
   --side-w: 264px;
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235C6570' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
 }
 @media (prefers-color-scheme: dark) { :root[data-theme="system"] {
   color-scheme: dark;
@@ -21,6 +22,7 @@
   --a: #5CC3A3; --e: #DDA584; --o: #A9BFE9; --a-tint: #16302A; --e-tint: #33261F; --o-tint: #1F2738;
   --danger: #FF8A80; --danger-tint: #3A1F1D; --warn: #F2C46D; --warn-tint: #352B17; --ok: #7FD1A8; --ok-tint: #18301F; --focus: #A9BFE9;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23A0A9B3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
 } }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -29,6 +31,7 @@
   --a: #5CC3A3; --e: #DDA584; --o: #A9BFE9; --a-tint: #16302A; --e-tint: #33261F; --o-tint: #1F2738;
   --danger: #FF8A80; --danger-tint: #3A1F1D; --warn: #F2C46D; --warn-tint: #352B17; --ok: #7FD1A8; --ok-tint: #18301F; --focus: #A9BFE9;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23A0A9B3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
 }
 
 /* ---------- base ---------- */
@@ -76,6 +79,25 @@ input:focus, textarea:focus, select:focus { border-color: var(--focus); outline:
 input[type=checkbox], input[type=radio] { min-height: 0; width: 16px; height: 16px; accent-color: var(--ink); margin: 0; flex: none; }
 textarea { width: 100%; min-height: 110px; resize: vertical; line-height: 1.55; }
 input, select { width: 100%; }
+/* Dropdowns: own look instead of the browser's square native control (rounded, soft chevron, hover). Where the browser
+   supports customizable selects (appearance: base-select), the open list is styled too; elsewhere it stays native. */
+select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 36px; text-overflow: ellipsis;
+  background: var(--surface) var(--chev) no-repeat right 12px center / 14px; transition: border-color .12s, background-color .12s; }
+select:hover:not(:disabled) { border-color: var(--muted); }
+select:disabled { opacity: .55; cursor: not-allowed; }
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { display: inline-flex; align-items: center; gap: 8px; background-image: none; padding-right: 12px; }
+  select::picker-icon { content: ''; flex: none; width: 14px; height: 14px; margin-left: auto; background: var(--chev) no-repeat center / 14px; transition: rotate .15s; }
+  select:open::picker-icon { rotate: 180deg; }
+  ::picker(select) { border: 1px solid var(--line2); border-radius: var(--r2); background: var(--surface); color: var(--text); box-shadow: var(--shadow);
+    padding: 4px; margin-block: 4px; max-height: min(60vh, 420px); overflow-y: auto; }
+  select option { padding: 7px 10px; border-radius: 7px; font-size: 14.5px; cursor: pointer; }
+  select option:hover, select option:focus-visible { background: var(--surface2); outline: none; }
+  select option:checked { font-weight: 600; }
+  select option::checkmark { color: var(--o); }
+}
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { opacity: .5; }
 label { display: block; margin: var(--s3) 0 6px; font-weight: 550; font-size: 13.5px; color: var(--text2); }
 label.check { display: flex; gap: 8px; align-items: center; font-weight: 400; font-size: 14px; color: var(--text); margin: 6px 0; cursor: pointer; }
 fieldset { border: 0; padding: 0; margin: var(--s5) 0 0; min-width: 0; }
@@ -305,7 +327,7 @@ details.tools pre { white-space: pre-wrap; max-height: 300px; font-size: 12px; }
 .composer textarea { border: 0; min-height: 64px; max-height: 40vh; resize: vertical; background: transparent; padding: 10px 12px; font-size: 15px; }
 .composer textarea:focus { outline: none; }
 .composer-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 2px 4px 4px; }
-.composer-tools select { width: auto; min-height: 32px; padding: 4px 28px 4px 10px; font-size: 13.5px; border-color: var(--line); }
+.composer-tools select { width: auto; min-height: 32px; padding: 4px 30px 4px 10px; background-position: right 9px center; font-size: 13.5px; border-color: var(--line); }
 .composer-hint { font-size: 12.5px; color: var(--muted); padding: 4px 8px 0; }
 .iv-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 550; }
 
@@ -341,7 +363,7 @@ body.reading .report-shell { max-width: 700px; }
 
 /* ---------- library ---------- */
 .lib-filters { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin: var(--s3) 0 var(--s4); }
-.lib-filters select { width: auto; min-height: 34px; font-size: 13.5px; padding: 4px 28px 4px 10px; }
+.lib-filters select { width: auto; min-height: 34px; font-size: 13.5px; padding: 4px 30px 4px 10px; background-position: right 9px center; }
 .search { position: relative; }
 .search .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
 .search input { padding-left: 38px; min-height: 44px; border-radius: var(--r3); font-size: 15.5px; }

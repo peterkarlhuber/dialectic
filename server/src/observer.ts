@@ -13,7 +13,7 @@ import { requeueRejected } from './interventions.ts';
 import { finalize, runReportRevision } from './synthesis.ts';
 import { indexDoc } from './search.ts';
 import { deriveClaimChecks, sourcesForPrompt, artifactsForPrompt } from './knowledge.ts';
-import { debateTurnDeadlineMs } from '../../poc/src/budget.ts';
+import { debateTurnDeadlineMs, finalNotebookDeadlineMs } from '../../poc/src/budget.ts';
 import { specErrors } from './validate.ts';
 import type { Controller, ControllerHooks } from './controller.ts';
 import { getConfig, type StoredConfig } from './config.ts';
@@ -132,8 +132,12 @@ export async function notebookUpdate(c: Controller, d: DiscussionRow, cfg: Store
   const watermark = seqBounds(db, d.id).max;
   const nb = latestNotebook(db, d.id);
   if (!hasNewMaterial(db, d.id, nb.through_seq)) return true; // F-043: nothing new to document → no extra Observer turn
-  const deadline = debateTurnDeadlineMs(c.budget(cfg.session), c.usage(d.id), c.perTurnCapMs);
-  if (deadline <= 0) { appendEvent(db, d.id, 'notebook_stale', 'controller', { reason: 'no budget before final reserve', covered_through: nb.through_seq, trigger }); return false; }
+  // During the debate a notebook update never eats into the final reserve. The final reconciliation belongs to the
+  // final phase: it may use the reserve, but leaves at least one minute for every planned report turn.
+  const final = getDiscussion(db, d.id).state === 'FINALIZING';
+  const deadline = final ? finalNotebookDeadlineMs(c.budget(cfg.session), c.usage(d.id), c.perTurnCapMs, cfg.session.final_review)
+    : debateTurnDeadlineMs(c.budget(cfg.session), c.usage(d.id), c.perTurnCapMs);
+  if (deadline <= 0) { appendEvent(db, d.id, 'notebook_stale', 'controller', { reason: final ? 'no time left for the notebook before the final report' : 'no budget before final reserve', covered_through: nb.through_seq, trigger }); return false; }
   const brief = getBrief(db, d.id, d.brief_version);
   const marker = `DLX-${randomBytes(6).toString('hex')}`;
   const turns = committedTurns(c, d);
