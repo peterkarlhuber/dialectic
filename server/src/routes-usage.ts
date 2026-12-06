@@ -2,7 +2,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { type Db, AppError } from './db.ts';
 import { getDiscussion } from './state.ts';
-import { usageReport, usageRows, usageCsv, discussionUsage, isoBound, validTimeZone, type UsageFilter } from './usage.ts';
+import { usageReport, usageRows, usageCsv, discussionUsage, isoBound, validTimeZone, MAX_ROWS, type UsageFilter } from './usage.ts';
 
 const UUID = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 const ISO = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,3})?)?Z$';
@@ -33,7 +33,9 @@ export function registerUsageRoutes(app: FastifyInstance, db: Db): void {
     usageReport(db, filterOf(req.query), { tz: tzOf(req.query) }));
 
   app.get('/api/usage/export.csv', { schema: { querystring: query } }, async (req: FastifyRequest<{ Querystring: Q }>, reply) => {
-    const csv = usageCsv(usageRows(db, filterOf(req.query)));
+    const rows = usageRows(db, filterOf(req.query));
+    const csv = usageCsv(rows);
+    if (rows.length >= MAX_ROWS) reply.header('x-dialectic-truncated', String(MAX_ROWS)); // narrow the period to export the rest
     const stamp = new Date().toISOString().slice(0, 10);
     return reply.type('text/csv; charset=utf-8').header('content-disposition', `attachment; filename="dialectic-usage-${stamp}.csv"`).send(csv);
   });

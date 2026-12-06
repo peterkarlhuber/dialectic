@@ -34,6 +34,7 @@ function fixture() {
   Object.assign(cfg.roles.analyst, { provider: 'openai', auth: 'api', model: 'gpt-6.2-sol', effort: 'high' });
   Object.assign(cfg.roles.explorer, { provider: 'anthropic', auth: 'api', model: 'claude-sonnet-5-5', effort: 'medium' });
   saveConfig(db, d.id, cfg, { actor: 'owner', preset: 'quick' });
+  db.prepare("UPDATE schema_migrations SET applied_at = '2026-01-01T00:00:00.000Z' WHERE version = 11").run(); // ledger existed before the fixture calls
   const sid = randomUUID();
   db.prepare("INSERT INTO agent_session (id, discussion_id, epoch, role, provider, workspace_id, capability_snapshot, created_at) VALUES (?, ?, 1, 'analyst', 'openai', 'e1/analyst', '{}', ?)").run(sid, d.id, new Date().toISOString());
   let clock = Date.parse('2026-12-01T10:00:00.000Z'); let round = 0;
@@ -110,8 +111,8 @@ test('cumulative counter reset (Codex context-window refill), zero growth and un
   assert.equal(x.row(r).usage_basis, 'unavailable'); assert.match(x.row(r).usage_note!, /decreased/);
   const n = x.call({ usage: codex(1300, 0, 40), ref: 'R' });      // the reset total is a valid baseline again
   assert.equal(x.row(n).usage_basis, 'delta'); assert.equal(x.row(n).input_tokens, 500);
-  const z = x.call({ usage: codex(1300, 0, 40), ref: 'R' });      // no growth at all for a sent call: stale total
-  assert.equal(x.row(z).usage_basis, 'unavailable');
+  const z = x.call({ usage: codex(1300, 0, 40), ref: 'R' });      // no growth (e.g. rejected before the model ran): a known 0
+  assert.equal(x.row(z).usage_basis, 'delta'); assert.equal(x.row(z).input_tokens, 0); assert.equal(x.row(z).cost_usd, 0);
   // sub(): an unknown baseline field is not 0.
   const base = extractSnapshot('openai', { input_tokens: 100, output_tokens: 10 }, 'm')!;           // cached not reported
   const cur = extractSnapshot('openai', { input_tokens: 300, cached_input_tokens: 150, output_tokens: 30 }, 'm')!;
@@ -278,4 +279,69 @@ test('aggregates keep unknown parts visible: missing usage, partial fields, cost
   assert.ok(s.partial.includes('web_search') === false);
   const md = usageMarkdown(discussionUsage(x.db, x.did));
   assert.match(md, /1 call\(s\) without usage data/); assert.match(md, /lower bound/);
+});
+
+// ------------------------------------------------------------------ independent review findings (rc.4 review)
+
+test('review: Claude span after a call that did not exit normally is a lower bound, never a complete cost', () => {
+  const x = fixture();
+  const claude = (cr: number, out: number, cost: number) => ({ modelUsage: { 'claude-sonnet-5-5': { inputTokens: 100, outputTokens: out, cacheReadInputTokens: cr, cacheCreationInputTokens: 0, webSearchRequests: 0, costUSD: cost, costBasis: 'list' } }, total_cost_usd_reported: cost });
+  x.call({ role: 'explorer', usage: claude(40_000, 2_000, 0.3), ref: 'CL', resume: false, session: x.sid });
+  x.call({ role: 'explorer', ref: 'CL', status: 'unknown', session: x.sid });          // killed: totals not saved by Claude Code
+  const c = x.call({ role: 'explorer', usage: claude(70_000, 3_000, 0.45), ref: 'CL', session: x.sid });
+  const sp = JSON.parse(x.row(c).span_json!) as { lower_bound: boolean; cost_complete: boolean; cost_note: string };
+  assert.equal(sp.lower_bound, true); assert.equal(sp.cost_complete, false); assert.match(sp.cost_note, /lower bound/);
+  assert.equal(usageReport(x.db, {}).summary.unattributed!.lower_bound, true);
+  assert.match(usageCsv(usageRows(x.db, {})), /,1,/); // span_lower_bound column present
+});
+
+test('review: a call whose record failed is recorded before a later span, so nothing is counted twice', () => {
+  const x = fixture();
+  x.call({ usage: codex(1000), ref: 'D', resume: false });
+  const b = x.call({ usage: codex(2000), ref: 'D', record: false });   // record failed (journalled controller error)
+  const c = x.call({ usage: codex(3000), ref: 'D' });
+  assert.equal(x.row(b).usage_basis, 'delta'); assert.equal(x.row(c).usage_basis, 'delta'); assert.equal(x.row(c).span_json, null);
+  backfillUsage(x.db);
+  const s = usageReport(x.db, {}).summary;
+  assert.equal(s.input, 3000); assert.equal(s.unattributed, null);
+});
+
+test('review: restart-interrupted fresh call gets no borrowed native ref and no downtime as active time', () => {
+  const x = fixture();
+  x.call({ usage: codex(1000), ref: 'R1', resume: false });
+  x.call({ usage: codex(2000), ref: 'R1' });
+  x.db.prepare("UPDATE agent_session SET native_ref = 'R1' WHERE id = ?").run(x.sid);
+  const id = randomUUID(); const s = '2026-12-01T11:00:00.000Z';
+  x.db.prepare("INSERT INTO turn (id, discussion_id, epoch, round, role, kind, status, session_id, started_at, ended_at) VALUES (?, ?, 1, 99, 'analyst', 'initial', 'unknown', ?, ?, '2026-12-03T11:00:00.000Z')").run(id, x.did, x.sid, s);
+  appendEvent(x.db, x.did, 'turn_started', 'analyst', { turn_id: id, provider: 'openai', auth: 'api', model: 'gpt-6.2-sol', effort: 'high', continuity: 'new' }, id);
+  recordUsage(x.db, id);
+  const u = x.db.prepare('SELECT native_ref, duration_ms FROM usage_record WHERE turn_id = ?').get(id) as { native_ref: string | null; duration_ms: number | null };
+  assert.equal(u.native_ref, null); assert.equal(u.duration_ms, null);
+  assert.ok(usageReport(x.db, {}).summary.active_ms < 3_600_000, 'two days of downtime are not active time');
+  const d = x.call({ usage: codex(3000), ref: 'R1', at: Date.parse('2026-12-03T12:00:00Z') });
+  assert.equal(x.row(d).usage_basis, 'delta'); assert.equal(x.row(d).input_tokens, 1000, 'the fresh unknown call ran in its own session');
+  assert.equal(usageReport(x.db, {}).summary.input, 3000); assert.equal(usageReport(x.db, {}).summary.unattributed, null);
+});
+
+test('review: API cost is not marked incomplete by subscription spans; CSV carries span price version and start', () => {
+  const x = fixture();
+  x.call({ usage: codex(1000), ref: 'A1', resume: false }); x.call({ ref: 'A1', status: 'failed' }); x.call({ usage: codex(1500), ref: 'A1' });
+  const s = usageReport(x.db, {}).summary;
+  assert.equal(s.api_in_span, 2); assert.equal(s.usage_in_span, 2);
+  x.db.exec("UPDATE usage_record SET auth = 'subscription'");
+  assert.equal(usageReport(x.db, {}).summary.api_in_span, 0);
+  for (const c of ['span_price_version', 'span_cost_note', 'span_from', 'span_lower_bound']) assert.ok((CSV_COLUMNS as readonly string[]).includes(c), c);
+});
+
+test('KNOWN_LIMITATIONS fix: an Observer instruction whose notebook update was rejected goes back to the queue', async () => {
+  const { enqueue, claimForTurn, markDelivered, requeueRejected } = await import('../src/interventions.ts');
+  const x = fixture();
+  const iv = enqueue(x.db, { discussionId: x.did, target: 'observer', text: 'Record the n=40 counterexample', idempotencyKey: 'iv-rc4-0001', actor: 'owner' }).intervention;
+  const t = x.call({ usage: codex(10), ref: 'O', resume: false });
+  assert.equal(claimForTurn(x.db, x.did, 'observer', t).length, 1); markDelivered(x.db, x.did, t);
+  assert.equal(requeueRejected(x.db, x.did, t), 1);
+  const st = x.db.prepare("SELECT d.state, i.status FROM delivery d JOIN intervention i ON i.id = d.intervention_id WHERE i.id = ?").get(iv.id) as { state: string; status: string };
+  assert.deepEqual([st.state, st.status], ['queued', 'queued']);
+  const t2 = x.call({ usage: codex(10), ref: 'O2', resume: false });
+  assert.equal(claimForTurn(x.db, x.did, 'observer', t2).length, 1, 'the next notebook update receives it again');
 });

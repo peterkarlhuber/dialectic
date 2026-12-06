@@ -28,7 +28,10 @@ export interface Tok { input: number | null; cache_read: number | null; cache_wr
 export interface UsageSnapshot { models: Record<string, Tok>; reported_cost: number | null; cost_basis_unknown: boolean; main_loop_only?: boolean }
 /** Usage revealed by a resumed call that covers it AND earlier calls of the same native session without usage data. */
 export interface UsageSpan { calls: number; turn_ids: string[]; from: string; input: number | null; cache_read: number | null; cache_write: number | null; output: number | null; reasoning: number | null; web_search: number | null;
-  cost_kind: CostResult['kind']; cost_usd: number | null; cost_complete: boolean | null; cost_note: string | null; price_version: string | null }
+  cost_kind: CostResult['kind']; cost_usd: number | null; cost_complete: boolean | null; cost_note: string | null; price_version: string | null;
+  /** Claude Code restores session totals only after a normal exit: spend of an earlier call that did not exit normally may
+   *  be missing from the difference, so it is a lower bound. */
+  lower_bound?: boolean }
 
 const num = (v: unknown): number | null => typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
 /** Sum where an unknown part makes the sum a lower bound: used ONLY for aggregates that track missing parts separately. */
@@ -79,7 +82,7 @@ export function extractSnapshot(provider: string, raw: unknown, configuredModel:
 }
 
 /** Usage between two cumulative snapshots of the same native session (base null = session start). Null when the snapshots
- *  are inconsistent (a counter decreased, e.g. a Codex context-window reset; a model vanished; nothing grew) or when a
+ *  are inconsistent (a counter decreased, e.g. a Codex context-window reset; a model vanished) or when a
  *  main-loop-only snapshot is involved. The 5m/1h cache-write split is never differenced (its scope is per call). */
 export function deltaSnapshot(cur: UsageSnapshot, base: UsageSnapshot | null): UsageSnapshot | null {
   if (!base) return cur;
@@ -93,7 +96,6 @@ export function deltaSnapshot(cur: UsageSnapshot, base: UsageSnapshot | null): U
     models[m] = d;
   }
   for (const m of Object.keys(base.models)) if (!cur.models[m]) return null;
-  if (Object.values(models).reduce((s, t) => s + (t.input ?? 0) + (t.output ?? 0), 0) <= 0) return null; // a submitted call always consumes input
   const rc = cur.reported_cost !== null && base.reported_cost !== null ? cur.reported_cost - base.reported_cost : null;
   if (rc !== null && rc < 0) return null;
   return { models, reported_cost: rc, cost_basis_unknown: cur.cost_basis_unknown };
@@ -163,6 +165,9 @@ function baselineFor(db: Db, t: TurnFacts, ref: string | null): Baseline {
     const m = parseMeta(p.metadata_json);
     if (neverSent(p.status, m)) continue;
     const pref = p.rec ? p.rec_ref : 'native_ref' in m ? m.native_ref ?? null : undefined;
+    // A fresh (not resumed) call whose native session is unknown cannot have started the session being resumed now: that
+    // session's id was known before (it is resumed), so the unknown call ran in a session of its own.
+    if (p.continuity !== 'native_resume' && (pref === null || pref === undefined)) continue;
     if (pref !== undefined && pref !== null && pref !== ref) return gap.length ? { kind: 'none', note: 'earlier calls of this session reported no usage and the session start is unknown' } : { kind: 'none', note: 'the previous call belonged to another native session' };
     if (p.cumulative_json && pref === ref) return { kind: 'base', base: JSON.parse(p.cumulative_json) as UsageSnapshot, gap, from };
     gap.unshift(p.id); from = p.started_at;
@@ -183,10 +188,16 @@ export function recordUsage(db: Db, turnId: string, list: PriceList = PRICE_LIST
   const model = (started.model ?? rc?.model) || null;
   const meta = parseMeta(t.metadata_json);
   // The native session this call used (stored by the controller since rc.4); older turns fall back to the session's current ref.
-  const nativeRef = 'native_ref' in meta ? meta.native_ref ?? null
-    : t.session_id ? (db.prepare('SELECT native_ref FROM agent_session WHERE id = ?').get(t.session_id) as { native_ref: string | null } | undefined)?.native_ref ?? null : null;
-  const submitted = meta.submitted ?? (t.status === 'unknown' ? 1 : 0);
   const resumed = started.continuity === 'native_resume';
+  // Without it (restart-interrupted or pre-rc.4 turns) the session's current ref is only trustworthy for a resumed call.
+  const nativeRef = 'native_ref' in meta ? meta.native_ref ?? null
+    : resumed && t.session_id ? (db.prepare('SELECT native_ref FROM agent_session WHERE id = ?').get(t.session_id) as { native_ref: string | null } | undefined)?.native_ref ?? null : null;
+  const submitted = meta.submitted ?? (t.status === 'unknown' ? 1 : 0);
+  const interrupted = t.status === 'unknown' && !t.metadata_json; // server restarted during the call: real duration unknown
+  // Earlier calls of the same agent session without a record (e.g. the record failed) are recorded first, oldest first, so
+  // their own usage is never counted again inside a later span.
+  const since = ledgerSince(db);
+  if (resumed && t.session_id && since) for (const p of db.prepare("SELECT id FROM turn WHERE session_id = ? AND id <> ? AND status <> 'running' AND started_at <= ? AND started_at >= ? AND NOT EXISTS (SELECT 1 FROM usage_record u WHERE u.turn_id = turn.id) ORDER BY started_at, rowid").all(t.session_id, t.id, t.started_at, since) as Array<{ id: string }>) recordUsage(db, p.id, list);
   const cumulative = extractSnapshot(provider, meta.usage, model);
   let call: UsageSnapshot | null = null; let basis: 'call' | 'delta' | 'unavailable' = 'unavailable'; let note: string | null = null; let spanSnap: UsageSnapshot | null = null; let span: Omit<UsageSpan, 'cost_kind' | 'cost_usd' | 'cost_complete' | 'cost_note' | 'price_version' | 'input' | 'cache_read' | 'cache_write' | 'output' | 'reasoning' | 'web_search'> | null = null;
   if (!cumulative) note = meta.usage ? 'the CLI reported no usable usage (or zero) for this call' : t.status === 'complete' ? 'the CLI reported no usage for this call' : 'no usage reported (call did not complete)';
@@ -199,7 +210,7 @@ export function recordUsage(db: Db, turnId: string, list: PriceList = PRICE_LIST
       if (!d) note = 'cumulative session totals decreased, did not grow or do not match the previous call (e.g. a counter reset); usage of this call is unknown';
       else if (!b.gap.length) { call = d; basis = 'delta'; }
       else {
-        spanSnap = d; span = { calls: b.gap.length + 1, turn_ids: [...b.gap, t.id], from: b.from ?? t.started_at };
+        spanSnap = d; span = { calls: b.gap.length + 1, turn_ids: [...b.gap, t.id], from: b.from ?? t.started_at, ...(provider === 'anthropic' ? { lower_bound: true } : {}) };
         note = `the session total grew over ${b.gap.length + 1} calls (${b.gap.length} earlier call(s) of this session reported no usage); the difference is shown as not attributable, not as this call's usage`;
       }
     }
@@ -220,10 +231,12 @@ export function recordUsage(db: Db, turnId: string, list: PriceList = PRICE_LIST
   let spanJson: string | null = null;
   if (span && spanSnap) {
     const st = totals(spanSnap); const sc = computeCost(provider, auth, priceable(spanSnap), list);
-    spanJson = JSON.stringify({ ...span, ...st, web_search: provider === 'openai' ? null : st.web_search, cost_kind: sc.kind, cost_usd: sc.usd, cost_complete: sc.complete, cost_note: sc.note, price_version: sc.price_version } satisfies UsageSpan);
+    const lbNote = span.lower_bound ? 'Claude Code keeps session totals only after a normal exit, so spend of the earlier call(s) may be missing: lower bound' : null;
+    spanJson = JSON.stringify({ ...span, ...st, web_search: provider === 'openai' ? null : st.web_search, cost_kind: sc.kind, cost_usd: sc.usd,
+      cost_complete: sc.complete === null ? null : sc.complete && !span.lower_bound, cost_note: [sc.note, lbNote].filter(Boolean).join('; ') || null, price_version: sc.price_version } satisfies UsageSpan);
   }
   const ended = t.ended_at ?? now();
-  const duration = t.active_ms > 0 ? t.active_ms : Math.max(0, Date.parse(ended) - Date.parse(t.started_at)) || null;
+  const duration = interrupted ? null : t.active_ms > 0 ? t.active_ms : Math.max(0, Date.parse(ended) - Date.parse(t.started_at)) || null;
   const reported = call ? Object.keys(call.models).filter(Boolean) : cumulative ? Object.keys(cumulative.models).filter(Boolean) : [];
   // For a call without own usage, an API cost is "unavailable", never $0 (the span carries the known difference).
   const own = call ? cost : auth === 'api' ? { kind: 'unavailable' as const, usd: null, complete: null, note: span ? 'not attributable to this single call; see the session span' : cost.note ?? 'no usage for this call', price_version: null } : cost;
@@ -239,8 +252,10 @@ export function recordUsage(db: Db, turnId: string, list: PriceList = PRICE_LIST
 /** Startup reconciliation: finished turns that have no usage record although usage tracking existed when they ended (e.g. the
  *  record failed and was journalled as a controller error) get one now, oldest first so cumulative baselines line up.
  *  Turns from before the ledger existed stay "not recorded". Idempotent. */
+/** When the usage ledger (migration v11) was installed: earlier turns are never reconstructed. */
+const ledgerSince = (db: Db) => (db.prepare('SELECT applied_at FROM schema_migrations WHERE version = 11').get() as { applied_at: string } | undefined)?.applied_at;
 export function backfillUsage(db: Db): number {
-  const since = (db.prepare('SELECT applied_at FROM schema_migrations WHERE version = 11').get() as { applied_at: string } | undefined)?.applied_at;
+  const since = ledgerSince(db);
   if (!since) return 0;
   const missing = db.prepare("SELECT t.id FROM turn t WHERE t.status <> 'running' AND t.started_at >= ? AND NOT EXISTS (SELECT 1 FROM usage_record u WHERE u.turn_id = t.id) ORDER BY t.started_at, t.rowid").all(since) as Array<{ id: string }>;
   for (const m of missing) recordUsage(db, m.id);
@@ -261,7 +276,8 @@ export interface UsageRow { turn_id: string; discussion_id: string; title: strin
  *  (e.g. "…T00:00Z" would otherwise sort after "…T00:00:05.000Z"). Invalid → undefined. */
 export const isoBound = (x: string | undefined): string | undefined => { if (!x) return undefined; const t = Date.parse(x); return Number.isFinite(t) ? new Date(t).toISOString() : undefined; };
 
-export function usageRows(db: Db, f: UsageFilter, limit = 100_000): UsageRow[] {
+export const MAX_ROWS = 100_000;
+export function usageRows(db: Db, f: UsageFilter, limit = MAX_ROWS): UsageRow[] {
   const w: string[] = []; const p: Array<string | number> = [];
   const from = isoBound(f.from), to = isoBound(f.to), rto = isoBound(f.recorded_to);
   if (from) { w.push('u.ended_at >= ?'); p.push(from); }
@@ -272,7 +288,7 @@ export function usageRows(db: Db, f: UsageFilter, limit = 100_000): UsageRow[] {
   if (f.effort) { w.push("COALESCE(u.effort, '') = ?"); p.push(f.effort === '(default)' ? '' : f.effort); }
   return db.prepare(`SELECT u.turn_id, u.discussion_id, d.title, u.epoch, u.round, u.phase, u.role, u.provider, u.auth, u.model, u.models_reported, u.effort, u.started_at, u.ended_at, u.duration_ms, u.status, u.reason, u.submitted,
     u.usage_basis, u.usage_note, u.input_tokens, u.cache_read_tokens, u.cache_write_tokens, u.output_tokens, u.reasoning_tokens, u.web_search_requests, u.cost_kind, u.cost_usd, u.cost_complete, u.cost_note, u.price_version, u.recorded_at, u.span_json
-    FROM usage_record u LEFT JOIN discussion d ON d.id = u.discussion_id ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY u.ended_at DESC, u.turn_id LIMIT ${Math.max(1, Math.min(limit, 100_000))}`).all(...p) as unknown as UsageRow[];
+    FROM usage_record u LEFT JOIN discussion d ON d.id = u.discussion_id ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY u.ended_at DESC, u.turn_id LIMIT ${Math.max(1, Math.min(limit, MAX_ROWS))}`).all(...p) as unknown as UsageRow[];
 }
 
 const TOKEN_FIELDS = ['input', 'cache_read', 'cache_write', 'output', 'reasoning', 'web_search'] as const;
@@ -282,14 +298,14 @@ const ROW_FIELD: Record<TokenField, keyof UsageRow> = { input: 'input_tokens', c
 /** Aggregates are sums of what is KNOWN. Everything unknown is counted next to them, so a view can never look complete when
  *  it is not: usage_missing = calls that may have consumed tokens but have none recorded; usage_in_span = such calls whose
  *  usage is contained in a not-attributable session span (shown separately); partial = token fields some calls left unknown. */
-export interface Agg { calls: number; completed: number; failed: number; duration_ms: number; usage_calls: number; usage_missing: number; usage_in_span: number; partial: TokenField[];
+export interface Agg { calls: number; completed: number; failed: number; duration_ms: number; usage_calls: number; usage_missing: number; usage_in_span: number; api_in_span: number; partial: TokenField[];
   input: number | null; cache_read: number | null; cache_write: number | null; output: number | null; reasoning: number | null; web_search: number | null;
   api_calls: number; api_cost_usd: number | null; api_cost_reported_usd: number | null; api_cost_estimated_usd: number | null; api_cost_unavailable: number; api_cost_incomplete: number; subscription_calls: number; limit_errors: number }
 /** Usage that a resumed call revealed for itself AND earlier calls without usage data: counted once, attributed to no call. */
-export interface Unattributed { spans: number; calls: number; input: number | null; cache_read: number | null; cache_write: number | null; output: number | null; reasoning: number | null; web_search: number | null;
+export interface Unattributed { spans: number; calls: number; lower_bound: boolean; input: number | null; cache_read: number | null; cache_write: number | null; output: number | null; reasoning: number | null; web_search: number | null;
   api_cost_usd: number | null; api_cost_incomplete: number; api_cost_unavailable: number }
 
-const emptyAgg = (): Agg => ({ calls: 0, completed: 0, failed: 0, duration_ms: 0, usage_calls: 0, usage_missing: 0, usage_in_span: 0, partial: [], input: null, cache_read: null, cache_write: null, output: null, reasoning: null, web_search: null,
+const emptyAgg = (): Agg => ({ calls: 0, completed: 0, failed: 0, duration_ms: 0, usage_calls: 0, usage_missing: 0, usage_in_span: 0, api_in_span: 0, partial: [], input: null, cache_read: null, cache_write: null, output: null, reasoning: null, web_search: null,
   api_calls: 0, api_cost_usd: null, api_cost_reported_usd: null, api_cost_estimated_usd: null, api_cost_unavailable: 0, api_cost_incomplete: 0, subscription_calls: 0, limit_errors: 0 });
 
 function fold(a: Agg, r: UsageRow, covered: Set<string>): void {
@@ -298,7 +314,7 @@ function fold(a: Agg, r: UsageRow, covered: Set<string>): void {
   if (r.usage_basis !== 'unavailable') {
     a.usage_calls++;
     for (const k of TOKEN_FIELDS) { const v = r[ROW_FIELD[k]] as number | null; a[k] = add(a[k], v); if (v === null && !a.partial.includes(k)) a.partial.push(k); }
-  } else if (r.submitted !== 0) { if (covered.has(r.turn_id)) a.usage_in_span++; else a.usage_missing++; }
+  } else if (r.submitted !== 0) { if (covered.has(r.turn_id)) { a.usage_in_span++; if (r.auth === 'api') a.api_in_span++; } else a.usage_missing++; }
   if (r.auth === 'api') {
     a.api_calls++;
     if (r.cost_usd !== null && (r.cost_kind === 'reported' || r.cost_kind === 'estimated')) {
@@ -319,8 +335,8 @@ function spansOf(rows: UsageRow[]): { covered: Set<string>; un: Unattributed | n
     let sp: UsageSpan; try { sp = JSON.parse(r.span_json) as UsageSpan; } catch { continue; }
     if (!sp.turn_ids?.length || !sp.turn_ids.every((id) => ids.has(id))) continue;
     for (const id of sp.turn_ids) covered.add(id);
-    un ??= { spans: 0, calls: 0, input: null, cache_read: null, cache_write: null, output: null, reasoning: null, web_search: null, api_cost_usd: null, api_cost_incomplete: 0, api_cost_unavailable: 0 };
-    un.spans++; un.calls += sp.calls;
+    un ??= { spans: 0, calls: 0, lower_bound: false, input: null, cache_read: null, cache_write: null, output: null, reasoning: null, web_search: null, api_cost_usd: null, api_cost_incomplete: 0, api_cost_unavailable: 0 };
+    un.spans++; un.calls += sp.calls; if (sp.lower_bound) un.lower_bound = true;
     for (const k of TOKEN_FIELDS) un[k] = add(un[k], sp[k]);
     if (r.auth === 'api') { if (sp.cost_usd !== null) { un.api_cost_usd = round((un.api_cost_usd ?? 0) + sp.cost_usd); if (sp.cost_complete === false) un.api_cost_incomplete++; } else un.api_cost_unavailable++; }
   }
@@ -330,7 +346,8 @@ function spansOf(rows: UsageRow[]): { covered: Set<string>; un: Unattributed | n
 /** Active time = wall clock while at least one call of a discussion ran (overlapping calls count once), like F-019. */
 export function activeMs(rows: UsageRow[]): number {
   const by = new Map<string, Array<[number, number]>>();
-  for (const r of rows) { const s = Date.parse(r.started_at); const e = Date.parse(r.ended_at); if (Number.isFinite(s) && Number.isFinite(e) && e >= s) (by.get(r.discussion_id) ?? by.set(r.discussion_id, []).get(r.discussion_id)!).push([s, e]); }
+  for (const r of rows) { if (r.duration_ms === null) continue; // restart-interrupted: real end unknown, downtime is not activity
+    const s = Date.parse(r.started_at); const e = Date.parse(r.ended_at); if (Number.isFinite(s) && Number.isFinite(e) && e >= s) (by.get(r.discussion_id) ?? by.set(r.discussion_id, []).get(r.discussion_id)!).push([s, e]); }
   let total = 0;
   for (const iv of by.values()) {
     iv.sort((a, b) => a[0] - b[0]); let [cs, ce] = iv[0]!;
@@ -370,7 +387,7 @@ export function usageReport(db: Db, f: UsageFilter, o: { tz?: string | number; r
   return {
     filter: f, price_list_version: PRICE_LIST.version, currency: 'USD',
     summary: { ...summary, discussions: discussionsActive.size, active_ms: activeMs(rows), first_at: rows.at(-1)?.ended_at ?? null, last_at: rows[0]?.ended_at ?? null,
-      price_versions: [...new Set(rows.map((r) => r.price_version).filter(Boolean))], unattributed: un },
+      price_versions: [...new Set(rows.map((r) => r.price_version).filter(Boolean))], unattributed: un, truncated: rows.length >= MAX_ROWS },
     by: Object.fromEntries((Object.keys(DIMS) as Dim[]).map((d) => [d, list(d)])) as Record<Dim, Array<Agg & { key: string; label: string }>>,
     by_day: [...days].sort((a, b) => a[0].localeCompare(b[0])).map(([day, agg]) => ({ day, ...agg })),
     limit_errors: rows.filter((r) => r.reason === 'quota').slice(0, 20).map((r) => ({ at: r.ended_at, provider: r.provider, auth: r.auth, role: r.role, discussion_id: r.discussion_id, title: r.title })),
@@ -402,7 +419,7 @@ export function discussionUsage(db: Db, discussionId: string, asOf?: string) {
 export const CSV_COLUMNS = ['turn_id', 'ended_at', 'started_at', 'discussion_id', 'epoch', 'round', 'phase', 'role', 'provider', 'auth', 'model', 'models_reported', 'effort', 'duration_ms', 'status', 'reason', 'submitted',
   'usage_basis', 'usage_note', 'input_tokens', 'cache_read_tokens', 'cache_write_tokens', 'output_tokens', 'reasoning_tokens', 'web_search_requests', 'cost_kind', 'cost_usd', 'cost_complete', 'cost_note', 'price_version',
   'span_calls', 'span_turn_ids', 'span_input_tokens', 'span_cache_read_tokens', 'span_cache_write_tokens', 'span_output_tokens', 'span_reasoning_tokens', 'span_web_search_requests', 'span_cost_kind', 'span_cost_usd', 'span_cost_complete',
-  'recorded_at'] as const;
+  'span_cost_note', 'span_price_version', 'span_from', 'span_lower_bound', 'recorded_at'] as const;
 
 /** RFC 4180 CSV of usage data only: ids, attribution, tokens, costs. No prompts, outputs, titles, credentials. Cells that a
  *  spreadsheet would evaluate as a formula are prefixed with an apostrophe. Unknown values are empty, never 0. span_* =
@@ -412,7 +429,8 @@ export function usageCsv(rows: UsageRow[]): string {
   const flat = (r: UsageRow): Record<string, unknown> => {
     let sp: UsageSpan | null = null; try { sp = r.span_json ? JSON.parse(r.span_json) as UsageSpan : null; } catch { sp = null; }
     return { ...r, span_calls: sp?.calls, span_turn_ids: sp?.turn_ids.join(' '), span_input_tokens: sp?.input, span_cache_read_tokens: sp?.cache_read, span_cache_write_tokens: sp?.cache_write, span_output_tokens: sp?.output,
-      span_reasoning_tokens: sp?.reasoning, span_web_search_requests: sp?.web_search, span_cost_kind: sp?.cost_kind, span_cost_usd: sp?.cost_usd, span_cost_complete: sp ? sp.cost_complete === null ? null : sp.cost_complete ? 1 : 0 : null };
+      span_reasoning_tokens: sp?.reasoning, span_web_search_requests: sp?.web_search, span_cost_kind: sp?.cost_kind, span_cost_usd: sp?.cost_usd, span_cost_complete: sp ? sp.cost_complete === null ? null : sp.cost_complete ? 1 : 0 : null,
+      span_cost_note: sp?.cost_note, span_price_version: sp?.price_version, span_from: sp?.from, span_lower_bound: sp ? sp.lower_bound ? 1 : 0 : null };
   };
   return [CSV_COLUMNS.join(','), ...rows.map((r) => { const f = flat(r); return CSV_COLUMNS.map((c) => cell(f[c])).join(','); })].join('\r\n') + '\r\n';
 }
@@ -427,12 +445,12 @@ export function usageMarkdown(u: ReturnType<typeof discussionUsage>): string {
   if (!u.recorded) { lines.push(`Usage: not recorded${u.unrecorded_calls ? ` (${u.unrecorded_calls} agent call(s) ran before usage tracking existed)` : ''}.`); return lines.join('\n'); }
   const gaps = [s.api_cost_unavailable ? `${s.api_cost_unavailable} call(s) without cost` : '', s.api_cost_incomplete ? `${s.api_cost_incomplete} partial estimate(s)` : ''].filter(Boolean);
   const cost = s.api_calls === 0 ? 'no API-key calls (subscription only)' : `${fmtUsd(s.api_cost_usd)}${gaps.length ? ` (incomplete: ${gaps.join(', ')})` : ''}`;
-  const lower = s.usage_missing || s.partial.length ? ' — lower bound' : '';
+  const lower = s.usage_missing || s.partial.includes('input') || s.partial.includes('output') ? ' — lower bound' : '';
   lines.push(`- Agent calls: ${s.calls} (${s.completed} complete, ${s.failed} not complete)${u.unrecorded_calls ? `; ${u.unrecorded_calls} earlier call(s) not recorded` : ''}`,
     `- Active time: ${Math.round(s.active_ms / 1000)} s`,
     `- Tokens (${s.usage_calls} of ${s.calls} calls with own usage${s.usage_missing ? `; ${s.usage_missing} call(s) without usage data` : ''}${lower}): input ${fmtN(s.input)} (cache read ${fmtN(s.cache_read)}, cache write ${fmtN(s.cache_write)}), output ${fmtN(s.output)} (reasoning ${fmtN(s.reasoning)})`);
   if (s.unattributed) { const x = s.unattributed;
-    lines.push(`- Not attributable to single calls (${x.calls} calls of resumed sessions whose earlier calls reported no usage; not included above): input ${fmtN(x.input)}, output ${fmtN(x.output)}${x.api_cost_usd !== null ? `, API cost ${fmtUsd(x.api_cost_usd)}` : ''}`); }
+    lines.push(`- Not attributable to single calls (${x.calls} calls of resumed sessions whose earlier calls reported no usage; not included above): input ${fmtN(x.input)}, output ${fmtN(x.output)}${x.api_cost_usd !== null ? `, API cost ${fmtUsd(x.api_cost_usd)}` : ''}${x.lower_bound ? ' (lower bound)' : ''}`); }
   lines.push(`- API cost (USD; reported by the CLI or estimated with price list ${u.price_list_version}; the provider invoice is authoritative; sums use unrounded amounts): ${cost}`,
     `- Subscription calls: ${s.subscription_calls} (not priced; usage counts against the plan's limits)${s.limit_errors ? `; ${s.limit_errors} usage-limit error(s)` : ''}`,
     `- Providers: ${u.providers.join(', ') || '—'} · Models: ${u.models.join(', ') || '—'} · Billing: ${u.billing.join(', ') || '—'}`, '',
