@@ -20,15 +20,20 @@ fi
 for vol in dialectic-auth-codex dialectic-auth-claude; do
   docker volume inspect "$vol" >/dev/null 2>&1 && pass "volume $vol exists" || bad "volume $vol missing"
 done
+# Restart persistence with a throwaway container + volume; both are removed again (owner request 2026-12-06), also on
+# an early exit. Reboot persistence is checked on the real stack: after a host reboot, `scripts/dialectic.sh status`.
 vol=dialectic-p13-persist; marker="p13-$(date +%s)"
+cleanup() { docker rm -f dialectic-p13 >/dev/null 2>&1; docker volume rm "$vol" >/dev/null 2>&1; true; }
+trap cleanup EXIT
+cleanup
 docker volume create "$vol" >/dev/null
 docker run --rm --user 0 -v "$vol:/d" "$IMAGE" sh -c "echo $marker > /d/marker"
-docker rm -f dialectic-p13 >/dev/null 2>&1
 docker run -d --name dialectic-p13 --restart unless-stopped -v "$vol:/d" "$IMAGE" sleep infinity >/dev/null
 docker restart dialectic-p13 >/dev/null
 got=$(docker exec dialectic-p13 cat /d/marker 2>/dev/null)
 [ "$got" = "$marker" ] && pass "volume data survives container restart" || bad "marker mismatch after restart"
-note "after a HOST REBOOT run: docker exec dialectic-p13 cat /d/marker  (expect $marker) — then: docker rm -f dialectic-p13; docker volume rm $vol"
+cleanup
+note "after a HOST REBOOT run: scripts/dialectic.sh status  (app container up, health ok, data and auth volumes intact)"
 if command -v tailscale >/dev/null; then
   tailscale status >/dev/null 2>&1 && pass "tailscale running" || bad "tailscale not running"
   (tailscale funnel status 2>/dev/null | grep -qi 'funnel on') && bad "Tailscale Funnel is ON (public exposure)" || pass "no Tailscale Funnel"

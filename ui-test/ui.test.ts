@@ -119,3 +119,17 @@ test('T-UX: full flow, widths 320/390/430/768/1024/1440, both themes, keyboard, 
     assert.deepEqual(errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED/.test(e)), [], 'no console errors (besides the simulated offline period)');
   } finally { await browser.close(); await srv.app.close(); }
 });
+
+// Web app icon: without these, Safari "Add to Dock" / home screen falls back to a letter tile of the title ("L").
+test('T-UX-ICON: favicon, apple-touch-icon and manifest icons are served and linked', async () => {
+  const srv = await startUiServer(0);
+  try {
+    const html = await (await fetch(`${srv.url}/`)).text();
+    for (const l of ['rel="icon" href="/favicon.svg"', 'rel="apple-touch-icon" href="/apple-touch-icon.png"', 'rel="manifest" href="/manifest.webmanifest"']) assert.ok(html.includes(l), l);
+    const m = await (await fetch(`${srv.url}/manifest.webmanifest`)).json() as { icons: { src: string; type: string }[] };
+    for (const [p, type] of [['/favicon.svg', 'image/svg+xml'], ['/apple-touch-icon.png', 'image/png'], ...m.icons.map((i) => [i.src, i.type])] as [string, string][]) {
+      const r = await fetch(`${srv.url}${p}`);
+      assert.equal(r.status, 200, p); assert.equal(r.headers.get('content-type'), type, p);
+    }
+  } finally { await srv.app.close(); }
+});

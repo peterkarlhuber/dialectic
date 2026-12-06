@@ -90,18 +90,14 @@ Tailnet only — never `tailscale funnel`. Then open `https://<host>.<tailnet>.t
 checks and save your default agents (provider, sign-in, model and effort per role; passed unchanged to the CLIs).
 
 ## 7. Update
-Once:
-```sh
-cp ~/src/dialectic/deploy/update.sh ~/docker/dialectic/update.sh && chmod +x ~/docker/dialectic/update.sh
-```
-Every update:
+`scripts/dialectic.sh install` has copied `update.sh` into `~/docker/dialectic/`. Every update:
 ```sh
 ~/docker/dialectic/update.sh
 ```
 It runs `cd ~/src/dialectic`, `git pull`, the four `docker build` commands of step 1, `cd ~/docker/dialectic`,
 `docker compose up -d`, `docker compose ps`, and shows the clearance status. If the runner image or a policy file
 changed, the clearance becomes stale; then: `cd ~/src/dialectic && scripts/dialectic.sh poc && scripts/dialectic.sh up`.
-If `deploy/docker-compose.yml` changed upstream, update.sh says so; compare and copy it by hand.
+If `deploy/docker-compose.yml` or `deploy/update.sh` changed upstream, update.sh says so; compare and copy by hand.
 The database is copied to `$DLX_DATA_DIR/backups/pre-migrate-v<N>-<time>.sqlite` before any schema migration.
 
 ## Configuration notes
