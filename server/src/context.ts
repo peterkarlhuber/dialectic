@@ -13,8 +13,10 @@ const LANG: Record<string, string> = { de: 'German', en: 'English', fr: 'French'
 
 export function languageLine(brief: Brief, prefLanguage: string): string {
   const l = brief.language || prefLanguage;
-  if (!l || l === 'auto') return 'Write in the language of the original brief.';
-  return `Write in ${LANG[l] ?? l} (discussion language chosen by the owner; independent of the UI language).`;
+  // "Everything" includes interim messages between tool calls: the owner sees them live as provisional text.
+  const all = 'everything you write, including interim progress messages between tool steps, not only the final answer';
+  if (!l || l === 'auto') return `Write ${all} in the language of the original brief.`;
+  return `Write ${all} in ${LANG[l] ?? l} (discussion language chosen by the owner; independent of the UI language).`;
 }
 
 /** Untrusted text is fenced with a per-turn marker so it cannot close the fence and inject instructions. */

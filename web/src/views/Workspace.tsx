@@ -9,9 +9,9 @@ import { FilesPanel, DirectionPanel, RunSettings, InterventionCard } from './Wor
 import { UsageSummary, type DiscussionUsage } from './Usage.tsx';
 import { DiscoveryActions, BranchDialog, type BranchOrigin } from './Discovery.tsx';
 import { t, locale } from '../i18n.ts';
+import { toolLabel, type AgentEvent } from '../activity.ts';
 
 interface NotebookResp { notebook: { version: number; through_seq: number; overview: string; items: Array<{ id: string; type: string; title: string; lifecycle: string; evidence_status: string }> }; status: string; observer_job: { state: string; trigger: string; since: string } | null }
-interface AgentEvent { seq: number; ts: string; actor: string; kind: string; provider_type: string; text?: string; data?: Record<string, unknown> }
 type Conn = 'connecting' | 'live' | 'reconnecting' | 'offline';
 
 
@@ -51,7 +51,7 @@ function ToolActivity({ id, turn, live }: { id: string; turn: Turn; live: AgentE
   return <details className="tools" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && !events) get<{ events: AgentEvent[] }>(`/api/discussions/${id}/turns/${turn.id}/events`).then((r) => setEvents(r.events), () => {}); }}>
     <summary>{t('Tool activity')}{tools.length ? ` (${tools.length})` : ''}</summary>
     {events && !tools.length && <p>{t('No tool events were reported by the CLI for this turn.')}</p>}
-    {tools.map((e) => <div key={e.seq}><small>{t(e.kind.replace('_', ' '))} · {e.provider_type}</small>
+    {tools.map((e) => <div key={e.seq}><small>{toolLabel(e)}</small>
       {e.text && <pre>{e.text}</pre>}{e.data && <pre>{JSON.stringify(e.data, null, 1).slice(0, 4000)}</pre>}</div>)}
   </details>;
 }
@@ -61,7 +61,7 @@ function ToolActivity({ id, turn, live }: { id: string; turn: Turn; live: AgentE
 function LiveProgress({ live }: { live: AgentEvent[] }) {
   const last = [...live].reverse().find((e) => (e.kind === 'message_final' || e.kind === 'reasoning_summary') && e.text);
   const tool = [...live].reverse().find((e) => e.kind === 'tool_start');
-  return <div aria-live="polite"><p className="working"><span className="pulse" aria-hidden="true">●</span>{t('Working…')}{live.length ? ` ${t('{n} step(s)', { n: live.length })}` : ''}{tool ? ` · ${tool.provider_type}` : ''}</p>
+  return <div aria-live="polite"><p className="working"><span className="pulse" aria-hidden="true">●</span>{t('Working…')}{live.length ? ` ${t('{n} step(s)', { n: live.length })}` : ''}{tool ? ` · ${toolLabel(tool)}` : ''}</p>
     {last && <div className="body provisional"><small className="chip">{t('provisional')}</small><Markdown text={last.text!.slice(-4000)} /></div>}</div>;
 }
 
@@ -109,13 +109,27 @@ export function Workspace({ id }: { id: string }) {
     } catch (e) { setErr(e); return null; }
   }, [id]);
   useEffect(() => { setCursor(undefined); void refresh().then((s) => s && setCursor(s.cursor)); }, [id, refresh]);
+  // After a page reload the live stream starts at the current cursor: load the steps a running turn already reported,
+  // so the step count and the latest activity do not start from zero again (merged with streamed events by seq).
+  const seeded = useRef(new Set<string>());
+  useEffect(() => {
+    for (const x of turns) {
+      if (x.status !== 'running' || seeded.current.has(x.id)) continue;
+      seeded.current.add(x.id);
+      get<{ events: AgentEvent[] }>(`/api/discussions/${id}/turns/${x.id}/events`).then((r) => setLive((l) => {
+        const bySeq = new Map([...r.events, ...(l[x.id] ?? [])].map((e) => [e.seq, e]));
+        return { ...l, [x.id]: [...bySeq.values()].sort((a, b) => a.seq - b.seq).slice(-200) };
+      }), () => seeded.current.delete(x.id));
+    }
+  }, [id, turns]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const conn = useDiscussionStream(id, cursor, (kind, data) => {
     if (kind === 'reset') { void refresh().then((s) => s && setCursor(s.cursor)); return; }
     if (kind === 'agent_event' && typeof data.turnId === 'string') { const ev = { seq: data.seq as number, ts: data.ts as string, actor: data.actor as string, ...(data.payload as object) } as AgentEvent; setLive((l) => ({ ...l, [data.turnId as string]: [...(l[data.turnId as string] ?? []), ev].slice(-200) })); return; }
     clearTimeout(timer.current); timer.current = setTimeout(() => void refresh(), 150);
   });
-  useEffect(() => { const onScroll = () => { atBottom.current = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80; }; window.addEventListener('scroll', onScroll); return () => window.removeEventListener('scroll', onScroll); }, []);
+  const [farDown, setFarDown] = useState(false); // long discussions: offer a quick way back to the top (owner 2026-12-06)
+  useEffect(() => { const onScroll = () => { atBottom.current = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80; setFarDown(window.scrollY > 1200); }; window.addEventListener('scroll', onScroll, { passive: true }); return () => window.removeEventListener('scroll', onScroll); }, []);
   useEffect(() => { if (atBottom.current) endRef.current?.scrollIntoView({ block: 'end' }); }, [turns.length]);
 
   if (err && !snap) return <ErrorNotice error={err} />;
@@ -189,7 +203,7 @@ export function Workspace({ id }: { id: string }) {
     <DiscoveryActions key={d.version} d={d} onChanged={() => void refresh()} onBranch={() => setBranch({ type: 'discussion' })} />
     <BranchDialog id={id} origin={branch} turns={turns} onClose={() => { setBranch(null); if (location.search) history.replaceState(null, '', location.pathname); }} />
     <div className="tabs"><div role="tablist" aria-label={t('Workspace view')} className="tablist">{(['discussion', 'notebook', 'activity', 'files'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={(e) => { setTab(x); const bar = (e.currentTarget as HTMLElement).closest('.tabs'); if (!wide && bar && bar.getBoundingClientRect().top < 70) setTimeout(() => window.scrollTo({ top: window.scrollY + (bar.parentElement?.querySelector('.ws')?.getBoundingClientRect().top ?? 0) - 120 }), 0); }}
-      hidden={x === 'notebook' && wide && !barHidden}>{{ discussion: t('Discussion'), notebook: t('Notebook'), activity: t('Activity'), files: t('Files') }[x]}{x === 'notebook' && obsRunning ? ' •' : ''}</button>)}</div>
+      hidden={x === 'notebook' && wide}>{{ discussion: t('Discussion'), notebook: t('Notebook'), activity: t('Activity'), files: t('Files') }[x]}{x === 'notebook' && obsRunning ? ' •' : ''}</button>)}</div>
       {/* rc.3 mobile: the tab bar stays reachable while scrolling a long discussion, with the essential controls beside it. */}
       {!wide && <div className="ws-mini" role="group" aria-label={t('Discussion controls')}>
         {can('pause') && <button disabled={busy} onClick={() => act('pause')} aria-label={t('Pause')}><Icon name="pause" size={14} /></button>}
@@ -211,6 +225,7 @@ export function Workspace({ id }: { id: string }) {
         {revealed && turns.some((x) => x.kind === 'initial') && <div className="reveal-line">{t('Revealed together · both initial positions were committed before either was shared')}</div>}
         {stream.map((s) => s.node)}
         <div ref={endRef} />
+        {farDown && <button type="button" className="to-top" onClick={() => { window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); (document.querySelector('main h1') as HTMLElement | null)?.focus?.(); }}><Icon name="back" size={16} />{t('Back to top')}</button>}
         {!['COMPLETED', 'FAILED'].includes(d.state) && <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }} aria-label={t('Message the agents')}>
           <div className="composer-box">
             <label htmlFor="iv" className="sr-only">{t('Your message')}</label>

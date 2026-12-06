@@ -49,6 +49,16 @@ test('T-UX: full flow, widths 320/390/430/768/1024/1440, both themes, keyboard, 
     await page.click('article#K1 button:has-text("Pin")'); await page.waitForSelector('article#K1 button:has-text("Unpin")');
     await page.click('article#K1 button:has-text("History")'); await page.waitForSelector('text=History of K1');
     await page.goto(discussionUrl); await page.click('button[role="tab"]:has-text("Files")');
+    // Owner 2026-12-06: on desktop the notebook is reached via the side panel and its show/hide button, never a duplicate tab
+    for (const toggle of ['Hide notebook', 'Show notebook']) {
+      assert.equal(await page.locator('button[role="tab"]:has-text("Notebook")').isVisible(), false, `no Notebook tab on desktop (before "${toggle}")`);
+      await page.click(`button:has-text("${toggle}")`);
+    }
+    // Owner 2026-12-06: long discussions get a "Back to top" button once scrolled far down
+    await page.click('button[role="tab"]:has-text("Discussion")');
+    assert.equal(await page.locator('button.to-top').count(), 0);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForSelector('button.to-top');
+    await page.click('button.to-top'); await page.waitForFunction(() => window.scrollY === 0); await page.waitForSelector('button.to-top', { state: 'detached' });
     await page.goto(`${discussionUrl}/reports/2`); await page.waitForSelector('text=Independent review findings'); await page.waitForSelector('text=Research package');
     await page.goto(discussionUrl); await page.click('button[role="tab"]:has-text("Files")');
     await page.waitForSelector('text=check.py'); await page.click('li:has-text("check.py") >> nth=0 >> button:has-text("Preview")'); await page.waitForSelector('pre.preview');
@@ -112,6 +122,17 @@ test('T-UX: full flow, widths 320/390/430/768/1024/1440, both themes, keyboard, 
       const serious = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
       assert.deepEqual(serious.map((v) => `${v.id} (${v.nodes.length})`), [], `axe violations on ${path} (${theme})`);
     }
+    // Owner 2026-12-06: delete directly from the library (same preview + typed-title confirmation as on the discussion page)
+    const branchId = branchUrl.split('/d/')[1]!.split(/[/?#]/)[0]!;
+    const branchTitle = await page.evaluate(async (bid) => ((await (await fetch(`/api/discussions/${bid}`)).json()) as { discussion: { title: string } }).discussion.title, branchId);
+    await page.emulateMedia({ colorScheme: 'light' }); await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${srv.url}/library`); await page.getByRole('button', { name: `Delete ${branchTitle}…`, exact: true }).click();
+    await page.waitForSelector('dialog[open] >> text=Delete this discussion permanently?'); await page.fill('dialog[open] #dc', 'delete');
+    await page.click('dialog[open] button:has-text("Delete permanently")'); await page.waitForSelector('dialog[open]', { state: 'detached' });
+    await page.waitForFunction((bt) => ![...document.querySelectorAll('.lib-row .t')].some((a) => a.textContent === bt), branchTitle);
+    // Owner 2026-12-06: titles can be changed afterwards
+    await page.goto(discussionUrl); await page.click('button:has-text("Rename…")'); await page.fill('dialog[open] #rn', 'Wurzel zwei');
+    await page.click('dialog[open] button:has-text("Save")'); await page.waitForSelector('h1:has-text("Wurzel zwei")');
     // reduced motion honoured (no CSS animations), skip link and focus visible
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(`${srv.url}/`); await page.waitForSelector('#prompt'); await page.keyboard.press('Tab');

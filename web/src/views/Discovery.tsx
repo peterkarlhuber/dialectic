@@ -1,7 +1,7 @@
 // Connected Discovery actions in the workspace (F-061..F-067): archive/restore, controlled deletion with preview,
 // reopen with explicit limits, and branching with a reviewed context snapshot before launch.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ApiError, get, post, del, type Discussion, type Turn } from '../api.ts';
+import { ApiError, get, post, del, patch, type Discussion, type Turn } from '../api.ts';
 import { linkProps, navigate } from '../router.ts';
 import { ErrorNotice, Loading, Markdown, ROLE_LABEL } from '../ui.tsx';
 import { Icon } from '../icons.tsx';
@@ -58,10 +58,8 @@ export function BranchDialog({ id, origin, turns, onClose }: { id: string; origi
 }
 
 export function DiscoveryActions({ d, onChanged, onBranch }: { d: Discussion; onChanged: () => void; onBranch: () => void }) {
-  const [dlg, setDlg] = useState<null | 'reopen' | 'delete'>(null); const [err, setErr] = useState<unknown>(); const [busy, setBusy] = useState(false);
+  const [dlg, setDlg] = useState<null | 'reopen' | 'delete' | 'rename'>(null); const [name, setName] = useState(d.title); const [err, setErr] = useState<unknown>(); const [busy, setBusy] = useState(false);
   const [rounds, setRounds] = useState(2); const [minutes, setMinutes] = useState(30);
-  const [delPv, setDelPv] = useState<{ children: Array<{ id: string; title: string }>; files: number; reports: number; confirm_token: string; note: string } | null>(null);
-  const [typed, setTyped] = useState('');
   const [branchInfo, setBranchInfo] = useState<{ branch: { parent_exists: boolean; parent_original_id: string; parent_title: string; origin_type: string; origin_id: string | null; origin_revision: number | null; context_preset: string; snapshot_verified: boolean } | null; children: Array<{ id: string; title: string }> } | null>(null);
   useEffect(() => { get<typeof branchInfo>(`/api/discussions/${d.id}/branch`).then(setBranchInfo, () => {}); }, [d.id]);
   const active = ['PREFLIGHT', 'INITIAL', 'REVEAL', 'DEBATE', 'PAUSING', 'INTERRUPTING', 'FINALIZING'].includes(d.state);
@@ -72,12 +70,14 @@ export function DiscoveryActions({ d, onChanged, onBranch }: { d: Discussion; on
       {' '}· {t('origin')} {t(b.origin_type)}{b.origin_id ? ` ${b.origin_id.length > 12 ? b.origin_id.slice(0, 8) : b.origin_id}` : ''}{b.origin_revision ? ` r${b.origin_revision}` : ''} · {t('context')} {t(b.context_preset)} · {t('snapshot')} {b.snapshot_verified ? t('verified') : <span className="chip fail">{t('checksum mismatch')}</span>}</small></div>}
     {d.archived_at && <div className="notice warn">{t('This discussion is archived. It is hidden from the library until restored.')}</div>}
     <div className="row" aria-label={t('Discussion actions')} style={{ gap: 2, marginLeft: -8 }}>
+      <button className="quiet" disabled={busy} onClick={() => { setName(d.title); setErr(undefined); setDlg('rename'); }}>{t('Rename…')}</button>
       {d.state !== 'DRAFT' && <button className="quiet" disabled={busy} onClick={onBranch}><Icon name="branch" size={14} />{t('Branch…')}</button>}
       {d.state === 'COMPLETED' && !d.archived_at && <button className="quiet" disabled={busy} onClick={() => setDlg('reopen')}><Icon name="refresh" size={14} />{t('Reopen…')}</button>}
-      {!d.archived_at ? <button className="quiet" disabled={busy || active} onClick={() => run(() => post(`/api/discussions/${d.id}/archive`, { expected_version: d.version }))}><Icon name="archive" size={14} />{t('Archive')}</button>
+      {!d.archived_at ? <button className="quiet" disabled={busy || active} title={active ? t('Pause or end the discussion first') : undefined} onClick={() => run(() => post(`/api/discussions/${d.id}/archive`, { expected_version: d.version }))}><Icon name="archive" size={14} />{t('Archive')}</button>
         : <button className="quiet" disabled={busy} onClick={() => run(() => post(`/api/discussions/${d.id}/restore`, { expected_version: d.version }))}>{t('Restore from archive')}</button>}
-      <button className="quiet" disabled={busy || active} onClick={() => { setTyped(''); setDelPv(null); setDlg('delete'); get<NonNullable<typeof delPv>>(`/api/discussions/${d.id}/delete-preview`).then(setDelPv, setErr); }}>{t('Delete…')}</button>
+      <button className="quiet" disabled={busy || active} onClick={() => setDlg('delete')} title={active ? t('Pause or end the discussion first') : undefined}>{t('Delete…')}</button>
     </div>
+    {active && <p className="muted" style={{ margin: '0 0 8px' }}><small>{t('Archive and delete are available once the discussion is paused, ended or blocked.')}</small></p>}
     {branchInfo && branchInfo.children.length > 0 && <p><small className="muted">{t('Branches:')} {branchInfo.children.map((c, i) => <span key={c.id}>{i ? ', ' : ''}<a {...linkProps(`/d/${c.id}`)}>{c.title}</a></span>)}</small></p>}
     
     {!dlg && <ErrorNotice error={err} />}
@@ -89,14 +89,33 @@ export function DiscoveryActions({ d, onChanged, onBranch }: { d: Discussion; on
       <div className="row end"><button onClick={() => setDlg(null)}>{t('Cancel')}</button>
         <button className="primary" disabled={busy || !(rounds >= 1 && minutes >= 5)} onClick={() => run(() => post(`/api/discussions/${d.id}/reopen`, { expected_version: d.version, add_rounds: rounds, add_minutes: minutes }))}>{t('Reopen with these limits')}</button></div>
     </Modal>
-    <Modal open={dlg === 'delete'} title={t('Delete this discussion permanently?')} onClose={() => setDlg(null)}>
-      {!delPv ? <Loading /> : <>
-        <p>{t('This removes the discussion, its messages, notebook, {r} report version(s), {f} file record(s), search entries and agent workspaces. Files still used by another discussion are kept. This cannot be undone; a backup made earlier still contains it.', { r: delPv.reports, f: delPv.files })}</p>
-        {delPv.children.length > 0 && <div className="notice warn"><p>{t(delPv.note)}</p><ul>{delPv.children.map((c) => <li key={c.id}>{c.title}</li>)}</ul></div>}
-        <label htmlFor="dc">{t('Type the title to confirm:')} <strong>{d.title}</strong></label><input id="dc" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+    <Modal open={dlg === 'rename'} title={t('Rename discussion')} onClose={() => setDlg(null)}>
+      <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) run(() => patch(`/api/discussions/${d.id}`, { title: name.trim().slice(0, 200), expected_version: d.version })); }}>
+        <label htmlFor="rn">{t('Title')}</label><input id="rn" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} autoFocus />
         <ErrorNotice error={err} />
-        <div className="row end"><button onClick={() => setDlg(null)}>{t('Cancel')}</button>
-          <button className="danger" disabled={busy || typed.trim() !== d.title.trim()} onClick={() => run(() => del(`/api/discussions/${d.id}?confirm=${delPv.confirm_token}`).then(() => navigate('/library')))}>{t('Delete permanently')}</button></div></>}
+        <div className="row end" style={{ marginTop: 12 }}><button type="button" onClick={() => setDlg(null)}>{t('Cancel')}</button><button className="primary" type="submit" disabled={busy || !name.trim()}>{t('Save')}</button></div>
+      </form>
     </Modal>
+    {dlg === 'delete' && <DeleteDialog d={d} onClose={() => setDlg(null)} onDeleted={() => navigate('/library')} />}
   </div>;
+}
+
+/** Permanent deletion with preview and typed-title confirmation (F-062); used on the discussion page and in the library. */
+export function DeleteDialog({ d, onClose, onDeleted }: { d: Pick<Discussion, 'id' | 'title'>; onClose: () => void; onDeleted: () => void }) {
+  const [pv, setPv] = useState<{ children: Array<{ id: string; title: string }>; files: number; reports: number; confirm_token: string; note: string } | null>(null);
+  const [typed, setTyped] = useState(''); const [err, setErr] = useState<unknown>(); const [busy, setBusy] = useState(false);
+  // Typed confirmation word instead of the title (titles can be long prompts): DELETE, or its translation (LÖSCHEN).
+  const word = t('DELETE'); const ok = [word, 'DELETE'].includes(typed.trim().toUpperCase());
+  useEffect(() => { get<NonNullable<typeof pv>>(`/api/discussions/${d.id}/delete-preview`).then(setPv, setErr); }, [d.id]);
+  const remove = () => { if (!pv) return; setBusy(true); setErr(undefined); del(`/api/discussions/${d.id}?confirm=${pv.confirm_token}`).then(() => { onClose(); onDeleted(); }, setErr).finally(() => setBusy(false)); };
+  return <Modal open title={t('Delete this discussion permanently?')} onClose={onClose}>
+    {!pv ? (err ? <ErrorNotice error={err} /> : <Loading />) : <>
+      <p>{t('This removes the discussion, its messages, notebook, {r} report version(s), {f} file record(s), search entries and agent workspaces. Files still used by another discussion are kept. This cannot be undone; a backup made earlier still contains it.', { r: pv.reports, f: pv.files })}</p>
+      {pv.children.length > 0 && <div className="notice warn"><p>{t(pv.note)}</p><ul>{pv.children.map((c) => <li key={c.id}>{c.title}</li>)}</ul></div>}
+      <p><strong>{d.title}</strong></p>
+      <label htmlFor="dc">{t('Type {word} to confirm:', { word: word })}</label><input id="dc" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+      <ErrorNotice error={err} />
+      <div className="row end"><button onClick={onClose}>{t('Cancel')}</button>
+        <button className="danger" disabled={busy || !ok} onClick={remove}>{t('Delete permanently')}</button></div></>}
+  </Modal>;
 }
