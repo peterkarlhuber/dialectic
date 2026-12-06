@@ -18,6 +18,9 @@ Feature freeze: deployment and owner tooling only. All 100 requirements unchange
   step 1 and in `update.sh`; `install` and `poc` stop with the build hint when it is missing (found on the owner server).
 - **Tailscale Serve by hand:** `up` no longer runs `sudo tailscale serve`; it prints the command (`DLX_SERVE_PORT`).
 ### Fixed
+- **Fixed app container name `dialectic-app`** (owner request): `deploy/docker-compose.yml` sets `container_name`
+  like the proxy, so `docker ps`/`docker logs dialectic-app` match the owner's other services. Existing installs:
+  copy the file to `~/docker/dialectic/` again (or keep a hand edit) and run `docker compose up -d`.
 - **App image build failed after live runs:** `poc/.work/` (runner-owned workspaces) and `tmp/` were part of the Docker
   build context (`permission denied`); both are excluded in `.dockerignore` now.
 - **`up` got 403 on the owner server:** with `DLX_TAILSCALE_LOGIN` set, the local passphrase-status request lacked the

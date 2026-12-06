@@ -9,6 +9,7 @@ name: dialectic
 services:
   app:
     image: ${DIALECTIC_APP_IMAGE:-dialectic-app:local}
+    container_name: dialectic-app   # fixed name like the proxy (docker logs dialectic-app)
     network_mode: host              # binds 127.0.0.1:${DLX_PORT} on the host only (loadEnv refuses public addresses)
     restart: unless-stopped
     env_file: .env
