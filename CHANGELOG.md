@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — tool activity list
+- "Tool activity" merges the history fetched when it was opened with steps streamed afterwards and refetches on every
+  open. Before, a list opened early in a long turn stayed at that state (owner saw "63 steps" but an empty list).
+
 ## Unreleased — workspace polish from the owner's first real run
 - Live activity: after a page reload the step count and latest step of a running turn are loaded again instead of
   starting from zero; steps are shown with readable names ("Web search: …", "Run command") instead of raw CLI event

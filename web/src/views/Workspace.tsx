@@ -46,9 +46,11 @@ function useDiscussionStream(id: string, cursor: number | undefined, onChange: (
 
 function ToolActivity({ id, turn, live }: { id: string; turn: Turn; live: AgentEvent[] }) {
   const [events, setEvents] = useState<AgentEvent[] | null>(null);
-  const shown = events ?? live;
+  // Fetched history and live stream merged by seq: a list fetched while the turn was still young must not hide the
+  // steps that arrived later (owner 2026-12-06: "63 steps" but an empty tool list).
+  const shown = events ? [...new Map([...events, ...live].map((e) => [e.seq, e])).values()].sort((a, b) => a.seq - b.seq) : live;
   const tools = shown.filter((e) => ['tool_start', 'tool_end', 'source', 'artifact', 'plan', 'error', 'reasoning_summary'].includes(e.kind));
-  return <details className="tools" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && !events) get<{ events: AgentEvent[] }>(`/api/discussions/${id}/turns/${turn.id}/events`).then((r) => setEvents(r.events), () => {}); }}>
+  return <details className="tools" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open) get<{ events: AgentEvent[] }>(`/api/discussions/${id}/turns/${turn.id}/events`).then((r) => setEvents(r.events), () => {}); }}>
     <summary>{t('Tool activity')}{tools.length ? ` (${tools.length})` : ''}</summary>
     {events && !tools.length && <p>{t('No tool events were reported by the CLI for this turn.')}</p>}
     {tools.map((e) => <div key={e.seq}><small>{toolLabel(e)}</small>
