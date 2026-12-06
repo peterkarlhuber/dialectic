@@ -165,7 +165,7 @@ test('F-031 #10: End waits for a running Observer job; finalization starts from 
 });
 
 test('F-031 #11: limits stay effective — overlapping jobs count active time once, Observer deadlines respect the budget', async () => {
-  const x = setup({ observerMs: 80, debateMs: 40 });
+  const x = setup({ observerMs: 320, debateMs: 160 }); // overlap must clearly exceed scheduling overhead on slow CI runners (2 CI flakes at 80/40 ms)
   const t0 = performance.now();
   begin(x); await x.c.settled();
   const wall = performance.now() - t0;
