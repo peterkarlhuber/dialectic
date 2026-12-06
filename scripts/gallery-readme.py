@@ -10,7 +10,7 @@ STATION = {'UJ-01': 'Shell and sign-in', 'UJ-02': 'Setup and provider connection
 by = collections.OrderedDict()
 for s in sorted(after, key=lambda s: s['file']): by.setdefault(key(s), []).append(s)
 bfiles = {s['file'] for s in before}
-L = ['# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.5', '',
+L = ['# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.6', '',
   '> **Sample data · FakeRunner.** Every image is a real browser screenshot (Chromium via Playwright, device scale 2) of the running app, taken by',
   '> `npm run screenshots` (`ui-test/gallery.ts`). The agents are the **test-only FakeRunner** with realistic scientific sample content',
   '> (`server/test/demo-data.ts`); **no provider was called**, and each image carries a visible "Sample data · FakeRunner (no real provider)" label.',

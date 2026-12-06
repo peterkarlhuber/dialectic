@@ -1,4 +1,4 @@
-# Release readiness — 1.0.0-rc.5
+# Release readiness — 1.0.0-rc.6
 
 **Verdict: release candidate, NOT releasable as 1.0.0 yet.** The code is complete and checked offline and in CI.
 The final release is blocked only by owner-run steps that cannot be done without your server and subscriptions.

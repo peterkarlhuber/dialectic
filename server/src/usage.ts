@@ -135,6 +135,9 @@ export function computeCost(provider: string, auth: string, s: UsageSnapshot | n
     if (t.input === null || t.output === null) { flag(`incomplete token data for ${model}`, 'lower'); continue; }
     if (t.cache_read === null) flag('cached input not reported; priced as uncached (may overstate the cost)', 'approx');
     if (t.cache_write === null && provider === 'anthropic') flag('cache writes not reported; priced as uncached input', 'approx');
+    // Codex without cache_write_input_tokens: writes are either inside input_tokens (priced below the write rate) or
+    // missing altogether; both can only understate, so the estimate is incomplete and a lower bound.
+    if (t.cache_write === null && provider === 'openai' && p.cache_write_short !== undefined) flag('cache writes not reported by Codex; additional cache-write cost possible', 'lower');
     const cr = t.cache_read ?? 0; const cw = t.cache_write ?? 0;
     let c = Math.max(0, t.input - cr - cw) * p.input + cr * p.cache_read + t.output * p.output;
     if (cw > 0) {
@@ -280,7 +283,8 @@ export function backfillUsage(db: Db): number {
 /** Owner acceptance aid (read-only): for each recorded call, the totals the CLI actually reported (re-read from the turn's
  *  stored CLI result) next to the stored record, and whether the record follows from them: own usage = reported total
  *  (fresh call) or reported total minus the previous reported total of the same native session (resumed call / span).
- *  check: ok | mismatch | no_usage (CLI reported none) | not_derivable (no usable earlier total; nothing stored). */
+ *  check: ok | mismatch | no_usage (CLI reported none) | not_derivable (no usable earlier total; nothing stored)
+ *  This proves internal consistency only, not the CLI's cumulative semantics or the actual provider billing. */
 export interface UsageCheckRow { ended_at: string; turn_id: string; role: string; provider: string; auth: string; basis: string; session: string | null;
   cli_input: number | null; cli_output: number | null; stored_input: number | null; stored_output: number | null; span_input: number | null; span_output: number | null; check: 'ok' | 'mismatch' | 'no_usage' | 'not_derivable' }
 export function usageCheck(db: Db, o: { since?: string; discussion_id?: string } = {}): UsageCheckRow[] {
@@ -505,7 +509,7 @@ export function usageMarkdown(u: ReturnType<typeof discussionUsage>): string {
     `- Tokens (${s.usage_calls} of ${s.calls} calls with own usage${s.usage_missing ? `; ${s.usage_missing} call(s) without usage data` : ''}${lower}): input ${fmtN(s.input)} (cache read ${fmtN(s.cache_read)}, cache write ${fmtN(s.cache_write)}), output ${fmtN(s.output)} (reasoning ${fmtN(s.reasoning)})`);
   if (s.unattributed) { const x = s.unattributed;
     lines.push(`- Not attributable to single calls (${x.calls} calls of resumed sessions whose earlier calls reported no usage; not included above): input ${fmtN(x.input)}, output ${fmtN(x.output)}${x.api_cost_usd !== null ? `, API cost ${costSign(x)}${fmtUsd(x.api_cost_usd)}` : ''}${x.lower_bound ? ' (tokens: lower bound)' : ''}`); }
-  lines.push(`- API cost (USD; reported by the CLI or estimated with price list ${u.price_list_version}; the provider invoice is authoritative; sums use unrounded amounts): ${cost}`,
+  lines.push(`- API cost (USD; reported by the CLI or estimated with price list ${u.price_list_version}; an amount without ≥/≈ has a complete calculation basis but is not a verified bill — the provider invoice is authoritative; sums use unrounded amounts): ${cost}`,
     `- Subscription calls: ${s.subscription_calls} (not priced; usage counts against the plan's limits)${s.limit_errors ? `; ${s.limit_errors} usage-limit error(s)` : ''}`,
     `- Providers: ${u.providers.join(', ') || '—'} · Models: ${u.models.join(', ') || '—'} · Billing: ${u.billing.join(', ') || '—'}`, '',
     '| Role | Calls | Input tokens | Output tokens | API cost |', '|---|---:|---:|---:|---:|',

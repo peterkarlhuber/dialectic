@@ -1,4 +1,4 @@
-# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.5
+# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.6
 
 > **Sample data · FakeRunner.** Every image is a real browser screenshot (Chromium via Playwright, device scale 2) of the running app, taken by
 > `npm run screenshots` (`ui-test/gallery.ts`). The agents are the **test-only FakeRunner** with realistic scientific sample content

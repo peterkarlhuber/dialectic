@@ -1,8 +1,8 @@
 {
- "generated_by": "1.0.0-rc.5 (rc.4 + cost bound fix; no new requirements)",
+ "generated_by": "1.0.0-rc.6 (rc.5 + narrow cost fixes; no new requirements)",
  "source": "spec/requirements.json",
  "baseline": "1.0",
- "version": "1.0.0-rc.5",
+ "version": "1.0.0-rc.6",
  "status_dimensions": {
   "implementation": [
    "IMPLEMENTED",
@@ -2857,7 +2857,8 @@
     "rc4: rc.5: gaps that can only add cost are a lower bound (≥): missing web-search count, long context, Claude cache duration, unpriced model",
     "rc4: rc.5: a Claude cost difference is not \"reported\" when EITHER measurement had an unknown price basis",
     "rc4: rc.5: bounds flow into records, spans, aggregates, Markdown report and CSV",
-    "rc4: rc.5: records from before cost_bound existed are read conservatively (incomplete → approximate)"
+    "rc4: rc.5: records from before cost_bound existed are read conservatively (incomplete → approximate)",
+    "rc4: rc.6: Codex without a cache-write count is never a complete estimate (OpenAI has cache-write prices)"
    ],
    "source_files": [
     "server/src/pricing.ts",

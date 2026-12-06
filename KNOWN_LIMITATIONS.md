@@ -1,4 +1,4 @@
-# Known limitations (current: 1.0.0-rc.5, unreleased — owner live gates pending)
+# Known limitations (current: 1.0.0-rc.6, unreleased — owner live gates pending)
 
 * **Not verified with real providers.** All controller/UI tests use the TEST-ONLY fake provider. No requirement has a
   live PASS; 1.0.0 must not be released before the live gates pass on the target host (RELEASE_READINESS.md).

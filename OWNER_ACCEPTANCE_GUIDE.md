@@ -95,6 +95,7 @@ It prints one line per call: `cli_input/cli_output` = the session total the CLI 
 for several calls together, and `check` = `ok` (the record follows exactly from the reported totals), `mismatch`
 (exit code 1: report it), `no_usage` (the CLI reported nothing) or `not_derivable` (no usable earlier total, nothing
 recorded). Read-only; it sends nothing anywhere.
+**Limit:** `usage-check` only proves the **internal consistency** of the recording (the stored records follow correctly from what the CLI reported). It is **not** independent evidence that the CLI totals are really cumulative, nor of the actual API billing: those need the plausibility checks below (e.g. `cli_output` never decreasing, answer length) and, for API keys, the provider console or invoice.
 
 **Usage live checks L-U1–L-U8** (assumptions from `docs/USAGE_AND_COSTS.md`; no extra paid calls are needed — use the
 discussions above). Record each one as **PASS**, **FAIL**, **NOT RUN** or **NOT OBSERVABLE** (the situation did not
@@ -113,7 +114,7 @@ rerouting for these checks.
 | L-U7 | Optional (Anthropic API key) | one API-key Claude call vs. the Console | the cost is shown without "≥"/"≈" and agrees with the Console | it disagrees |
 | L-U8 | Observe only | only if a "model rerouted" note appears | the call shows its cost as not available with that note | rerouted call priced with the configured model |
 
-Cost markers when comparing with a provider console (API key only): an amount without marker should agree; "≥" must
+Cost markers when comparing with a provider console (API key only): an amount without marker has a complete calculation basis but is not a verified bill — it should agree closely; "≥" must
 be **at most** the console figure; "≈" (incomplete price basis) may be off in **either** direction — note the size of
 the difference. Report the result table, and anything that contradicts it, in the project thread; do not run paid
 calls beyond what you authorise.

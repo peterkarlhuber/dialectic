@@ -1,6 +1,6 @@
 # Phase 0 PoC report (generated)
 
-Generated: 2026-12-06T01:28:48.438Z by `npm run poc -- report`. Source of truth: JSON records under `evidence/poc/`.
+Generated: 2026-12-06T01:47:10.457Z by `npm run poc -- report`. Source of truth: JSON records under `evidence/poc/`.
 
 Status semantics: **PASS** only from executed checks; offline/sandbox records never make a live gate PASS. A gate is PASS overall only with a live PASS (P13: owner-run deployment check).
 
