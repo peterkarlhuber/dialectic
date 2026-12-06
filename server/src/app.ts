@@ -11,6 +11,7 @@ import { seqBounds } from './events.ts';
 import { openEventStream } from './sse.ts';
 import { NOTEBOOK_ACTIONS, type NotebookRef, enqueue, withdraw, type Target } from './interventions.ts';
 import type { Controller } from './controller.ts';
+import { registerUsageRoutes } from './routes-usage.ts';
 import { registerRunRoutes } from './routes-run.ts';
 import { registerSetupRoutes, type SetupDeps } from './routes-setup.ts';
 import { registerLibraryRoutes } from './routes-library.ts';
@@ -108,6 +109,7 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
     });
   }
   if (deps.controller) registerRunRoutes(app, db, deps.store, deps.controller);
+  registerUsageRoutes(app, db);
   app.get('/api/status', async () => systemStatus(db, { dataDir: deps.dataDir, backupRoot: deps.backupRoot, dbPath: deps.dbPath }));
   registerLibraryRoutes(app, db, { store: deps.store, controller: deps.controller, backupRoot: deps.backupRoot, gcLock: deps.gcLock ?? { held: false } });
 

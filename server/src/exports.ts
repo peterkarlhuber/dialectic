@@ -10,6 +10,7 @@ import { redact } from '../../poc/src/redact.ts';
 import type { BlobStore } from './files.ts';
 import { provenance, briefAsOf, type AsOf, provenanceMarkdown, reviewMarkdown, toPdf, toDocx, researchPackage, type PackageOptions } from './docexport.ts';
 import { listFindings } from './synthesis.ts';
+import { discussionUsage, usageMarkdown } from './usage.ts';
 
 export const EXPORT_FORMATS = ['md', 'json', 'pdf', 'docx', 'zip'] as const;
 export type ExportFormat = typeof EXPORT_FORMATS[number];
@@ -33,6 +34,7 @@ export function reportMarkdown(db: Db, discussionId: string, r: ReportRow): stri
   if (meta.unresolved_questions?.length) lines.push('## Unresolved questions', '', ...meta.unresolved_questions.map((x) => `- ${x}`), '');
   if (meta.refs?.length) lines.push('## References', '', ...meta.refs.map((x) => `- ${x.kind}: ${x.id}`), '');
   const rv = reviewMarkdown(db, discussionId, r); if (rv) lines.push(rv, '');
+  lines.push(usageMarkdown(discussionUsage(db, discussionId, r.created_at)), '');
   lines.push(provenanceMarkdown(provenance(db, discussionId, at)), '');
   return redact(lines.join('\n'));
 }
@@ -43,7 +45,7 @@ export function reportJson(db: Db, discussionId: string, r: ReportRow): string {
     discussion: { id: d.id, title: d.title, profile: d.profile, epoch: r.epoch },
     brief: { version: b.version, original_prompt: b.original_prompt, objective: b.objective, language: b.language, constraints: b.constraints, attachments: b.attachments.map((a) => ({ name: a.name, sha256: a.blob_hash, bytes: a.bytes, mime: a.mime })) },
     report: { version: r.version, status: r.status, status_label: STATUS_LABEL[r.status] ?? r.status, watermark: r.watermark, sha256: r.draft_hash, created_at: r.created_at, reason: r.reason, summary_markdown: r.summary, report_markdown: r.markdown, ...JSON.parse(r.meta_json) },
-    review_findings: listFindings(db, discussionId, r.id), provenance: provenance(db, discussionId, at) };
+    review_findings: listFindings(db, discussionId, r.id), usage: discussionUsage(db, discussionId, r.created_at), provenance: provenance(db, discussionId, at) };
   return redact(JSON.stringify(doc, null, 2));
 }
 
