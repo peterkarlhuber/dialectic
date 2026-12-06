@@ -90,6 +90,23 @@ the target, a real-provider end-to-end run and a restore rehearsal there (see DE
 
 A FakeRunner pass is never a real-provider pass; requirement-level status: REQUIREMENTS_VERIFICATION_REPORT.md.
 
+## 1.0.0-rc.3 — 2026-12-06 (Usage & Costs, mobile, RC.2 follow-ups)
+
+| Suite | Command | Result | Provider calls |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | PASS | none |
+| Unit + integration (TEST-ONLY FakeRunner) | `npm test` | 183/183 PASS | none |
+| Browser T-UX (incl. Usage page at all widths/themes + axe, CSV, custom range, report usage, mobile sticky tabs at 390 px) | `npm run test:ui` | 1/1 PASS | none |
+| Secret scan | `npm run scan:secrets` | no findings (349 files) | none |
+| Requirements matrix | `node scripts/check-traceability.mjs` | OK, 100 requirements | none |
+| Screenshot gallery (100 images) | `npm run screenshots` | written to `docs/screenshots/` | none |
+
+New tests: `server/test/usage.test.ts` (16: CLI usage extraction for both providers, cumulative→delta after resume,
+inconsistent/zero usage → not available, cost kinds, incomplete estimates, historical price version, every call kind
+recorded exactly once incl. failed/quota/cancelled/restart, report-version as-of, migration from v10, filters, CSV
+content and formula guard, API auth/validation), `server/test/rc3.test.ts` (brief edited before start → no
+"direction revised" notice). Not covered offline: real CLI usage output (owner live run, OWNER_ACCEPTANCE_GUIDE.md step 7).
+
 ## 1.0.0-rc.2 — 2026-12-05 (flexible agents, premium UI)
 
 | Suite | Command | Result | Provider calls |

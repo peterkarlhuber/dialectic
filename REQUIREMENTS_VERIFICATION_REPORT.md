@@ -1,6 +1,8 @@
-# Requirements verification report — 1.0.0-rc.2
+# Requirements verification report — 1.0.0-rc.3
 
 rc.2 update (2026-12-05): F-031 is now IMPLEMENTED (background Observer job, PR #10); addendum F-085–F-092 (flexible agents, premium UI) added as new requirements — F-001–F-084 are unchanged.
+
+rc.3 update (2026-12-06): addendum F-093–F-100 (Usage & Costs ledger and page, per-discussion/report usage, CSV, mobile long discussions) added; F-001–F-092 unchanged.
 
 Requirement-by-requirement review of F-001–F-084 (four independent review agents read code, tests and test output; this
 session then fixed the HIGH and MEDIUM findings and merged the results). Source of truth: `REQUIREMENTS_TRACEABILITY.json`
@@ -18,10 +20,10 @@ Four separate statuses, never mixed:
 
 | Dimension | Counts |
 |---|---|
-| implementation | IMPLEMENTED 92 |
-| offline_test | PASS 92 |
-| live_test | NOT_REQUIRED 29, NOT_RUN 63 |
-| acceptance | PENDING 92 |
+| implementation | IMPLEMENTED 100 |
+| offline_test | PASS 100 |
+| live_test | NOT_REQUIRED 33, NOT_RUN 67 |
+| acceptance | PENDING 100 |
 
 Open findings: 18 (all LOW; no CRITICAL, HIGH or MEDIUM remains open). Fixed in this audit: 1 HIGH, 13 MEDIUM (see FINAL_ENGINEERING_AUDIT.md).
 
@@ -121,6 +123,14 @@ Open findings: 18 (all LOW; no CRITICAL, HIGH or MEDIUM remains open). Fixed in 
 | F-090 | Personal defaults and swap | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING |  |
 | F-091 | Premium design system | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING |  |
 | F-092 | Screenshot gallery | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING |  |
+| F-093 | Usage & Costs page | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING |  |
+| F-094 | Per-call usage ledger | V1.0 | IMPLEMENTED | PASS | NOT_RUN | PENDING |  |
+| F-095 | Official CLI usage data only | V1.0 | IMPLEMENTED | PASS | NOT_RUN | PENDING |  |
+| F-096 | API cost with versioned prices | V1.0 | IMPLEMENTED | PASS | NOT_RUN | PENDING |  |
+| F-097 | Subscription usage | V1.0 | IMPLEMENTED | PASS | NOT_RUN | PENDING |  |
+| F-098 | Usage per discussion and report version | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING |  |
+| F-099 | Usage CSV export | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING |  |
+| F-100 | Mobile operation of long discussions | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING |  |
 
 ## Live evidence still needed (by requirement)
 
@@ -178,6 +188,10 @@ Open findings: 18 (all LOW; no CRITICAL, HIGH or MEDIUM remains open). Fixed in 
 * **F-087** Live: forced login method refuses the other credential (P09).
 * **F-088** Live P09 per sign-in path in use.
 * **F-089** P05/P12 decide which paths need DIALECTIC_SERIAL_CREDENTIALS.
+* **F-094** A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).
+* **F-095** A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).
+* **F-096** A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).
+* **F-097** A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).
 
 ## Remaining PARTIAL
 

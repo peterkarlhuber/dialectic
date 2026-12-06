@@ -38,6 +38,19 @@ what the CLIs actually report and never invents numbers.
   4 characters again), replace or remove it there. Revoke unused keys in the provider's console too.
 * Provider and sign-in are fixed once a discussion starts; model and effort can change at the next turn.
 
+## Usage & Costs (rc.3)
+* **Usage & Costs** (navigation): calls, tokens (input, cached, output, reasoning), discussions and active time for
+  Today, Last 7 days, This month, All time or a custom range, with a daily chart and breakdowns by discussion,
+  provider, model, role, effort, billing and phase. *Export CSV* downloads the filtered call list (usage data only,
+  no prompts or content).
+* **Cost** appears only for API-key roles: "reported" (Claude Code's own figure), "estimated" (tokens × the price
+  list of the date shown) or "not available". Marked *incomplete* when something was missing. Subscription calls show
+  no cost and no invented quota; usage-limit errors are listed.
+* The workspace shows one quiet usage line per discussion; each report version shows the usage up to that version.
+  Discussions from before rc.3 show "not recorded". Details: `docs/USAGE_AND_COSTS.md`.
+* **Phone**: in a running discussion the tab bar stays at the top with Pause/Resume, Next turn and Write; the
+  composer stays above the keyboard.
+
 ## Living knowledge (V0.2)
 * **Notebook**: items are grouped by the categories of your profile (e.g. Conjectures, Proofs, Counterexamples in
   mathematics). Search, filter by type or status, **pin** items, open an item's **History** to see every revision with

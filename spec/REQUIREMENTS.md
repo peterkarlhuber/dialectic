@@ -463,3 +463,45 @@ Calm research design: local Inter, light/dark, role colours bound to roles (Anal
 Decision: UJ-01 | target V1.0 | AT-092
 
 Real browser screenshots of all stations (desktop/mobile, light/dark) with clearly labelled FakeRunner sample data and a before/after comparison in docs/screenshots.
+
+## Addendum 2026-12-06 — Usage & Costs and mobile operation (owner-approved, rc.3)
+
+### F-093 — Usage & Costs page
+Decision: UJ-11 | target V1.0 | AT-093
+
+Main navigation entry “Usage & Costs” with its own page in the design system: API cost (reported or estimated), agent calls, input/output/cache/reasoning tokens where available, number of discussions and active discussion time; periods Today, Last 7 days, This month, All time and a custom date range; breakdowns by discussion, provider, model, role, reasoning effort and subscription vs API with one daily chart and plain tables.
+
+### F-094 — Per-call usage ledger
+Decision: UJ-07 | target V1.0 | AT-094
+
+Exactly one immutable usage record per provider call (turn attempt) with turn id, timestamps, discussion, phase, role, provider, configured model (and the model ids the CLI reports), effort, sign-in method, duration, status and reason; initial analysis, debate, Observer updates, final synthesis, reviews, revisions, failed, cancelled, restart-interrupted and repeated calls are all recorded; streaming events, resume, reconnect and restart never record a call twice.
+
+### F-095 — Official CLI usage data only
+Decision: UJ-07 | target V1.0 | AT-095
+
+Only machine-readable usage the pinned CLIs actually report is used (Codex turn.completed.usage; Claude Code result usage/modelUsage/total_cost_usd); cumulative session totals are reduced to per-call deltas; cache and reasoning tokens are never counted twice; no extra provider call is made for usage; unknown values are stored as null and shown as “not available”, never as 0.
+
+### F-096 — API cost with versioned prices
+Decision: UJ-05 | target V1.0 | AT-096
+
+API cost is the cost Claude Code reports (its own estimate) or an estimate from a small, hand-maintained, versioned price list (input, cached input, cache writes 5m/1h, output, web search); the price-list version and amount are stored with each call and never recomputed; reported, estimated, unavailable and subscription are distinguished; unknown models or missing usage give no cost, partial estimates are marked incomplete; USD only; the provider invoice is authoritative.
+
+### F-097 — Subscription usage
+Decision: UJ-05 | target V1.0 | AT-097
+
+Subscription calls show count, duration, reported tokens and usage-limit errors; no fictitious remaining quota, no hypothetical API-equivalent cost added to API costs, no subscription fee allocation and no automatic switch to API billing.
+
+### F-098 — Usage per discussion and report version
+Decision: UJ-10 | target V1.0 | AT-098
+
+A quiet, collapsed usage summary in the research workspace and on each report version (calls, active time, usage per role, API cost, providers, models, billing methods); report metadata and Markdown/JSON/PDF/DOCX/ZIP exports carry the usage of that version only (calls finished before it was created); discussions without records show “not recorded”; nothing is reconstructed retroactively.
+
+### F-099 — Usage CSV export
+Decision: UJ-10 | target V1.0 | AT-099
+
+CSV download of the filtered usage ledger with usage and attribution data only (ids, phase, role, provider, sign-in, model, effort, status, tokens, cost, price version) — no credentials, prompts, answers, titles or discussion content; unknown values empty; spreadsheet formula injection neutralized.
+
+### F-100 — Mobile operation of long discussions
+Decision: UJ-07 | target V1.0 | AT-100
+
+On phones the composer stays reachable at the bottom, the tab bar (Discussion / Notebook / Activity / Files) and the essential controls (pause, resume, next, write) stay reachable at the top while scrolling, inputs use 16 px (no iOS focus zoom), safe areas and the on-screen keyboard are respected, and no control is covered.

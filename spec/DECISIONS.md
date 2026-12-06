@@ -35,3 +35,11 @@ Stages 6–8 interleave. User may leave browser; server maintains bounded work. 
 * **Premium UI/UX** for all 11 stations; role colours belong to roles; mobile is a dedicated design; real-browser
   screenshot gallery with labelled sample data. Requirements F-091–F-092.
 * No final V1.0 release without the owner's acceptance.
+
+## Addendum 2026-12-06 (owner decision, additions only — F-001–F-092 unchanged)
+* **Usage & Costs.** One immutable usage record per provider call from the CLIs' own machine-readable output (no
+  extra calls, cumulative values converted to per-call deltas, unknown = not available, never 0); main page with
+  periods and breakdowns; API cost reported/estimated with a small versioned USD price list stored per record;
+  subscriptions show calls, time, tokens and limit errors, no fictional quota or API-equivalent cost; per-discussion
+  and per-report-version summaries; CSV of usage data only. Requirements F-093–F-099.
+* **Mobile long discussions** usable (controls, tabs, composer, keyboard, safe areas). Requirement F-100.

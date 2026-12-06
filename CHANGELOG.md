@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.0.0-rc.3 — 2026-12-06 (release candidate; not released — owner live gates and acceptance pending)
+### Added (owner decision 2026-12-06, addendum F-093–F-100)
+- Usage ledger (migration v11, `usage_record`): one immutable record per provider call — agents, Observer, final
+  synthesis, reviews, revisions; completed, failed, cancelled and restart-interrupted — with attribution, duration,
+  status, tokens (input, cache read/write, output, reasoning), web searches and cost. Idempotent per turn.
+- Usage taken only from the CLIs' own output (Codex `turn.completed.usage`, Claude Code `result` usage/modelUsage);
+  cumulative session totals after resume converted to per-call deltas; unknown values stay "not available".
+- Versioned USD price list (`server/src/pricing.ts`, 2026-12-05); cost kinds reported / estimated / unavailable /
+  subscription; incomplete estimates are flagged; the price version is stored per record.
+- Usage & Costs page (navigation): periods, custom range, tiles, daily chart, breakdowns (discussion, provider, model,
+  role, effort, billing, phase), usage-limit errors, recent calls, CSV export (usage data only).
+- Usage line in the workspace; "Usage for this version" in the report reader, Markdown and JSON exports.
+- `docs/USAGE_AND_COSTS.md`.
+### Changed
+- Mobile long discussions: sticky tab bar with Pause/Resume, Next turn and Write; safe-area padding; 16 px inputs (no
+  iOS zoom); `interactive-widget=resizes-content` keeps the composer above the keyboard; switching tabs scrolls to the
+  content.
+- Codex effort list follows the current Codex docs: `minimal` removed (not documented any more); `ultra` not offered
+  (it starts subagents not covered by P09). Claude model alias `fable` added.
+- Docs: requirement/test/version numbers synchronised; egress allowlist statements corrected (the proxy enforces a
+  suffix host allowlist; provider-side web search is outside it).
+### Fixed
+- A brief edited before the discussion started no longer triggers a "direction revised" notice at the first turn.
+
 ## 1.0.0-rc.2 — 2026-12-05 (release candidate; not released — owner live gates and acceptance pending)
 ### Added (owner decision 2026-12-05, addendum F-085–F-092)
 - Flexible agents: Analyst, Explorer and Observer each choose provider (OpenAI or Anthropic), sign-in (subscription or

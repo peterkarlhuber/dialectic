@@ -1,9 +1,9 @@
-# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.2
+# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.3
 
 > **Sample data · FakeRunner.** Every image is a real browser screenshot (Chromium via Playwright, device scale 2) of the running app, taken by
 > `npm run screenshots` (`ui-test/gallery.ts`). The agents are the **test-only FakeRunner** with realistic scientific sample content
 > (`server/test/demo-data.ts`); **no provider was called**, and each image carries a visible "Sample data · FakeRunner (no real provider)" label.
-> Model ids shown are the official ids configured for the sample roles; they were not executed. The API-key hint `…x7Qa` is sample data (no key exists).
+> Model ids shown are the official ids configured for the sample roles; they were not executed. The API-key hints `…x7Qa`/`…k2Pz` are sample data (no key exists). Token counts and costs are FakeRunner sample usage in the CLI reporting shape, not real consumption; the earlier sample discussion was moved three days back to show the daily chart.
 > These are not mockups and not evidence of a real provider pass.
 
 Variants: desktop 1440×900 and mobile 390×844, each in light and dark. `before/` holds the same stations before the redesign (desktop light, mobile dark).
@@ -172,6 +172,16 @@ Variants: desktop 1440×900 and mobile 390×844, each in light and dark. `before
 |---|---|
 | <img src="uj-07-files-mobile-light.jpg" width="300"> | <img src="uj-07-files-mobile-dark.jpg" width="300"> |
 
+### Long discussion while scrolling: tab bar with controls and the composer stay reachable (mobile)
+
+| Desktop light | Desktop dark |
+|---|---|
+| ![](uj-07-long-discussion-desktop-light.jpg) | ![](uj-07-long-discussion-desktop-dark.jpg) |
+
+| Mobile light | Mobile dark |
+|---|---|
+| <img src="uj-07-long-discussion-mobile-light.jpg" width="300"> | <img src="uj-07-long-discussion-mobile-dark.jpg" width="300"> |
+
 ### Research workspace: debate stream after the reveal
 
 | Desktop light | Desktop dark |
@@ -259,3 +269,55 @@ Variants: desktop 1440×900 and mobile 390×844, each in light and dark. `before
 | Mobile light | Mobile dark |
 |---|---|
 | <img src="uj-11-map-mobile-light.jpg" width="300"> | <img src="uj-11-map-mobile-dark.jpg" width="300"> |
+
+## Usage · Usage & Costs (rc.3)
+
+### Breakdown by model and subscription vs API
+
+| Desktop light | Desktop dark |
+|---|---|
+| ![](usage-breakdown-desktop-light.jpg) | ![](usage-breakdown-desktop-dark.jpg) |
+
+| Mobile light | Mobile dark |
+|---|---|
+| <img src="usage-breakdown-mobile-light.jpg" width="300"> | <img src="usage-breakdown-mobile-dark.jpg" width="300"> |
+
+### Call log with reported, estimated and subscription calls; CSV export
+
+| Desktop light | Desktop dark |
+|---|---|
+| ![](usage-call-log-desktop-light.jpg) | ![](usage-call-log-desktop-dark.jpg) |
+
+| Mobile light | Mobile dark |
+|---|---|
+| <img src="usage-call-log-mobile-light.jpg" width="300"> | <img src="usage-call-log-mobile-dark.jpg" width="300"> |
+
+### Usage summary of a discussion (quiet, collapsed by default; opened here)
+
+| Desktop light | Desktop dark |
+|---|---|
+| ![](usage-discussion-desktop-light.jpg) | ![](usage-discussion-desktop-dark.jpg) |
+
+| Mobile light | Mobile dark |
+|---|---|
+| <img src="usage-discussion-mobile-light.jpg" width="300"> | <img src="usage-discussion-mobile-dark.jpg" width="300"> |
+
+### Usage & Costs: API cost, calls, tokens, discussions and active time; tokens per day
+
+| Desktop light | Desktop dark |
+|---|---|
+| ![](usage-overview-desktop-light.jpg) | ![](usage-overview-desktop-dark.jpg) |
+
+| Mobile light | Mobile dark |
+|---|---|
+| <img src="usage-overview-mobile-light.jpg" width="300"> | <img src="usage-overview-mobile-dark.jpg" width="300"> |
+
+### Usage of a final report version (only calls up to that version)
+
+| Desktop light | Desktop dark |
+|---|---|
+| ![](usage-report-desktop-light.jpg) | ![](usage-report-desktop-dark.jpg) |
+
+| Mobile light | Mobile dark |
+|---|---|
+| <img src="usage-report-mobile-light.jpg" width="300"> | <img src="usage-report-mobile-dark.jpg" width="300"> |

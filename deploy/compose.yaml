@@ -11,7 +11,7 @@ include:
 services:
   app:
     build: { context: .., dockerfile: deploy/Dockerfile.app }
-    image: dialectic-app:${DIALECTIC_VERSION:-1.0.0-rc.2}
+    image: dialectic-app:${DIALECTIC_VERSION:-1.0.0-rc.3}
     network_mode: host              # binds 127.0.0.1:${DLX_PORT} on the host only (loadEnv refuses public addresses)
     restart: unless-stopped
     env_file: .env

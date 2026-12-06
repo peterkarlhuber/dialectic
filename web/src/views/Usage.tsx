@@ -25,9 +25,9 @@ const PHASE: Record<string, string> = { initial: 'Initial analysis', debate: 'De
 
 /** API cost with its provenance; incomplete or missing parts are always visible. */
 export function CostValue({ a }: { a: Pick<Agg, 'api_calls' | 'api_cost_usd' | 'api_cost_unavailable' | 'api_cost_incomplete'> }) {
-  if (!a.api_calls) return <span className="muted">subscription only</span>;
+  if (!a.api_calls) return <span className="muted">subscription</span>;
   const gaps = a.api_cost_unavailable + a.api_cost_incomplete;
-  return <span>{a.api_cost_usd === null ? <span className="muted">{NA}</span> : fmtUsd(a.api_cost_usd)}{gaps > 0 && a.api_cost_usd !== null && <span className="chip warn" title={`${a.api_cost_unavailable} API call(s) without a cost, ${a.api_cost_incomplete} partial estimate(s)`}> incomplete</span>}</span>;
+  return <span className="cost">{a.api_cost_usd === null ? <span className="muted">{NA}</span> : fmtUsd(a.api_cost_usd)}{gaps > 0 && a.api_cost_usd !== null && <span className="chip warn" title={`${a.api_cost_unavailable} API call(s) without a cost, ${a.api_cost_incomplete} partial estimate(s)`}> incomplete</span>}</span>;
 }
 
 // ---------------------------------------------------------------- period

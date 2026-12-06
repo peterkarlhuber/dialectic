@@ -42,7 +42,7 @@ jobs:
         run: npm run scan:secrets
       - name: Dependency audit
         run: npm run scan:deps
-      - name: Requirements matrix validation (84 requirements, status rules)
+      - name: Requirements matrix validation (all requirements, status rules)
         run: node scripts/check-traceability.mjs
       - name: Deployment configuration (compose, no public ports, no Funnel)
         run: |
