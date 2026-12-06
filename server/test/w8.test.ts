@@ -108,8 +108,8 @@ test('AT-063: reopen needs explicit limits, keeps reports and rounds, runs a new
   const reportsBefore = listReports(x.db, id);
   const sessionsBefore = x.db.prepare('SELECT id, epoch FROM agent_session WHERE discussion_id = ?').all(id) as Array<{ id: string; epoch: number }>;
   mkdirSync(x.ws.role(id, 1, 'analyst'), { recursive: true }); writeFileSync(join(x.ws.role(id, 1, 'analyst'), 'calc.py'), 'print(42)');
-  assert.equal(code(() => reopen(x.db, id, { add_rounds: 1, add_minutes: 10, expected_version: d0.version - 1 })), 'version_conflict');
-  const r = reopen(x.db, id, { add_rounds: 1, add_minutes: 10, expected_version: d0.version });
+  assert.equal(code(() => reopen(x.db, id, { add_rounds: 1, add_minutes: 20, expected_version: d0.version - 1 })), 'version_conflict');
+  const r = reopen(x.db, id, { add_rounds: 1, add_minutes: 20, expected_version: d0.version });
   assert.equal(r.state, 'PREFLIGHT'); assert.equal(r.epoch, 2); assert.equal(r.completed_rounds, 2);
   const n = x.runner.calls.length;
   x.c.kick(id); await x.c.settled();

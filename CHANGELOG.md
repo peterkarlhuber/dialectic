@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Observer notebook in short discussions (owner's first real run)
+- The Observer's final notebook reconciliation may now use the final reserve (it is part of the final phase) and
+  leaves at least 1 min per planned report turn (`finalNotebookDeadlineMs`). Before, a debate that ran up to the
+  reserve always left the notebook stale with "no budget before final reserve".
+- Preset *Quick*: 25 min total, 10 min final reserve (was 15/5). Measured on the owner's server: initial positions
+  ~3 min, each debate turn ~1–2 min, final phase (reconciliation, draft, 2 reviews, revision) ~7 min.
+- Notebook status messages are shown in German in the German interface.
+
 ## Unreleased — runner image kept stable across updates
 - `deploy/update.sh` builds the runner via the new `scripts/build-runner.sh`: the image carries the SHA-256 of
   `poc/docker/Dockerfile.runner` as a label and is only rebuilt when that file changed (or with

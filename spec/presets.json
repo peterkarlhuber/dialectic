@@ -3,8 +3,8 @@
   "quick": {
     "mode": "adaptive",
     "max_rounds": 3,
-    "max_active_minutes": 15,
-    "final_reserve_minutes": 5,
+    "max_active_minutes": 25,
+    "final_reserve_minutes": 10,
     "analyst_effort": "Medium",
     "explorer_effort": "Low",
     "observer_effort": "Low",

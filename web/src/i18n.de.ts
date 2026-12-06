@@ -793,4 +793,10 @@ export const DE: Record<string, string> = {
   "applied": "umgesetzt",
   "partially applied": "teilweise umgesetzt",
   "rejected with reason": "mit Begründung abgelehnt",
+  "no budget before final reserve": "Kein Zeitbudget mehr vor der Reserve für den Schlussbericht. Das Notizbuch wird beim Abschluss nachgeführt.",
+  "no time left for the notebook before the final report": "Keine Zeit mehr für das Notizbuch vor dem Schlussbericht. Erhöhe beim nächsten Mal die Reserve für den Schlussbericht.",
+  "observer turn failed": "Observer-Zug fehlgeschlagen",
+  "observer turn cancelled": "Observer-Zug abgebrochen (Zeitlimit)",
+  "observer turn partial": "Observer-Zug unvollständig",
+  "observer turn unknown": "Observer-Zug mit unklarem Ausgang",
 };

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mayStartDebateTurn, debateTurnDeadlineMs, validateBudget, plannedFinalTurns, mayFinalize } from '../src/budget.ts';
+import { mayStartDebateTurn, debateTurnDeadlineMs, finalNotebookDeadlineMs, validateBudget, plannedFinalTurns, mayFinalize } from '../src/budget.ts';
 
 const b = { maxActiveMs: 15 * 60_000, finalReserveMs: 5 * 60_000, maxRounds: 3 };
 
@@ -21,4 +21,14 @@ test('P12: budget validation and planned final turns', () => {
   assert.equal(plannedFinalTurns(true), 4);
   assert.equal(plannedFinalTurns(false), 1);
   assert.equal(mayFinalize(b, { activeMs: b.maxActiveMs, completedRounds: 2 }), false);
+});
+
+test('final notebook reconciliation may use the reserve but leaves 1 min per planned report turn', () => {
+  const b = { maxActiveMs: 25 * 60_000, finalReserveMs: 10 * 60_000, maxRounds: 3 };
+  const u = { activeMs: 16 * 60_000, completedRounds: 3 }; // debate ran into the reserve
+  assert.equal(debateTurnDeadlineMs(b, u, 20 * 60_000), 0);
+  assert.equal(finalNotebookDeadlineMs(b, u, 20 * 60_000, true), 5 * 60_000); // 9 min left − 4 report turns
+  assert.equal(finalNotebookDeadlineMs(b, u, 2 * 60_000, true), 2 * 60_000); // per-turn cap
+  assert.equal(finalNotebookDeadlineMs(b, { ...u, activeMs: 22 * 60_000 }, 20 * 60_000, true), 0); // report turns first
+  assert.equal(finalNotebookDeadlineMs(b, { ...u, activeMs: 22 * 60_000 }, 20 * 60_000, false), 2 * 60_000);
 });
