@@ -21,6 +21,9 @@ Feature freeze: deployment and owner tooling only. All 100 requirements unchange
 - **Third owner live run:** P03 accepted only `rfc-editor.org/rfc/rfc9110` as the source URL; Codex reported the page it
   actually reached after a redirect (`rfc-editor.org/info/rfc9110/`). Canonical RFC 9110 locations on rfc-editor.org
   (`/rfc/`, `/info/`) and datatracker.ietf.org are accepted now.
+- **P13 deployment check scoped to Dialectic (owner decision 2026-12-06 04:38 Vienna):** only containers of the compose
+  project `dialectic` (or named `dialectic-*`) can fail the public-binding check; other services on the host are listed
+  as a NOTE.
 - **Second owner live run:** Claude Code 2.1.337 rejects `--json-schema` with a draft-2020-12 `$schema` declaration
   ("no schema with key or ref"), so every structured Claude turn (P08, and the app's Claude turns) failed; the adapter
   now drops `$schema` (rules unchanged). Claude Code's automatic model switch after a safeguard flag (seen in P09:
