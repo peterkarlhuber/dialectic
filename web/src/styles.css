@@ -159,7 +159,7 @@ dialog::backdrop { background: rgba(10, 12, 14, .45); }
 .recent a { display: flex; align-items: center; gap: 9px; padding: 6px 10px; border-radius: var(--r1); color: var(--text2); text-decoration: none; font-size: 13.5px; }
 .recent a span.t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .recent a:hover, .recent a[aria-current="page"] { background: var(--surface2); color: var(--text); }
-.side-foot { margin-top: auto; padding-top: var(--s3); border-top: 1px solid var(--line); display: flex; gap: 4px; align-items: center; }
+.side-foot { margin-top: auto; padding-top: var(--s3); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .topbar { display: none; position: sticky; top: 0; z-index: 20; align-items: center; gap: var(--s2); padding: 8px var(--s3); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
 .app.collapsed .topbar { display: flex; }
 .scrim { display: none; }
@@ -401,6 +401,8 @@ a.button:hover { background: var(--surface2); }
 .usage-table td, .usage-table th { padding: 9px 10px; }
 .usage-table.compact { font-size: 13.5px; } .usage-table.compact td, .usage-table.compact th { padding: 5px 8px; min-width: 0; }
 .cost { white-space: nowrap; }
+.tile .cost { white-space: normal; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.tile .cost .chip { margin-left: 0; }
 @media (max-width: 600px) { .usage-page .page-head .seg { flex-wrap: wrap; } .usage-table.compact td, .usage-table.compact th { padding: 5px 4px; font-size: 13px; } }
 .ledger td { min-width: 7em; }
 /* rc.4: compact call list instead of the wide table on narrow screens */
@@ -461,3 +463,4 @@ details.usage-line[open] { background: var(--surface); border: 1px solid var(--l
   .composer { padding-top: var(--s2); }
   article.msg { scroll-margin-top: 110px; }
 }
+.field-label { margin: var(--s3) 0 6px; font-weight: 550; font-size: 13.5px; color: var(--text2); }

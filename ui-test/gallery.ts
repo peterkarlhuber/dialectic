@@ -27,6 +27,9 @@ const vArg = process.argv.indexOf('--variants');
 const ALL = ['desktop-light', 'desktop-dark', 'mobile-light', 'mobile-dark'] as const;
 type Variant = typeof ALL[number];
 const variants = (vArg > 0 ? process.argv[vArg + 1]!.split(',') : [...ALL]) as Variant[];
+// F-101: `--lang de` photographs the German interface (npm run screenshots:de → docs/screenshots/de).
+const lang = process.argv.includes('--lang') && process.argv[process.argv.indexOf('--lang') + 1] === 'de' ? 'de' : 'en';
+const L = (en: string, de: string) => lang === 'de' ? de : en;
 mkdirSync(out, { recursive: true });
 export const shots: Array<{ file: string; station: string; caption: string; variant: Variant }> = [];
 
@@ -41,7 +44,7 @@ const ROLE_MODELS = { analyst: { provider: 'openai', auth: 'subscription', model
 async function main() {
   const srv = await startUiServer(0, 0, { script: demoScript({ agentDelayMs: 40, observerDelayMs: 40 }) });
   const { db, controller: c, store } = srv;
-  patchPreferences(db, { roles: ROLE_MODELS } as Any);
+  patchPreferences(db, { roles: ROLE_MODELS, ui_language: lang } as Any);
   // Sample: API keys are "stored" (only the 4-character hints exist in the database; no key anywhere).
   db.prepare("INSERT INTO preferences (key, json) VALUES ('connections', ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json").run(JSON.stringify({ 'anthropic:api': { hint: '…x7Qa', configured_at: new Date().toISOString() },
     'openai:api': { hint: '…k2Pz', configured_at: new Date().toISOString() } }));
@@ -84,6 +87,7 @@ async function main() {
     const ctx = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile,
       colorScheme: v.endsWith('dark') ? 'dark' : 'light', reducedMotion: 'reduce', locale: 'de-AT', timezoneId: 'Europe/Vienna' });
     await ctx.addInitScript(LABEL);
+    await ctx.addInitScript(`localStorage.setItem('dlx-ui-lang', '${lang}')`);
     pages.set(v, await ctx.newPage());
   }
   const all = async (f: (p: Any, v: Variant) => Promise<void>) => { await Promise.all([...pages].map(([v, p]) => f(p, v))); };
@@ -103,32 +107,32 @@ async function main() {
   await shot('UJ-01', 'shell', 'Application shell with navigation and recent discussions', go('/library', 'main'));
   await shot('UJ-02', 'setup', 'Smart Setup', go('/setup', 'main'));
   await shot('UJ-03', 'studio', 'Discovery Studio with a typed question', async (p) => { await go('/', '#prompt')(p); await p.fill('#prompt', MAIN_PROMPT); });
-  await shot('UJ-04', 'brief', 'Discussion brief: original prompt, objective and direction', async (p) => { await go(`/d/${d1}`, 'main')(p); const b = p.locator('button[role="tab"]:has-text("Direction"), summary:has-text("Direction"), button:has-text("Direction")').first(); if (await b.count()) await b.click().catch(() => {}); });
+  await shot('UJ-04', 'brief', 'Discussion brief: original prompt, objective and direction', async (p) => { await go(`/d/${d1}`, 'main')(p); const b = p.locator(`button[role="tab"]:has-text("${L('Direction', 'Richtung')}"), summary:has-text("${L(`Direction', 'Richtung`)}"), button:has-text("${L('Direction', 'Richtung')}")`).first(); if (await b.count()) await b.click().catch(() => {}); });
   await shot('UJ-05', 'configuration', 'Agent and session configuration (draft)', go(`/d/${draft}/config`, 'main'));
   await shot('UJ-05', 'agents-swapped', 'Swap Analyst ↔ Explorer: the Analyst now uses Anthropic, the Explorer OpenAI', async (p) => {
-    await go(`/d/${draft}/config`, 'section.agent')(p); await p.click('button:has-text("Swap Analyst")'); await p.locator('.agents').scrollIntoViewIfNeeded(); });
+    await go(`/d/${draft}/config`, 'section.agent')(p); await p.click(`button:has-text("${L('Swap Analyst', 'Analyst ↔ Explorer tauschen')}")`); await p.locator('.agents').scrollIntoViewIfNeeded(); });
   await shot('UJ-05', 'mixed-auth', 'Mixed sign-in: Explorer on the Anthropic API key (billed per use, shown before start), others on subscriptions', async (p) => {
-    await go(`/d/${draft}/config`, 'section.agent')(p); await p.click('section.agent.explorer button:has-text("API key")');
-    await p.locator('[aria-label="Billing"]').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 120)); });
+    await go(`/d/${draft}/config`, 'section.agent')(p); await p.click(`section.agent.explorer button:has-text("${L('API key', 'API-Schlüssel')}")`);
+    await p.locator(`[aria-label="${L('Billing', 'Abrechnung')}"]`).scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 120)); });
   await shot('UJ-02', 'connections', 'Provider connections: subscription and API-key paths per provider (key shown only as a hint)', async (p) => { await go('/settings', '#connections')(p); await p.locator('#connections').scrollIntoViewIfNeeded(); });
   await shot('UJ-07', 'workspace', 'Research workspace: debate stream after the reveal', async (p) => { await go(`/d/${d1}`, 'article.msg')(p); await p.locator('article.msg').nth(2).scrollIntoViewIfNeeded(); });
-  await shot('UJ-07', 'files', 'Files published by the agents (versioned)', async (p) => { await go(`/d/${d1}`, 'article.msg')(p); await p.click('button[role="tab"]:has-text("Files")'); await p.waitForTimeout(300); });
+  await shot('UJ-07', 'files', 'Files published by the agents (versioned)', async (p) => { await go(`/d/${d1}`, 'article.msg')(p); await p.click(`button[role="tab"]:has-text("${L('Files', 'Dateien')}")`); await p.waitForTimeout(300); });
   await shot('UJ-08', 'notebook', 'Living Knowledge Notebook', go(`/d/${d1}/notebook`, 'main h2'));
   await shot('UJ-10', 'report', 'Reviewed final report', go(`/d/${d1}/reports/2`, 'main h1, main h2'));
   await shot('UJ-11', 'library', 'Connected Discovery Library', go('/library', 'main'));
-  await shot('UJ-11', 'map', 'Discovery map: branches and their parents', async (p) => { await go('/library', 'main')(p); await p.click('button[role="tab"]:has-text("Map")'); await p.waitForTimeout(300); });
+  await shot('UJ-11', 'map', 'Discovery map: branches and their parents', async (p) => { await go('/library', 'main')(p); await p.click(`button[role="tab"]:has-text("${L('Map', 'Karte')}")`); await p.waitForTimeout(300); });
   // rc.3 Usage & Costs
-  const allTime = async (p: Any) => { await go('/usage', 'h1')(p); await p.click('[role="radio"]:has-text("All time")'); await p.waitForSelector('.tile'); await p.waitForTimeout(300); };
+  const allTime = async (p: Any) => { await go('/usage', 'h1')(p); await p.click(`[role="radio"]:has-text("${L('All time', 'Gesamt')}")`); await p.waitForSelector('.tile'); await p.waitForTimeout(300); };
   await shot('Usage', 'overview', 'Usage & Costs: API cost, calls, tokens, discussions and active time; tokens per day', allTime);
-  await shot('Usage', 'breakdown', 'Breakdown by model and subscription vs API', async (p) => { await allTime(p); await p.click('[role="tab"]:has-text("Model")'); await p.locator('#bd-title').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, -80)); });
+  await shot('Usage', 'breakdown', 'Breakdown by model and subscription vs API', async (p) => { await allTime(p); await p.click(`[role="tab"]:has-text("${L('Model', 'Modell')}")`); await p.locator('#bd-title').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, -80)); });
   await shot('Usage', 'call-log', 'Call log with reported, estimated and subscription calls; CSV export', async (p) => { await allTime(p); await p.locator('#led-title').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, -60)); });
   await shot('Usage', 'discussion', 'Usage summary of a discussion (quiet, collapsed by default; opened here)', async (p) => {
     await go(`/d/${d1}`, 'details.usage-line')(p); await p.click('details.usage-line > summary'); await p.locator('details.usage-line').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, -120)); });
   await shot('Usage', 'report', 'Usage of a final report version (only calls up to that version)', async (p) => {
     await go(`/d/${d1}/reports/2`, 'details.usage-line')(p); await p.click('details.usage-line > summary'); await p.locator('details.usage-line').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, -160)); });
   await shot('UJ-11', 'branch', 'Branch with a previewed, frozen context', async (p) => {
-    await go(`/d/${d1}/notebook`, 'main h2')(p); await p.locator('button:has-text("Branch from this")').first().click();
-    await p.click('dialog[open] button:has-text("Preview context")'); await p.waitForSelector('dialog[open] [aria-label="Context preview"]');
+    await go(`/d/${d1}/notebook`, 'main h2')(p); await p.locator(`button:has-text("${L('Branch from this', 'Davon abzweigen')}")`).first().click();
+    await p.click(`dialog[open] button:has-text("${L('Preview context', 'Kontext anzeigen')}")`); await p.waitForSelector(`dialog[open] [aria-label="${L('Context preview', 'Kontextvorschau')}"]`);
   });
 
   // Live moments: start the branch discussion and photograph its states.
@@ -153,17 +157,17 @@ async function main() {
     await new Promise((r) => setTimeout(r, 200));
   }
   await new Promise((r) => setTimeout(r, 1500));
-  await shot('UJ-08', 'observer-parallel', 'Observer updates the notebook in the background while the debate continues (F-031)', async (p, v) => { if (v.startsWith('mobile')) await p.click('button[role="tab"]:has-text("Notebook")').catch(() => {}); });
+  await shot('UJ-08', 'observer-parallel', 'Observer updates the notebook in the background while the debate continues (F-031)', async (p, v) => { if (v.startsWith('mobile')) await p.click(`button[role="tab"]:has-text("${L('Notebook', 'Notizbuch')}")`).catch(() => {}); });
   // Pause, then queue an owner instruction for the Analyst.
   transition(db, live, 'pause', { actor: 'owner' }); c.kick(live);
   await new Promise((r) => setTimeout(r, 13_000));
   enqueue(db, { discussionId: live, target: 'analyst', text: 'Bitte prüfe zuerst das Polynom von Dress–Landreau mit 57 Primwerten und nenne die Quelle.', idempotencyKey: 'gallery-iv-0001', actor: 'owner' });
   await shot('UJ-09', 'intervention', 'Paused discussion with a queued instruction to the Analyst', async (p) => {
-    await go(`/d/${live}`, 'main')(p); await p.click('button[role="tab"]:has-text("Discussion")').catch(() => {});
+    await go(`/d/${live}`, 'main')(p); await p.click(`button[role="tab"]:has-text("${L('Discussion', 'Diskussion')}")`).catch(() => {});
     const ta = p.locator('form textarea').last(); if (await ta.count()) { await ta.fill('Explorer: Welche Rolle spielt die Diskriminante bei längeren Ketten?'); await ta.scrollIntoViewIfNeeded(); }
   });
   await shot('UJ-07', 'long-discussion', 'Long discussion while scrolling: tab bar with controls and the composer stay reachable (mobile)', async (p) => {
-    await go(`/d/${live}`, 'article.msg')(p); await p.click('button[role="tab"]:has-text("Discussion")').catch(() => {}); await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight * 0.45)); });
+    await go(`/d/${live}`, 'article.msg')(p); await p.click(`button[role="tab"]:has-text("${L('Discussion', 'Diskussion')}")`).catch(() => {}); await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight * 0.45)); });
   await browser.close();
   transition(db, live, 'end', { actor: 'owner' }); c.kick(live);
   await c.settled().catch(() => {});

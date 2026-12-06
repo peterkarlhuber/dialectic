@@ -1,4 +1,4 @@
-# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.6
+# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.7
 
 > **Sample data · FakeRunner.** Every image is a real browser screenshot (Chromium via Playwright, device scale 2) of the running app, taken by
 > `npm run screenshots` (`ui-test/gallery.ts`). The agents are the **test-only FakeRunner** with realistic scientific sample content
@@ -321,3 +321,35 @@ Variants: desktop 1440×900 and mobile 390×844, each in light and dark. `before
 | Mobile light | Mobile dark |
 |---|---|
 | <img src="usage-report-mobile-light.jpg" width="300"> | <img src="usage-report-mobile-dark.jpg" width="300"> |
+
+## German interface (F-101)
+
+Same sample data with the interface switched to German (`npm run screenshots:de`, light theme). Only the interface is translated; the discussion language stays the one chosen for each discussion.
+
+| Station | Desktop light | Mobile light |
+|---|---|---|
+| UJ-01 · Application shell with navigation and recent discussions | ![](de/uj-01-shell-desktop-light.jpg) | <img src="de/uj-01-shell-mobile-light.jpg" width="240"> |
+| UJ-01 · Sign-in (private, single owner) | ![](de/uj-01-sign-in-desktop-light.jpg) | <img src="de/uj-01-sign-in-mobile-light.jpg" width="240"> |
+| UJ-02 · Provider connections: subscription and API-key paths per provider (key shown only as a hint) | ![](de/uj-02-connections-desktop-light.jpg) | <img src="de/uj-02-connections-mobile-light.jpg" width="240"> |
+| UJ-02 · Smart Setup | ![](de/uj-02-setup-desktop-light.jpg) | <img src="de/uj-02-setup-mobile-light.jpg" width="240"> |
+| UJ-03 · Discovery Studio with a typed question | ![](de/uj-03-studio-desktop-light.jpg) | <img src="de/uj-03-studio-mobile-light.jpg" width="240"> |
+| UJ-04 · Discussion brief: original prompt, objective and direction | ![](de/uj-04-brief-desktop-light.jpg) | <img src="de/uj-04-brief-mobile-light.jpg" width="240"> |
+| UJ-05 · Swap Analyst ↔ Explorer: the Analyst now uses Anthropic, the Explorer OpenAI | ![](de/uj-05-agents-swapped-desktop-light.jpg) | <img src="de/uj-05-agents-swapped-mobile-light.jpg" width="240"> |
+| UJ-05 · Agent and session configuration (draft) | ![](de/uj-05-configuration-desktop-light.jpg) | <img src="de/uj-05-configuration-mobile-light.jpg" width="240"> |
+| UJ-05 · Mixed sign-in: Explorer on the Anthropic API key (billed per use, shown before start), others on subscriptions | ![](de/uj-05-mixed-auth-desktop-light.jpg) | <img src="de/uj-05-mixed-auth-mobile-light.jpg" width="240"> |
+| UJ-06 · Independent initial analysis (positions hidden until both are committed) | ![](de/uj-06-initial-desktop-light.jpg) | <img src="de/uj-06-initial-mobile-light.jpg" width="240"> |
+| UJ-07 · Files published by the agents (versioned) | ![](de/uj-07-files-desktop-light.jpg) | <img src="de/uj-07-files-mobile-light.jpg" width="240"> |
+| UJ-07 · Long discussion while scrolling: tab bar with controls and the composer stay reachable (mobile) | ![](de/uj-07-long-discussion-desktop-light.jpg) | <img src="de/uj-07-long-discussion-mobile-light.jpg" width="240"> |
+| UJ-07 · Research workspace: debate stream after the reveal | ![](de/uj-07-workspace-desktop-light.jpg) | <img src="de/uj-07-workspace-mobile-light.jpg" width="240"> |
+| UJ-08 · Living Knowledge Notebook | ![](de/uj-08-notebook-desktop-light.jpg) | <img src="de/uj-08-notebook-mobile-light.jpg" width="240"> |
+| UJ-08 · Observer updates the notebook in the background while the debate continues (F-031) | ![](de/uj-08-observer-parallel-desktop-light.jpg) | <img src="de/uj-08-observer-parallel-mobile-light.jpg" width="240"> |
+| UJ-09 · Paused discussion with a queued instruction to the Analyst | ![](de/uj-09-intervention-desktop-light.jpg) | <img src="de/uj-09-intervention-mobile-light.jpg" width="240"> |
+| UJ-10 · Reviewed final report | ![](de/uj-10-report-desktop-light.jpg) | <img src="de/uj-10-report-mobile-light.jpg" width="240"> |
+| UJ-11 · Branch with a previewed, frozen context | ![](de/uj-11-branch-desktop-light.jpg) | <img src="de/uj-11-branch-mobile-light.jpg" width="240"> |
+| UJ-11 · Connected Discovery Library | ![](de/uj-11-library-desktop-light.jpg) | <img src="de/uj-11-library-mobile-light.jpg" width="240"> |
+| UJ-11 · Discovery map: branches and their parents | ![](de/uj-11-map-desktop-light.jpg) | <img src="de/uj-11-map-mobile-light.jpg" width="240"> |
+| Usage · Breakdown by model and subscription vs API | ![](de/usage-breakdown-desktop-light.jpg) | <img src="de/usage-breakdown-mobile-light.jpg" width="240"> |
+| Usage · Call log with reported, estimated and subscription calls; CSV export | ![](de/usage-call-log-desktop-light.jpg) | <img src="de/usage-call-log-mobile-light.jpg" width="240"> |
+| Usage · Usage summary of a discussion (quiet, collapsed by default; opened here) | ![](de/usage-discussion-desktop-light.jpg) | <img src="de/usage-discussion-mobile-light.jpg" width="240"> |
+| Usage · Usage & Costs: API cost, calls, tokens, discussions and active time; tokens per day | ![](de/usage-overview-desktop-light.jpg) | <img src="de/usage-overview-mobile-light.jpg" width="240"> |
+| Usage · Usage of a final report version (only calls up to that version) | ![](de/usage-report-desktop-light.jpg) | <img src="de/usage-report-mobile-light.jpg" width="240"> |

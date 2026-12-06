@@ -5,6 +5,7 @@ import { get, put, del, post, idempotencyKey } from '../api.ts';
 import { linkProps, navigate } from '../router.ts';
 import { ErrorNotice, Loading, Markdown, useLoad, RoleTag, ROLE_LABEL } from '../ui.tsx';
 import { Icon, RoleMark } from '../icons.tsx';
+import { t, fmtDateTime } from '../i18n.ts';
 
 interface Ref { kind: string; id: string; revision?: number }
 interface Position { actor: string; statement: string; refs: Ref[] }
@@ -19,14 +20,14 @@ const refText = (r: Ref[]) => r.map((x) => `${x.kind}:${x.kind === 'message' ? x
 
 function History({ id, item, onClose }: { id: string; item: string; onClose: () => void }) {
   const h = useLoad(() => get<{ item: { revisions: Revision[] } }>(`/api/discussions/${id}/notebook/items/${item}/history`), [id, item]);
-  return <div className="card" role="region" aria-label={`History of ${item}`}>
-    <div className="row"><strong>History of {item}</strong><span style={{ flex: 1 }} /><button className="link" onClick={onClose}>Close</button></div>
+  return <div className="card" role="region" aria-label={t('History of {item}', { item })}>
+    <div className="row"><strong>{t('History of {item}', { item })}</strong><span style={{ flex: 1 }} /><button className="link" onClick={onClose}>{t('Close')}</button></div>
     {h.error ? <ErrorNotice error={h.error} /> : !h.data ? <Loading /> : <ol>
-      {h.data.item.revisions.map((r) => <li key={r.revision}><div className="row"><span className="chip">rev {r.revision}</span><small className="muted">notebook v{r.notebook_version}{r.created_at ? ` · ${new Date(r.created_at).toLocaleString()}` : ''}</small>
-        <span className="chip">{r.lifecycle}</span><span className="chip">evidence: {r.evidence_status}</span></div>
+      {h.data.item.revisions.map((r) => <li key={r.revision}><div className="row"><span className="chip">rev {r.revision}</span><small className="muted">{t('notebook v{v}', { v: r.notebook_version })}{r.created_at ? ` · ${fmtDateTime(r.created_at)}` : ''}</small>
+        <span className="chip">{t(r.lifecycle)}</span><span className="chip">{t('evidence: {s}', { s: t(r.evidence_status.replace('_', ' ')) })}</span></div>
         <strong>{r.title}</strong><Markdown text={r.body} />
         {r.positions.map((p, k) => <div key={k}><RoleTag role={p.actor === 'user' ? 'owner' : p.actor} />: {p.statement}</div>)}
-        <small className="muted">Reason: {r.reason}</small></li>)}</ol>}
+        <small className="muted">{t('Reason:')} {r.reason}</small></li>)}</ol>}
   </div>;
 }
 
@@ -36,12 +37,12 @@ function Ask({ id, item, onDone }: { id: string; item: Item; onDone: () => void 
     try { await post(`/api/discussions/${id}/interventions`, { text: text.trim() || `${action} ${item.id}`, target, idempotency_key: idempotencyKey(), notebook_ref: { item_id: item.id, revision: item.revision, action } }); onDone(); }
     catch (e) { setErr(e); }
   };
-  return <div className="card"><p><small>Request on <strong>{item.id}</strong> revision {item.revision} (this exact revision is attached).</small></p>
-    <div className="grid2"><div><label htmlFor={`act-${item.id}`}>Action</label><select id={`act-${item.id}`} value={action} onChange={(e) => setAction(e.target.value as typeof action)}>{ACTIONS.map((a) => <option key={a}>{a}</option>)}</select></div>
-      <div><label htmlFor={`tgt-${item.id}`}>To</label><select id={`tgt-${item.id}`} value={target} onChange={(e) => setTarget(e.target.value)}><option value="both">Both agents</option><option value="analyst">Analyst</option><option value="explorer">Explorer</option><option value="observer">Observer (documentation only)</option></select></div></div>
-    <label htmlFor={`txt-${item.id}`}>Note (optional)</label><textarea id={`txt-${item.id}`} rows={2} value={text} onChange={(e) => setText(e.target.value)} />
+  return <div className="card"><p><small>{t('Request on {id} revision {n} (this exact revision is attached).', { id: item.id, n: item.revision })}</small></p>
+    <div className="grid2"><div><label htmlFor={`act-${item.id}`}>{t('Action')}</label><select id={`act-${item.id}`} value={action} onChange={(e) => setAction(e.target.value as typeof action)}>{ACTIONS.map((a) => <option key={a} value={a}>{t(a)}</option>)}</select></div>
+      <div><label htmlFor={`tgt-${item.id}`}>{t('To')}</label><select id={`tgt-${item.id}`} value={target} onChange={(e) => setTarget(e.target.value)}><option value="both">{t('Both agents')}</option><option value="analyst">{ROLE_LABEL.analyst}</option><option value="explorer">{ROLE_LABEL.explorer}</option><option value="observer">{t('Observer (documentation only)')}</option></select></div></div>
+    <label htmlFor={`txt-${item.id}`}>{t('Note (optional)')}</label><textarea id={`txt-${item.id}`} rows={2} value={text} onChange={(e) => setText(e.target.value)} />
     {err !== undefined && <ErrorNotice error={err} />}
-    <div className="row"><button className="primary" onClick={send}>Queue request</button><button className="link" onClick={onDone}>Cancel</button></div></div>;
+    <div className="row"><button className="primary" onClick={send}>{t('Queue request')}</button><button className="link" onClick={onDone}>{t('Cancel')}</button></div></div>;
 }
 
 export function NotebookView({ id }: { id: string }) {
@@ -57,44 +58,44 @@ export function NotebookView({ id }: { id: string }) {
   const items = it.data?.items ?? [];
   const groups = (it.data?.categories ?? []).map((c) => ({ c, list: items.filter((i) => i.category === c) })).filter((g) => g.list.length);
   return <div>
-    <a className="backlink" {...linkProps(`/d/${id}`)}><Icon name="back" size={14} />Workspace</a>
-    <div className="page-head"><div className="row" style={{ gap: 12 }}><RoleMark role="observer" size={36} /><div><div className="eyebrow">Kept by the Observer</div><h1>Notebook</h1></div></div>
-      <div className="row"><label htmlFor="ver" className="sr-only">Version</label>
+    <a className="backlink" {...linkProps(`/d/${id}`)}><Icon name="back" size={14} />{t('Workspace')}</a>
+    <div className="page-head"><div className="row" style={{ gap: 12 }}><RoleMark role="observer" size={36} /><div><div className="eyebrow">{t('Kept by the Observer')}</div><h1>{t('Notebook')}</h1></div></div>
+      <div className="row"><label htmlFor="ver" className="sr-only">{t('Version')}</label>
         <select id="ver" style={{ width: 'auto' }} value={version ?? ''} onChange={(e) => setVersion(e.target.value ? Number(e.target.value) : undefined)}>
-          <option value="">Latest{r.data.versions[0] ? ` (v${r.data.versions[0].version})` : ''}</option>
-          {r.data.versions.map((v) => <option key={v.version} value={v.version}>v{v.version} · through #{v.through_seq} · {new Date(v.created_at).toLocaleString()}</option>)}</select>
-        <span className={`chip ${r.data.status === 'current' ? 'ok' : 'warn'}`}>{r.data.status}</span></div></div>
-    {version && <div className="notice">Read-only snapshot of version {version}, exactly as recorded.</div>}
+          <option value="">{t('Latest')}{r.data.versions[0] ? ` (v${r.data.versions[0].version})` : ''}</option>
+          {r.data.versions.map((v) => <option key={v.version} value={v.version}>v{v.version} · {t('through #{n}', { n: v.through_seq })} · {fmtDateTime(v.created_at)}</option>)}</select>
+        <span className={`chip ${r.data.status === 'current' ? 'ok' : 'warn'}`}>{t(r.data.status)}</span></div></div>
+    {version && <div className="notice">{t('Read-only snapshot of version {v}, exactly as recorded.', { v: version })}</div>}
     {r.data.status !== 'current' && r.data.last_status && <div className="notice warn"><small>{String(r.data.last_status.reason ?? r.data.last_status.error ?? '')}</small></div>}
     {err !== undefined && <ErrorNotice error={err} />}
-    {!nb.version ? <p className="muted">The Observer has not produced a notebook version yet.</p> : <>
+    {!nb.version ? <p className="muted">{t('The Observer has not produced a notebook version yet.')}</p> : <>
       <div className="overview"><Markdown text={nb.overview} /></div>
       <div className="nb-filters">
-        <div className="search"><label htmlFor="nq" className="sr-only">Search the notebook</label><Icon name="search" size={16} /><input id="nq" type="search" placeholder="Search the notebook" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <div><label htmlFor="nt" className="sr-only">Type</label><select id="nt" value={type} onChange={(e) => setType(e.target.value)}><option value="">All types</option>
-          {['idea', 'hypothesis', 'finding', 'question', 'evidence', 'disagreement', 'assumption', 'definition', 'proof', 'counterexample', 'experiment', 'risk', 'next_step'].map((t) => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}</select></div>
-        <div><label htmlFor="nl" className="sr-only">Status</label><select id="nl" value={lifecycle} onChange={(e) => setLifecycle(e.target.value)}><option value="">All statuses</option>{['active', 'revised', 'rejected', 'resolved', 'unresolved'].map((t) => <option key={t}>{t}</option>)}</select></div>
-        <label className="check"><input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />Pinned only</label>
+        <div className="search"><label htmlFor="nq" className="sr-only">{t('Search the notebook')}</label><Icon name="search" size={16} /><input id="nq" type="search" placeholder={t('Search the notebook')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div><label htmlFor="nt" className="sr-only">{t('Type')}</label><select id="nt" value={type} onChange={(e) => setType(e.target.value)}><option value="">{t('All types')}</option>
+          {['idea', 'hypothesis', 'finding', 'question', 'evidence', 'disagreement', 'assumption', 'definition', 'proof', 'counterexample', 'experiment', 'risk', 'next_step'].map((k) => <option key={k} value={k}>{t(k.replace('_', ' '))}</option>)}</select></div>
+        <div><label htmlFor="nl" className="sr-only">{t('Status')}</label><select id="nl" value={lifecycle} onChange={(e) => setLifecycle(e.target.value)}><option value="">{t('All statuses')}</option>{['active', 'revised', 'rejected', 'resolved', 'unresolved'].map((k) => <option key={k} value={k}>{t(k)}</option>)}</select></div>
+        <label className="check"><input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />{t('Pinned only')}</label>
       </div>
       {it.error ? <ErrorNotice error={it.error} /> : !it.data ? <Loading /> : <>
-        {groups.map((g) => <section key={g.c} aria-label={g.c} className="nb-cat"><h2>{g.c} <small className="muted">{g.list.length}</small></h2>
+        {groups.map((g) => <section key={g.c} aria-label={t(g.c)} className="nb-cat"><h2>{t(g.c)} <small className="muted">{g.list.length}</small></h2>
           {g.list.map((i) => <article key={i.id} className={`item${i.lifecycle === 'rejected' ? ' muted-card' : ''}`} id={i.id}>
-            <div className="item-meta"><span className="id">{i.id} · rev {i.revision}</span><span className="chip">{i.type.replace('_', ' ')}</span>
-              {i.lifecycle !== 'active' && <span className={`chip ${i.lifecycle === 'rejected' ? 'fail' : ''}`}>{i.lifecycle}</span>}
-              <span className={`chip ${i.evidence_status === 'supported' ? 'ok' : i.evidence_status === 'contradicted' ? 'fail' : ''}`}>evidence: {i.evidence_status}</span>{i.disagreement && <span className="chip warn">disagreement</span>}
-              {i.pinned && <span className="chip"><Icon name="pin" size={12} />pinned</span>}</div>
+            <div className="item-meta"><span className="id">{i.id} · rev {i.revision}</span><span className="chip">{t(i.type.replace('_', ' '))}</span>
+              {i.lifecycle !== 'active' && <span className={`chip ${i.lifecycle === 'rejected' ? 'fail' : ''}`}>{t(i.lifecycle)}</span>}
+              <span className={`chip ${i.evidence_status === 'supported' ? 'ok' : i.evidence_status === 'contradicted' ? 'fail' : ''}`}>{t('evidence: {s}', { s: t(i.evidence_status.replace('_', ' ')) })}</span>{i.disagreement && <span className="chip warn">{t('disagreement')}</span>}
+              {i.pinned && <span className="chip"><Icon name="pin" size={12} />{t('pinned')}</span>}</div>
             <h3>{i.title}</h3><Markdown text={i.body} />
             {i.positions.length > 0 && <div className="positions">{i.positions.map((p, k) => { const role = p.actor === 'user' ? 'owner' : p.actor; return <div key={k} className="position"><RoleMark role={role} size={22} />
-              <div><strong className={`role-${role}`}>{ROLE_LABEL[role] ?? role}</strong> {p.statement}{p.refs.length > 0 && <small className="muted"> · refs {refText(p.refs)}</small>}</div></div>; })}</div>}
-            <small className="muted">Reason: {i.reason}{i.refs.length ? ` · refs ${refText(i.refs)}` : ''}</small>
+              <div><strong className={`role-${role}`}>{ROLE_LABEL[role] ?? role}</strong> {p.statement}{p.refs.length > 0 && <small className="muted"> · {t('refs')} {refText(p.refs)}</small>}</div></div>; })}</div>}
+            <small className="muted">{t('Reason:')} {i.reason}{i.refs.length ? ` · ${t('refs')} ${refText(i.refs)}` : ''}</small>
             <div className="item-actions">
-              <button className="quiet" aria-pressed={i.pinned} onClick={() => togglePin(i)}><Icon name="pin" size={14} />{i.pinned ? 'Unpin' : 'Pin'}</button>
-              <button className="quiet" onClick={() => setHist(hist === i.id ? undefined : i.id)}><Icon name="history" size={14} />History</button>
-              {latest && <button className="quiet" onClick={() => setAsk(ask === i.id ? undefined : i.id)}><Icon name="send" size={14} />Ask about this</button>}
-              <button className="quiet" onClick={() => navigate(`/d/${id}?branch=item:${i.id}:${i.revision}`)}><Icon name="branch" size={14} />Branch from this</button></div>
+              <button className="quiet" aria-pressed={i.pinned} onClick={() => togglePin(i)}><Icon name="pin" size={14} />{i.pinned ? t('Unpin') : t('Pin')}</button>
+              <button className="quiet" onClick={() => setHist(hist === i.id ? undefined : i.id)}><Icon name="history" size={14} />{t('History')}</button>
+              {latest && <button className="quiet" onClick={() => setAsk(ask === i.id ? undefined : i.id)}><Icon name="send" size={14} />{t('Ask about this')}</button>}
+              <button className="quiet" onClick={() => navigate(`/d/${id}?branch=item:${i.id}:${i.revision}`)}><Icon name="branch" size={14} />{t('Branch from this')}</button></div>
             {hist === i.id && <History id={id} item={i.id} onClose={() => setHist(undefined)} />}
             {ask === i.id && <Ask id={id} item={i} onDone={() => setAsk(undefined)} />}
           </article>)}</section>)}
-        {!items.length && <p className="muted">No items match.</p>}</>}</>}
+        {!items.length && <p className="muted">{t('No items match.')}</p>}</>}</>}
   </div>;
 }

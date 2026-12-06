@@ -1,9 +1,13 @@
-# Known limitations (current: 1.0.0-rc.6, unreleased — owner live gates pending)
+# Known limitations (current: 1.0.0-rc.7, unreleased — owner live gates pending)
 
 * **Not verified with real providers.** All controller/UI tests use the TEST-ONLY fake provider. No requirement has a
   live PASS; 1.0.0 must not be released before the live gates pass on the target host (RELEASE_READINESS.md).
 * **Agent turns need a security clearance** imported from a live P09 PASS on the same environment; rebuilding the
   runner image, upgrading a CLI or editing a policy file makes it stale until P09 is run again.
+* **German interface (F-101): dynamic server texts stay English.** Fixed labels from the server (setup checks,
+  sign-in paths, report status, notebook categories) are translated; free-form details such as CLI output, error
+  messages and check details are shown as the server reports them (English). Agent output follows the discussion
+  language, not the interface language.
 * **One active discussion at a time** (parallel provider sessions unverified, P12).
 * **No real provider pass yet.** All live gates that need a signed-in subscription are NOT_RUN: the development
   environment has no owner credentials, and paid/quota-consuming calls need owner authorization.

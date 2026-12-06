@@ -120,6 +120,65 @@ test('T-UX: full flow, widths 320/390/430/768/1024/1440, both themes, keyboard, 
   } finally { await browser.close(); await srv.app.close(); }
 });
 
+// F-101 (AT-101): German interface end to end — switch, persistence, German labels and number/date formats, layout
+// at phone and desktop widths, accessibility in German, and the discussion language left untouched.
+test('T-UX-DE: German interface switch, persistence, layout and accessibility', { skip: !chromium && !process.env.CI && 'Playwright not installed (BLOCKED, not PASS)', timeout: 180_000 }, async () => {
+  const srv = await startUiServer(0, 100);
+  const browser = await chromium!.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors: string[] = [];
+    page.on('pageerror', (e: Error) => errors.push(String(e)));
+    page.on('console', (m: { type: () => string; text: () => string }) => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto(srv.url);
+    await page.click('button[aria-label="Deutsche Oberfläche"]'); // the sign-in page already offers the switch
+    await page.waitForSelector('h1:has-text("Anmelden")');
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'de');
+    await page.fill('#pw', 'ui test passphrase 123'); await page.click('button:has-text("Anmelden")');
+    await page.waitForSelector('h1:has-text("Was möchtest du erkunden?")');
+    await page.waitForFunction(async () => (await (await fetch('/api/preferences')).json()).preferences.ui_language === 'de'); // chosen before sign-in, saved after it
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'de', 'the stored English default did not override the choice');
+    const prefs = await page.evaluate(async () => (await (await fetch('/api/preferences')).json()).preferences);
+    assert.equal(prefs.discussion_language, 'auto', 'the discussion language (F-004) is not changed by the interface language');
+    await page.fill('#prompt', 'Prove that sqrt(2) is irrational.');
+    await page.click('button:has-text("Mathematik")'); await page.click('button:has-text("Weiter zur Konfiguration")');
+    await page.waitForSelector('h1:has-text("Diskussion konfigurieren")'); await page.click('button:has-text("Kurz")'); await page.waitForTimeout(200);
+    await page.click('button:has-text("Diskussion starten")');
+    await page.waitForSelector('text=/Bericht v\\d+ \\(/', { timeout: 60_000 });
+    const discussionUrl = page.url();
+    assert.ok(await page.isVisible('button[role="tab"]:has-text("Dateien")'), 'workspace tabs in German');
+    // a fresh page load keeps German (browser copy) and the server preference wins after sign-in on another device
+    await page.reload(); await page.waitForSelector('button[role="tab"]:has-text("Notizbuch"), button[role="tab"]:has-text("Diskussion")');
+    await page.goto(`${srv.url}/usage`); await page.click('[role="radio"]:has-text("Gesamt")'); await page.waitForSelector('.tile:has-text("Agenten-Aufrufe")');
+    assert.match(await page.textContent('.tiles') ?? '', /\d+,\d+ (M|k)|\d+ (M|k)?|nicht verfügbar/, 'German number formats');
+    await page.goto(`${srv.url}/library`); await page.waitForSelector('.lib-row');
+    assert.match(await page.textContent('.lib-row small') ?? '', /geändert \d{1,2}\.\d{1,2}\.\d{4}/, 'German date format');
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of [discussionUrl, `${srv.url}/`, `${discussionUrl}/reports/1`, `${discussionUrl}/notebook`, `${srv.url}/settings`, `${srv.url}/library`, `${srv.url}/status`, `${srv.url}/usage`, `${srv.url}/setup`]) {
+        await page.goto(path); await page.waitForTimeout(150);
+        if (shots && (width === 390 || width === 1440)) {
+          const name = path.replace(srv.url, '').replace(/\/[0-9a-f-]{36}/g, '/discussion').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'studio';
+          await page.screenshot({ path: `${shots}/de-${width === 390 ? 'mobile' : 'desktop'}-${name}.png`, fullPage: true });
+        }
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        assert.ok(overflow <= 0, `horizontal overflow ${overflow}px at ${width}px on ${path} (German)`);
+        if (width === 1440) {
+          await page.evaluate(axeSource);
+          const res = await page.evaluate(async () => (window as unknown as { axe: { run: (c: unknown, o: unknown) => Promise<{ violations: Array<{ id: string; impact: string; nodes: unknown[] }> }> } }).axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } }));
+          const serious = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+          assert.deepEqual(serious.map((v) => `${v.id} (${v.nodes.length})`), [], `axe violations on ${path} (German)`);
+        }
+      }
+    }
+    // switch back from Settings: applies at once, everywhere, and is saved
+    await page.goto(`${srv.url}/settings`); await page.click('[role="radio"]:has-text("English")');
+    await page.waitForSelector('h1:has-text("Settings")'); assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
+    await page.waitForFunction(async () => (await (await fetch('/api/preferences')).json()).preferences.ui_language === 'en');
+    assert.deepEqual(errors, [], 'no console errors');
+  } finally { await browser.close(); await srv.app.close(); }
+});
+
 // Web app icon: without these, Safari "Add to Dock" / home screen falls back to a letter tile of the title ("L").
 test('T-UX-ICON: favicon, apple-touch-icon and manifest icons are served and linked', async () => {
   const srv = await startUiServer(0);

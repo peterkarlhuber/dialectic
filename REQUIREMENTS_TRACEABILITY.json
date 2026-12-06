@@ -1,8 +1,8 @@
 {
- "generated_by": "1.0.0-rc.6 (rc.5 + narrow cost fixes; no new requirements)",
+ "generated_by": "1.0.0-rc.7 (rc.6 + interface language English/German, F-101)",
  "source": "spec/requirements.json",
  "baseline": "1.0",
- "version": "1.0.0-rc.6",
+ "version": "1.0.0-rc.7",
  "status_dimensions": {
   "implementation": [
    "IMPLEMENTED",
@@ -2986,6 +2986,39 @@
    "limitations": [],
    "open_findings": [],
    "addendum": "2026-12-06"
+  },
+  {
+   "id": "F-101",
+   "title": "Interface language English/German",
+   "decision": "UJ-01",
+   "target_release": "V1.0",
+   "acceptance_criterion": "Interface language switchable between English (default) and German at any time — on the sign-in page, in the sidebar and in Settings; applies immediately to every view without a reload, is saved with the owner preferences (also when chosen before sign-in) and in the browser, sets the document language, and uses German number and date formats; every interface text has a German translation (fixed server labels included); the discussion/report language (F-004), prompts, exports and the runner security fingerprint are not affected.",
+   "acceptance_test": "AT-101",
+   "implementation": "IMPLEMENTED",
+   "offline_test": "PASS",
+   "live_test": "NOT_REQUIRED",
+   "acceptance": "PENDING",
+   "tests": [
+    "i18n.test AT-101: every UI text key has a German translation with the same placeholders",
+    "i18n.test AT-101: t() falls back to English, fills placeholders, and formats per language",
+    "ui.test T-UX-DE: German interface switch, persistence, layout and accessibility (320/390/1440 px, axe)",
+    "ui.test T-UX: English default unchanged (full flow, both themes, axe)",
+    "w2.test: preferences accept ui_language en/de only; discussion_language unaffected"
+   ],
+   "source_files": [
+    "web/src/i18n.ts",
+    "web/src/i18n.de.ts",
+    "web/src/App.tsx",
+    "web/src/views/Setup.tsx",
+    "server/src/preferences.ts"
+   ],
+   "evidence": [],
+   "live_evidence_needed": "",
+   "limitations": [
+    "Dynamic server messages (CLI output, error details, check details) stay in English; fixed server labels are translated."
+   ],
+   "open_findings": [],
+   "addendum": "2026-12-06b"
   }
  ]
 }

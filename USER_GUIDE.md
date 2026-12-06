@@ -25,6 +25,14 @@ report. Roles are not tied to providers: each role chooses OpenAI (Codex CLI) or
 Limits are hard: agents cannot extend them. Usage of your subscriptions depends on the providers; Dialectic shows
 what the CLIs actually report and never invents numbers.
 
+## Interface language (rc.7)
+The interface is available in **English** (default) and **German**. Switch with the **DE / EN** button at the bottom
+of the sidebar (also on the sign-in page) or under **Settings → Appearance → Interface language**. The change applies
+immediately, is remembered on the server for all your devices, and uses German number and date formats. It changes
+only the interface: the language the agents write in and the report language are set per discussion (*Output
+language* in the Studio, default *Discussion language* in Settings). Free-form server messages such as CLI output or
+error details stay in English.
+
 ## Agents, providers and sign-in (rc.2)
 * **Agent cards** (Configure, Setup): per role choose *Provider* (OpenAI or Anthropic), *Sign-in* (Subscription or
   API key), *Model* (official id; suggestions offered) and *Effort*. Any combination works, also both debaters on the

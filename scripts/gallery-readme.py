@@ -10,7 +10,7 @@ STATION = {'UJ-01': 'Shell and sign-in', 'UJ-02': 'Setup and provider connection
 by = collections.OrderedDict()
 for s in sorted(after, key=lambda s: s['file']): by.setdefault(key(s), []).append(s)
 bfiles = {s['file'] for s in before}
-L = ['# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.6', '',
+L = ['# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.7', '',
   '> **Sample data · FakeRunner.** Every image is a real browser screenshot (Chromium via Playwright, device scale 2) of the running app, taken by',
   '> `npm run screenshots` (`ui-test/gallery.ts`). The agents are the **test-only FakeRunner** with realistic scientific sample content',
   '> (`server/test/demo-data.ts`); **no provider was called**, and each image carries a visible "Sample data · FakeRunner (no real provider)" label.',
@@ -31,5 +31,14 @@ for k, shots in by.items():
     if st != cur: L += ['', f'## {st} · {STATION.get(st, "")}']; cur = st
     L += ['', f'### {shots[0]["caption"]}', '', '| Desktop light | Desktop dark |', '|---|---|', f'| ![]({k}-desktop-light.jpg) | ![]({k}-desktop-dark.jpg) |', '',
       '| Mobile light | Mobile dark |', '|---|---|', f'| <img src="{k}-mobile-light.jpg" width="300"> | <img src="{k}-mobile-dark.jpg" width="300"> |']
+# F-101: German interface (npm run screenshots:de → de/), desktop and mobile in light theme.
+if os.path.exists(f'{root}/de/shots.json'):
+    de = collections.OrderedDict()
+    for s in sorted(json.load(open(f'{root}/de/shots.json')), key=lambda s: s['file']): de.setdefault(key(s), []).append(s)
+    L += ['', '## German interface (F-101)', '', 'Same sample data with the interface switched to German (`npm run screenshots:de`, light theme). '
+          'Only the interface is translated; the discussion language stays the one chosen for each discussion.', '',
+          '| Station | Desktop light | Mobile light |', '|---|---|---|']
+    for k, shots in de.items():
+        L.append(f'| {shots[0]["station"]} · {shots[0]["caption"]} | ![](de/{k}-desktop-light.jpg) | <img src="de/{k}-mobile-light.jpg" width="240"> |')
 open(f'{root}/README.md', 'w').write('\n'.join(L) + '\n')
 print(len(by), 'motifs')

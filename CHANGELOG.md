@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.0-rc.7 — 2026-12-06 interface language English/German (owner decision; F-101)
+Feature freeze lifted for this feature only (owner request in the project thread). F-001–F-100 unchanged.
+- **Interface switchable between English and German** (new requirement F-101, AT-101): DE/EN button in the sidebar
+  and on the sign-in page, *Interface language* under Settings → Appearance. Applies immediately without reload,
+  stored in the owner preferences (`ui_language`, default `en`; a choice made before sign-in is saved after it) and in
+  the browser; sets `<html lang>`; German number and date formats (de-AT), USD amounts as `$ 0,32`.
+- Small dictionary module instead of an i18n framework: `web/src/i18n.ts` (`t()` keyed by the English text, English
+  fallback) and `web/src/i18n.de.ts` (~790 German texts, including fixed server labels such as setup checks, sign-in
+  paths, report status and notebook categories). Dynamic server details (CLI output, error texts) stay English.
+- The discussion/report language (F-004), prompts, exports, runner image, policies and security fingerprint are not
+  changed — an existing P09 clearance stays valid.
+- Tests: `ui-test/i18n.test.ts` (every `t('…')`/label key has a German entry with identical placeholders; fallback and
+  formats), browser test T-UX-DE (switch before sign-in, persistence, German E2E flow, 320/390/1440 px without overflow,
+  axe WCAG 2.2 AA in German, switch back from Settings), server test AT-101 (preference validation, discussion language
+  untouched). German screenshot gallery `docs/screenshots/de/` (`npm run screenshots:de`).
+- Small layout fix: on phones the "incomplete/approximate" chip in the API cost tile wraps instead of being clipped.
+
 ## Unreleased — 2026-12-06 owner deployment layout (no product change; version stays 1.0.0-rc.6)
 Feature freeze: deployment and owner tooling only. All 100 requirements unchanged.
 - **No Node.js/npm on the host.** Every PoC harness step of `scripts/dialectic.sh` (net-up, doctor, sandbox-test,

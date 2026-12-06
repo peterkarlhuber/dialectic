@@ -1,4 +1,4 @@
-# Requirements verification report — 1.0.0-rc.6
+# Requirements verification report — 1.0.0-rc.7
 
 rc.2 update (2026-12-05): F-031 is now IMPLEMENTED (background Observer job, PR #10); addendum F-085–F-092 (flexible agents, premium UI) added as new requirements — F-001–F-084 are unchanged.
 
@@ -9,6 +9,8 @@ rc.4 update (2026-12-06, feature freeze, correctness pass): no new requirements;
 rc.5 update (2026-12-06, feature freeze, targeted fix): no new requirements. F-094–F-097 re-verified: an incomplete cost estimate is a lower bound ("≥") only when every gap can only add cost, otherwise approximate ("≈"); bounds are carried through calls, spans, aggregates, Workspace, report, Markdown and CSV (TST-USAGE-BOUND, server/test/rc4.test.ts "rc.5:" tests); a Claude cost difference with an unknown price basis on either side is estimated, not reported. Owner live criteria for usage rewritten (usage-check, L-U1–L-U8 required vs. optional).
 
 rc.6 update (2026-12-06, narrow fixes): F-096 — an unreported Codex cache-write count makes an OpenAI estimate a lower bound, not complete; "exact" is documented as complete calculation basis, not verified billing; usage-check documented as internal-consistency check only.
+
+rc.7 update (2026-12-06, owner decision): addendum F-101 (interface language English/German) added — IMPLEMENTED, offline PASS (`ui-test/i18n.test.ts` AT-101, `ui-test/ui.test.ts` T-UX-DE, `server/test/w2.test.ts` AT-101), live NOT_REQUIRED, acceptance PENDING. F-001–F-100 unchanged; runner, policies and security fingerprint untouched (P09 clearance stays valid).
 
 Requirement-by-requirement review of F-001–F-084 (four independent review agents read code, tests and test output; this
 session then fixed the HIGH and MEDIUM findings and merged the results). Source of truth: `REQUIREMENTS_TRACEABILITY.json`
@@ -26,10 +28,10 @@ Four separate statuses, never mixed:
 
 | Dimension | Counts |
 |---|---|
-| implementation | IMPLEMENTED 100 |
-| offline_test | PASS 100 |
-| live_test | NOT_REQUIRED 33, NOT_RUN 67 |
-| acceptance | PENDING 100 |
+| implementation | IMPLEMENTED 101 |
+| offline_test | PASS 101 |
+| live_test | NOT_REQUIRED 34, NOT_RUN 67 |
+| acceptance | PENDING 101 |
 
 Open findings: 18 (all LOW; no CRITICAL, HIGH or MEDIUM remains open). Fixed in this audit: 1 HIGH, 13 MEDIUM (see FINAL_ENGINEERING_AUDIT.md).
 
@@ -137,6 +139,7 @@ Open findings: 18 (all LOW; no CRITICAL, HIGH or MEDIUM remains open). Fixed in 
 | F-098 | Usage per discussion and report version | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING |  |
 | F-099 | Usage CSV export | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING |  |
 | F-100 | Mobile operation of long discussions | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING |  |
+| F-101 | Interface language English/German | V1.0 | IMPLEMENTED | PASS | NOT_REQUIRED | PENDING | Dynamic server messages (CLI output, error details) stay English; fixed labels are translated. |
 
 ## Live evidence still needed (by requirement)
 

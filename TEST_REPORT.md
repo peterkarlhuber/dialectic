@@ -90,6 +90,17 @@ the target, a real-provider end-to-end run and a restore rehearsal there (see DE
 
 A FakeRunner pass is never a real-provider pass; requirement-level status: REQUIREMENTS_VERIFICATION_REPORT.md.
 
+## 1.0.0-rc.7 — 2026-12-06 (interface language English/German, F-101)
+
+| Suite | Command | Result | Provider calls |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | PASS | none |
+| Unit + integration (TEST-ONLY FakeRunner) | `npm test` | 212/212 PASS | none |
+| Browser T-UX + T-UX-DE + i18n | `npm run test:ui` | 5/5 PASS | none |
+| Secret scan / requirements matrix | `npm run scan:secrets`, `node scripts/check-traceability.mjs` | no findings / OK, 101 | none |
+
+New tests: `ui-test/i18n.test.ts` (AT-101, two tests), `ui-test/ui.test.ts` T-UX-DE, `server/test/w2.test.ts` AT-101.
+
 ## 1.0.0-rc.6 — 2026-12-06 (narrow follow-up fixes; feature freeze)
 
 | Suite | Command | Result | Provider calls |

@@ -1017,6 +1017,17 @@
       "required_for": "V1.0",
       "status": "not_implemented",
       "addendum": "2026-12-06"
+    },
+    {
+      "id": "F-101",
+      "decision": "UJ-01",
+      "release": "V1.0",
+      "title": "Interface language English/German",
+      "acceptance": "Interface language switchable between English (default) and German at any time — on the sign-in page, in the sidebar and in Settings; applies immediately to every view without a reload, is saved with the owner preferences (also when chosen before sign-in) and in the browser, sets the document language, and uses German number and date formats; every interface text has a German translation (fixed server labels included); the discussion/report language (F-004), prompts, exports and the runner security fingerprint are not affected.",
+      "test_id": "AT-101",
+      "required_for": "V1.0",
+      "status": "not_implemented",
+      "addendum": "2026-12-06b"
     }
   ]
 }
