@@ -18,6 +18,8 @@ Feature freeze: deployment and owner tooling only. All 100 requirements unchange
   step 1 and in `update.sh`; `install` and `poc` stop with the build hint when it is missing (found on the owner server).
 - **Tailscale Serve by hand:** `up` no longer runs `sudo tailscale serve`; it prints the command (`DLX_SERVE_PORT`).
 ### Fixed
+- **App image build failed after live runs:** `poc/.work/` (runner-owned workspaces) and `tmp/` were part of the Docker
+  build context (`permission denied`); both are excluded in `.dockerignore` now.
 - **`up` got 403 on the owner server:** with `DLX_TAILSCALE_LOGIN` set, the local passphrase-status request lacked the
   identity header that Tailscale Serve adds; it now sends the owner's login from `.env` (loopback only, as before).
 - **Third owner live run:** P03 accepted only `rfc-editor.org/rfc/rfc9110` as the source URL; Codex reported the page it
