@@ -98,7 +98,7 @@ jobs:
       - name: Build sandbox-runtime test image
         run: docker build -t dialectic-runner:srt-test -f poc/docker/Dockerfile.srt-test poc/docker
       - name: scripts/dialectic.sh install --with-apparmor (operation dir, harness npm ci, auth volumes, net-up)
-        run: scripts/dialectic.sh install --with-apparmor && scripts/dialectic.sh install
+        run: scripts/dialectic.sh install --with-apparmor && scripts/dialectic.sh install && test -x "$HOME/docker/dialectic/update.sh"
       - name: Runner infrastructure again via the harness (idempotent, proxy not recreated)
         run: |
           scripts/dialectic.sh harness net-up 2>&1 | tee /tmp/netup.log

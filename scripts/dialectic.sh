@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Levuvo Dialectic — owner command for the private target server. Run it from the source checkout (~/src/dialectic).
 #
-#   scripts/dialectic.sh install [--with-apparmor]   operation dir ~/docker/dialectic (docker-compose.yml, .env, data/),
+#   scripts/dialectic.sh install [--with-apparmor]   operation dir ~/docker/dialectic (docker-compose.yml, update.sh, .env, data/),
 #                                     auth volumes, harness dependencies, runner network + egress proxy (idempotent)
 #   scripts/dialectic.sh login        official ChatGPT (Codex) and Claude sign-ins — tokens stay in the auth volumes
 #   scripts/dialectic.sh poc          Phase 0 live gates; uses subscription quota, asks before it starts
@@ -115,6 +115,9 @@ install() {
   if [ ! -f "$DEPLOY/docker-compose.yml" ]; then cp deploy/docker-compose.yml "$DEPLOY/docker-compose.yml"; echo "copied docker-compose.yml"
   elif ! cmp -s deploy/docker-compose.yml "$DEPLOY/docker-compose.yml"; then echo "note: $DEPLOY/docker-compose.yml differs from deploy/docker-compose.yml (kept; compare with: diff deploy/docker-compose.yml $DEPLOY/docker-compose.yml)"
   else echo "docker-compose.yml up to date"; fi
+  if [ ! -f "$DEPLOY/update.sh" ]; then cp deploy/update.sh "$DEPLOY/update.sh"; chmod +x "$DEPLOY/update.sh"; echo "copied update.sh"
+  elif ! cmp -s deploy/update.sh "$DEPLOY/update.sh"; then echo "note: $DEPLOY/update.sh differs from deploy/update.sh (kept; compare with: diff deploy/update.sh $DEPLOY/update.sh)"
+  else echo "update.sh up to date"; fi
   write_env
   local data image codex claude; data=$(envval DLX_DATA_DIR); image=$(envval DIALECTIC_RUNNER_IMAGE); codex=$(envval DIALECTIC_CODEX_AUTH_VOLUME); claude=$(envval DIALECTIC_CLAUDE_AUTH_VOLUME)
   mkdir -p "$data" && chmod 700 "$data"
