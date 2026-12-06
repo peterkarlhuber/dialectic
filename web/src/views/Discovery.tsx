@@ -110,7 +110,7 @@ export function DeleteDialog({ d, onClose, onDeleted }: { d: Pick<Discussion, 'i
   const remove = () => { if (!pv) return; setBusy(true); setErr(undefined); del(`/api/discussions/${d.id}?confirm=${pv.confirm_token}`).then(() => { onClose(); onDeleted(); }, setErr).finally(() => setBusy(false)); };
   return <Modal open title={t('Delete this discussion permanently?')} onClose={onClose}>
     {!pv ? (err ? <ErrorNotice error={err} /> : <Loading />) : <>
-      <p>{t('This removes the discussion, its messages, notebook, {r} report version(s), {f} file record(s), search entries and agent workspaces. Files still used by another discussion are kept. This cannot be undone; a backup made earlier still contains it.', { r: pv.reports, f: pv.files })}</p>
+      <p>{t('This removes the discussion, its messages, notebook, {r} report version(s), {f} file record(s), search entries and agent workspaces. Files still used by another discussion are kept. Usage numbers (tokens, costs, time; no content) stay in Usage & Costs as “Deleted discussion”. This cannot be undone; a backup made earlier still contains it.', { r: pv.reports, f: pv.files })}</p>
       {pv.children.length > 0 && <div className="notice warn"><p>{t(pv.note)}</p><ul>{pv.children.map((c) => <li key={c.id}>{c.title}</li>)}</ul></div>}
       <p><strong>{d.title}</strong></p>
       <label htmlFor="dc">{t('Type {word} to confirm:', { word: word })}</label><input id="dc" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
