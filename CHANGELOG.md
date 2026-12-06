@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — workspace polish from the owner's first real run
+- Live activity: after a page reload the step count and latest step of a running turn are loaded again instead of
+  starting from zero; steps are shown with readable names ("Web search: …", "Run command") instead of raw CLI event
+  types such as `item.started:web_search` or `assistant`, German in the German interface.
+- Desktop: no separate "Notebook" tab next to the side panel and its show/hide button (the tab stays on narrow screens).
+- The discussion-language instruction now explicitly covers interim messages between tool steps (shown live as
+  provisional text), not only the final answer. Prompt text only; runner, policies and fingerprint unchanged.
+
 ## Unreleased — Observer notebook in short discussions (owner's first real run)
 - The Observer's final notebook reconciliation may now use the final reserve (it is part of the final phase) and
   leaves at least 1 min per planned report turn (`finalNotebookDeadlineMs`). Before, a debate that ran up to the

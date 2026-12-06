@@ -238,3 +238,10 @@ test('F-001: a typed multi-line prompt sent as multipart is stored exactly as ty
   assert.equal(r.statusCode, 201, r.body);
   assert.equal(r.json().brief.original_prompt, typed);
 });
+
+test('F-004: the discussion language also covers interim messages between tool steps (shown live as provisional text)', async () => {
+  const { languageLine } = await import('../src/context.ts');
+  const de = languageLine({ language: 'de' } as Parameters<typeof languageLine>[0], 'auto');
+  assert.match(de, /German/); assert.match(de, /interim progress messages/);
+  assert.match(languageLine({ language: 'auto' } as Parameters<typeof languageLine>[0], 'auto'), /interim progress messages.*language of the original brief/);
+});

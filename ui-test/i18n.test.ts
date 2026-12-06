@@ -47,3 +47,17 @@ test('AT-101: t() falls back to English, fills placeholders, and formats per lan
   const labels = i.tmap({ a: 'Paused' }); assert.equal(labels.a, 'Pausiert'); assert.equal((labels as Record<string, string>).zz, undefined);
   i.setLang('en'); assert.equal(labels.a, 'Paused'); assert.equal(i.fmtNum(1234.5, 1), '1,234.5');
 });
+
+test('live activity shows readable step names, not raw CLI event types (owner report 2026-12-06)', async () => {
+  const { toolLabel } = await import('../web/src/activity.ts');
+  const { setLang } = await import('../web/src/i18n.ts');
+  const ev = (kind: string, data: Record<string, unknown>, provider_type = 'item.started:web_search') => ({ seq: 1, ts: '', actor: 'analyst', kind, provider_type, data });
+  setLang('de');
+  assert.equal(toolLabel(ev('tool_start', { tool: 'web_search', query: 'Wärmepumpe   Altbau JAZ' })), 'Websuche: Wärmepumpe Altbau JAZ');
+  assert.equal(toolLabel(ev('tool_start', { tool: 'WebFetch', input: { url: 'https://example.org/a' } }, 'assistant')), 'Webseite öffnen: https://example.org/a');
+  assert.equal(toolLabel(ev('tool_start', { tool: 'shell', command: 'python3 x.py' })), 'Befehl ausführen');
+  assert.ok(!/item\.|assistant/.test(toolLabel(ev('tool_start', { tool: 'mcp:x/y' }))));
+  assert.ok(toolLabel(ev('tool_start', { tool: 'web_search', query: 'q'.repeat(200) })).length <= 80);
+  setLang('en');
+  assert.equal(toolLabel(ev('tool_start', { tool: 'Bash', input: {} })), 'Run command');
+});

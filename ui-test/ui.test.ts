@@ -49,6 +49,11 @@ test('T-UX: full flow, widths 320/390/430/768/1024/1440, both themes, keyboard, 
     await page.click('article#K1 button:has-text("Pin")'); await page.waitForSelector('article#K1 button:has-text("Unpin")');
     await page.click('article#K1 button:has-text("History")'); await page.waitForSelector('text=History of K1');
     await page.goto(discussionUrl); await page.click('button[role="tab"]:has-text("Files")');
+    // Owner 2026-12-06: on desktop the notebook is reached via the side panel and its show/hide button, never a duplicate tab
+    for (const toggle of ['Hide notebook', 'Show notebook']) {
+      assert.equal(await page.locator('button[role="tab"]:has-text("Notebook")').isVisible(), false, `no Notebook tab on desktop (before "${toggle}")`);
+      await page.click(`button:has-text("${toggle}")`);
+    }
     await page.goto(`${discussionUrl}/reports/2`); await page.waitForSelector('text=Independent review findings'); await page.waitForSelector('text=Research package');
     await page.goto(discussionUrl); await page.click('button[role="tab"]:has-text("Files")');
     await page.waitForSelector('text=check.py'); await page.click('li:has-text("check.py") >> nth=0 >> button:has-text("Preview")'); await page.waitForSelector('pre.preview');
