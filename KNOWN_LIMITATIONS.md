@@ -1,4 +1,4 @@
-# Known limitations (current: 1.0.0-rc.4, unreleased — owner live gates pending)
+# Known limitations (current: 1.0.0-rc.5, unreleased — owner live gates pending)
 
 * **Not verified with real providers.** All controller/UI tests use the TEST-ONLY fake provider. No requirement has a
   live PASS; 1.0.0 must not be released before the live gates pass on the target host (RELEASE_READINESS.md).
@@ -87,8 +87,9 @@
   known difference is shown only as a not-attributable total (no per-call, per-phase, per-model or per-day split);
   after a killed Claude call it is a lower bound because Claude Code saves totals only on a normal exit. A Codex
   counter reset that leaves every value above the previous total cannot be detected (difference too small).
-  Long-context surcharges and cache-write durations that the CLI does not report are not priced exactly (marked
-  incomplete). Calls before the rc.3 upgrade are not in the ledger ("not recorded"). At most 100,000 calls per page
+  Long-context surcharges and cache-write durations that the CLI does not report are not priced exactly: such amounts
+  are shown "≥" (lower bound) when every gap can only add cost and "≈" (incomplete basis, may be too high or too low)
+  otherwise (rc.5); incomplete records from before rc.5 are shown "≈". Calls before the rc.3 upgrade are not in the ledger ("not recorded"). At most 100,000 calls per page
   view/CSV (narrow the period). Subscription quota is never shown as a number. PoC/live-gate calls are not in the
   ledger.
 * **Screenshots** in `docs/screenshots/` show FakeRunner sample data, not real provider output.

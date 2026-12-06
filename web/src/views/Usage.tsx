@@ -8,13 +8,14 @@ import { Icon } from '../icons.tsx';
 
 type TokenField = 'input' | 'cache_read' | 'cache_write' | 'output' | 'reasoning' | 'web_search';
 export interface Agg { calls: number; completed: number; failed: number; duration_ms: number; usage_calls: number; usage_missing: number; usage_in_span: number; api_in_span: number; partial: TokenField[]; input: number | null; cache_read: number | null; cache_write: number | null; output: number | null; reasoning: number | null;
-  web_search: number | null; api_calls: number; api_cost_usd: number | null; api_cost_reported_usd: number | null; api_cost_estimated_usd: number | null; api_cost_unavailable: number; api_cost_incomplete: number; subscription_calls: number; limit_errors: number }
+  web_search: number | null; api_calls: number; api_cost_usd: number | null; api_cost_reported_usd: number | null; api_cost_estimated_usd: number | null; api_cost_unavailable: number; api_cost_incomplete: number; api_cost_approx: number; subscription_calls: number; limit_errors: number }
+type Bound = 'exact' | 'lower' | 'approx';
 interface Row { turn_id: string; discussion_id: string; title: string | null; round: number; phase: string; role: string; provider: string; auth: string; model: string | null; models_reported: string | null; effort: string | null; ended_at: string;
   duration_ms: number | null; status: string; reason: string | null; usage_basis: string; usage_note: string | null; input_tokens: number | null; output_tokens: number | null; cache_read_tokens: number | null; cache_write_tokens: number | null;
-  reasoning_tokens: number | null; cost_kind: string; cost_usd: number | null; cost_complete: number | null; cost_note: string | null; price_version: string | null;
-  span: { calls: number; input: number | null; output: number | null; cost_usd: number | null } | null }
+  reasoning_tokens: number | null; cost_kind: string; cost_usd: number | null; cost_complete: number | null; cost_bound: Bound | null; cost_note: string | null; price_version: string | null;
+  span: { calls: number; input: number | null; output: number | null; cost_usd: number | null; cost_complete: boolean | null; cost_bound?: Bound | null } | null }
 /** Usage revealed by a resumed call for itself and earlier calls without usage data: known in total, attributed to no call. */
-export interface Unattributed { spans: number; calls: number; lower_bound: boolean; input: number | null; output: number | null; cache_read: number | null; cache_write: number | null; api_cost_usd: number | null; api_cost_incomplete: number; api_cost_unavailable: number }
+export interface Unattributed { spans: number; calls: number; lower_bound: boolean; input: number | null; output: number | null; cache_read: number | null; cache_write: number | null; api_cost_usd: number | null; api_cost_incomplete: number; api_cost_approx: number; api_cost_unavailable: number }
 type Dim = 'discussion' | 'provider' | 'model' | 'role' | 'effort' | 'billing';
 interface Report { price_list_version: string; summary: Agg & { discussions: number; active_ms: number; price_versions: string[]; unattributed: Unattributed | null; truncated: boolean }; by: Record<Dim, Array<Agg & { key: string; label: string }>>;
   by_day: Array<Agg & { day: string }>; limit_errors: Array<{ at: string; provider: string; auth: string; role: string; discussion_id: string; title: string | null }>; recent: Row[] }
@@ -31,13 +32,21 @@ const tokOf = (a: Agg, f: TokenField) => a[f] === null ? NA : `${lowerBound(a, f
 export const ROUNDING_NOTE = 'Amounts are shown rounded to the cent (to 4 decimals below $0.01); totals are summed from the unrounded amounts, so shown parts can differ from a shown total by a cent.';
 const PHASE: Record<string, string> = { initial: 'Initial analysis', debate: 'Debate', notebook: 'Observer update', final: 'Final synthesis', review: 'Review', revision: 'Revision', report_revision: 'Report revision' };
 
+/** Sign of a cost: "≥" only when every gap can only add cost (missing calls or parts, surcharges); "≈" when an estimate
+ *  rests on an incomplete basis whose error can go either way (e.g. cached input priced as uncached). */
+export const BOUND_SIGN: Record<Bound, string> = { exact: '', lower: '≥ ', approx: '≈ ' };
+export const BOUND_HINT: Record<Bound, string> = { exact: '', lower: 'lower bound: the true cost is at least this', approx: 'approximate: incomplete basis, the true cost may be higher or lower' };
+const boundOf = (b: Bound | null | undefined, complete: number | boolean | null | undefined): Bound | null => b ?? (complete === null || complete === undefined ? null : complete ? 'exact' : 'approx');
 /** API cost with its provenance; incomplete or missing parts are always visible. */
-export function CostValue({ a }: { a: Pick<Agg, 'api_calls' | 'api_cost_usd' | 'api_cost_unavailable' | 'api_cost_incomplete'> & Partial<Pick<Agg, 'api_in_span'>> }) {
+export function CostValue({ a }: { a: Pick<Agg, 'api_calls' | 'api_cost_usd' | 'api_cost_unavailable' | 'api_cost_incomplete' | 'api_cost_approx'> & Partial<Pick<Agg, 'api_in_span'>> }) {
   if (!a.api_calls) return <span className="muted">subscription</span>;
   const span = a.api_in_span ?? 0; const gaps = a.api_cost_unavailable + a.api_cost_incomplete + span;
-  const why = [a.api_cost_unavailable ? `${a.api_cost_unavailable} API call(s) without a cost` : '', a.api_cost_incomplete ? `${a.api_cost_incomplete} partial estimate(s)` : '', span ? `${span} call(s) whose cost is only known for several calls together` : ''].filter(Boolean).join(', ');
-  return <span className="cost">{a.api_cost_usd === null ? <span className="muted">{NA}</span> : `${gaps ? '≥ ' : ''}${fmtUsd(a.api_cost_usd)}`}{gaps > 0 && <span className="chip warn" title={why}> incomplete</span>}</span>;
+  const bound: Bound = a.api_cost_approx ? 'approx' : gaps ? 'lower' : 'exact';
+  const why = [a.api_cost_unavailable ? `${a.api_cost_unavailable} API call(s) without a cost` : '', a.api_cost_incomplete ? `${a.api_cost_incomplete} partial estimate(s)${a.api_cost_approx ? `, ${a.api_cost_approx} of them with an incomplete basis` : ''}` : '', span ? `${span} call(s) whose cost is only known for several calls together` : ''].filter(Boolean).join(', ');
+  return <span className="cost">{a.api_cost_usd === null ? <span className="muted">{NA}</span> : `${BOUND_SIGN[bound]}${fmtUsd(a.api_cost_usd)}`}{gaps > 0 && <span className="chip warn" title={`${why}. ${BOUND_HINT[bound]}`}> {bound === 'approx' ? 'approximate' : 'incomplete'}</span>}</span>;
 }
+
+const unSign = (u: Unattributed) => u.api_cost_approx ? '≈ ' : u.api_cost_incomplete + u.api_cost_unavailable ? '≥ ' : '';
 
 // ---------------------------------------------------------------- period
 type Period = 'today' | '7d' | 'month' | 'all' | 'custom';
@@ -115,7 +124,7 @@ function Billing({ r }: { r: Report }) {
         <dl className="kv"><dt>Calls</dt><dd>{api?.calls ?? 0}</dd><dt>Cost</dt><dd>{api ? <CostValue a={api} /> : '—'}</dd>
           <dt>Reported / estimated</dt><dd>{api ? `${fmtUsd(api.api_cost_reported_usd)} / ${fmtUsd(api.api_cost_estimated_usd)}` : '—'}</dd>
           <dt>Without cost</dt><dd>{api?.api_cost_unavailable ?? 0} call(s)</dd>
-          {(api?.api_cost_incomplete ?? 0) > 0 && <><dt>Partial estimates</dt><dd>{api!.api_cost_incomplete} call(s)</dd></>}</dl></div>
+          {(api?.api_cost_incomplete ?? 0) > 0 && <><dt>Partial estimates</dt><dd>{api!.api_cost_incomplete} call(s){api!.api_cost_approx ? `, ${api!.api_cost_approx} with an incomplete basis (≈)` : ' (lower bounds, ≥)'}</dd></>}</dl></div>
     </div><p className="muted"><small>{ROUNDING_NOTE}</small></p></section>;
 }
 
@@ -127,8 +136,10 @@ function TokensCell({ x }: { x: Row }) {
 }
 function CostCell({ x }: { x: Row }) {
   if (x.cost_kind === 'subscription') return <small className="muted">subscription</small>;
-  if (x.cost_usd === null) return <small className="muted">{NA}{x.span && x.span.cost_usd !== null ? <><br />{x.span.calls}-call total {fmtUsd(x.span.cost_usd)}</> : null}</small>;
-  return <>{fmtUsd(x.cost_usd)}<br /><small className="muted">{x.cost_kind === 'reported' ? 'reported' : `est. ${x.price_version}`}{x.cost_complete === 0 ? ' · incomplete' : ''}</small></>;
+  if (x.cost_usd === null) { const sb = x.span ? boundOf(x.span.cost_bound, x.span.cost_complete) : null;
+    return <small className="muted">{NA}{x.span && x.span.cost_usd !== null ? <><br />{x.span.calls}-call total {BOUND_SIGN[sb ?? 'exact']}{fmtUsd(x.span.cost_usd)}</> : null}</small>; }
+  const b = boundOf(x.cost_bound, x.cost_complete) ?? 'exact';
+  return <>{BOUND_SIGN[b]}{fmtUsd(x.cost_usd)}<br /><small className="muted">{x.cost_kind === 'reported' ? 'reported' : `est. ${x.price_version}`}{b === 'lower' ? ' · lower bound' : b === 'approx' ? ' · incomplete basis' : ''}</small></>;
 }
 function Ledger({ rows, csv }: { rows: Row[]; csv: string }) {
   return <section aria-labelledby="led-title"><div className="row between"><h2 id="led-title" style={{ margin: 0 }}>Call log</h2>
@@ -164,7 +175,7 @@ export function UsageView() {
     <ErrorNotice error={r.error} />
     {!r.data ? <Loading what="Loading usage" /> : <>
       <div className="tiles" role="group" aria-label="Summary">
-        <Tile label="API cost (USD)" value={<CostValue a={s!} />} sub={s!.api_calls ? `${s!.api_calls} API call(s)${s!.unattributed?.api_cost_usd ? ` · + ${fmtUsd(s!.unattributed.api_cost_usd)} not attributable` : ''}${s!.price_versions.length ? ` · prices ${s!.price_versions.join(', ')}` : ''}` : 'no API-key calls'} />
+        <Tile label="API cost (USD)" value={<CostValue a={s!} />} sub={s!.api_calls ? `${s!.api_calls} API call(s)${s!.unattributed?.api_cost_usd ? ` · + ${unSign(s!.unattributed)}${fmtUsd(s!.unattributed.api_cost_usd)} not attributable` : ''}${s!.price_versions.length ? ` · prices ${s!.price_versions.join(', ')}` : ''}` : 'no API-key calls'} />
         <Tile label="Agent calls" value={s!.calls} sub={`${s!.completed} complete · ${s!.failed} not complete`} />
         <Tile label="Input tokens" value={tokOf(s!, 'input')} sub={`cache read ${tokOf(s!, 'cache_read')} · write ${tokOf(s!, 'cache_write')}`} />
         <Tile label="Output tokens" value={tokOf(s!, 'output')} sub={`reasoning ${tokOf(s!, 'reasoning')}`} />
@@ -173,10 +184,10 @@ export function UsageView() {
       </div>
       {(s!.usage_missing > 0 || s!.unattributed || s!.truncated) && <div className="notice warn usage-gaps" role="note"><small>
         {s!.usage_missing > 0 && <>{s!.usage_missing} of {s!.calls} calls may have used tokens but reported none (failed or interrupted before a result, or a resumed session without a usable earlier total). Their tokens and costs are missing, so totals marked “≥” are lower bounds. </>}
-        {s!.unattributed && <>In {s!.unattributed.spans} resumed session{s!.unattributed.spans === 1 ? '' : 's'}, {s!.unattributed.calls} calls are only known together: {fmtTok(s!.unattributed.input)} input / {fmtTok(s!.unattributed.output)} output tokens{s!.unattributed.api_cost_usd !== null ? ` and ${fmtUsd(s!.unattributed.api_cost_usd)} API cost` : ''}{s!.unattributed.lower_bound ? ' (a lower bound: Claude Code may not carry over the spend of calls that did not exit normally)' : ''}. This is not attributed to any single call, model, phase or day and is not included in the figures above or below.</>}
+        {s!.unattributed && <>In {s!.unattributed.spans} resumed session{s!.unattributed.spans === 1 ? '' : 's'}, {s!.unattributed.calls} calls are only known together: {fmtTok(s!.unattributed.input)} input / {fmtTok(s!.unattributed.output)} output tokens{s!.unattributed.api_cost_usd !== null ? ` and ${unSign(s!.unattributed)}${fmtUsd(s!.unattributed.api_cost_usd)} API cost` : ''}{s!.unattributed.lower_bound ? ' (a lower bound: Claude Code may not carry over the spend of calls that did not exit normally)' : ''}. This is not attributed to any single call, model, phase or day and is not included in the figures above or below.</>}
         {s!.truncated && <> Only the latest 100,000 calls are included; narrow the period to see the rest.</>}
       </small></div>}
-      <p className="muted" role="note"><small>Only usage the official CLIs report is shown. Unknown values say “{NA}”. API costs are estimates (USD); the provider's invoice is authoritative. Subscription calls are not priced. {ROUNDING_NOTE}</small></p>
+      <p className="muted" role="note"><small>Only usage the official CLIs report is shown. Unknown values say “{NA}”. API costs are estimates (USD); the provider's invoice is authoritative. “≥” marks a lower bound (missing parts can only add cost), “≈” an estimate on an incomplete basis that may be too high or too low. Subscription calls are not priced. {ROUNDING_NOTE}</small></p>
       <DailyChart days={r.data.by_day} />
       <Breakdown r={r.data} />
       <Billing r={r.data} />
@@ -197,6 +208,6 @@ export function UsageSummary({ u, title }: { u: DiscussionUsage; title: string }
     <div className="table-scroll"><table className="table usage-table compact"><thead><tr><th scope="col">Role</th><th scope="col" className="num">Calls</th><th scope="col" className="num">Input</th><th scope="col" className="num">Output</th><th scope="col" className="num">API cost</th></tr></thead>
       <tbody>{u.by_role.map((r) => <tr key={r.role}><th scope="row">{ROLE_LABEL[r.role] ?? r.role}</th><td className="num">{r.calls}</td><td className="num">{tokOf(r, 'input')}</td><td className="num">{tokOf(r, 'output')}</td><td className="num"><CostValue a={r} /></td></tr>)}</tbody></table></div>
     <p className="muted" style={{ margin: '6px 0 0' }}><small>Active time {fmtDur(s.active_ms)} · {u.providers.map((p) => PROVIDER_NAME[p] ?? p).join(', ')} · {u.models.join(', ')} · {u.billing.map((b) => BILLING[b] ?? b).join(', ')}
-      {u.unrecorded_calls ? ` · ${u.unrecorded_calls} earlier call(s) not recorded` : ''}{s.usage_missing ? ` · ${s.usage_missing} call(s) without token data (totals are lower bounds)` : ''}{s.unattributed ? ` · ${s.unattributed.calls} calls only known together: ${fmtTok(s.unattributed.input)} in / ${fmtTok(s.unattributed.output)} out${s.unattributed.api_cost_usd !== null ? `, ${fmtUsd(s.unattributed.api_cost_usd)}` : ''} (not in the table)` : ''}{u.as_of ? ' · calls up to this report version' : ''}. <a {...linkProps('/usage')}>Usage &amp; Costs</a></small></p>
+      {u.unrecorded_calls ? ` · ${u.unrecorded_calls} earlier call(s) not recorded` : ''}{s.usage_missing ? ` · ${s.usage_missing} call(s) without token data (totals are lower bounds)` : ''}{s.unattributed ? ` · ${s.unattributed.calls} calls only known together: ${fmtTok(s.unattributed.input)} in / ${fmtTok(s.unattributed.output)} out${s.unattributed.api_cost_usd !== null ? `, ${unSign(s.unattributed)}${fmtUsd(s.unattributed.api_cost_usd)}` : ''} (not in the table)` : ''}{u.as_of ? ' · calls up to this report version' : ''}. <a {...linkProps('/usage')}>Usage &amp; Costs</a></small></p>
   </details>;
 }

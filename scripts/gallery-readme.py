@@ -6,11 +6,11 @@ after = json.load(open(f'{root}/shots.json'))
 before = json.load(open(f'{root}/before/shots.json'))
 key = lambda s: s['file'].rsplit('-', 2)[0]  # uj-07-workspace
 STATION = {'UJ-01': 'Shell and sign-in', 'UJ-02': 'Setup and provider connections', 'UJ-03': 'Discovery Studio', 'UJ-04': 'Brief', 'UJ-05': 'Configuration and agents',
-  'UJ-06': 'Independent initial analysis', 'UJ-07': 'Research workspace', 'UJ-08': 'Living notebook and parallel Observer', 'UJ-09': 'Interventions', 'UJ-10': 'Report', 'UJ-11': 'Library, map and branches', 'Usage': 'Usage & Costs (rc.3, rc.4 corrections)'}
+  'UJ-06': 'Independent initial analysis', 'UJ-07': 'Research workspace', 'UJ-08': 'Living notebook and parallel Observer', 'UJ-09': 'Interventions', 'UJ-10': 'Report', 'UJ-11': 'Library, map and branches', 'Usage': 'Usage & Costs (rc.3, rc.4/rc.5 corrections)'}
 by = collections.OrderedDict()
 for s in sorted(after, key=lambda s: s['file']): by.setdefault(key(s), []).append(s)
 bfiles = {s['file'] for s in before}
-L = ['# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.4', '',
+L = ['# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.5', '',
   '> **Sample data · FakeRunner.** Every image is a real browser screenshot (Chromium via Playwright, device scale 2) of the running app, taken by',
   '> `npm run screenshots` (`ui-test/gallery.ts`). The agents are the **test-only FakeRunner** with realistic scientific sample content',
   '> (`server/test/demo-data.ts`); **no provider was called**, and each image carries a visible "Sample data · FakeRunner (no real provider)" label.',
