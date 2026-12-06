@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — runner image kept stable across updates
+- `deploy/update.sh` builds the runner via the new `scripts/build-runner.sh`: the image carries the SHA-256 of
+  `poc/docker/Dockerfile.runner` as a label and is only rebuilt when that file changed (or with
+  `DIALECTIC_REBUILD_RUNNER=1`). Before, an update with an unchanged runner could still produce a new runner image ID
+  (moved base-image tag or pruned build cache), which made the security clearance stale and forced a new live P09.
+  The fingerprint itself is unchanged (still the exact runner image ID). CI checks that a second build keeps the ID.
+  First update with this change: the image gets the label once (new ID) → one more P09; copy the new `update.sh`
+  to `~/docker/dialectic/` first.
+
 ## 1.0.0-rc.7 — 2026-12-06 interface language English/German (owner decision; F-101)
 Feature freeze lifted for this feature only (owner request in the project thread). F-001–F-100 unchanged.
 - **Interface switchable between English and German** (new requirement F-101, AT-101): DE/EN button in the sidebar

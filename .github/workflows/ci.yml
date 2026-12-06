@@ -93,8 +93,14 @@ jobs:
       - name: Build the images exactly as deploy/update.sh does
         run: |
           docker build -t dialectic-app:local -f deploy/Dockerfile.app .
-          docker build -t dialectic-runner:poc -f poc/docker/Dockerfile.runner poc/docker
+          scripts/build-runner.sh
           docker build -t dialectic-harness:local -f poc/docker/Dockerfile.harness poc/docker
+      - name: Unchanged runner Dockerfile keeps the runner image (clearance stays bound to the same image ID)
+        run: |
+          before=$(docker image inspect --format '{{.Id}}' dialectic-runner:poc)
+          scripts/build-runner.sh | tee /tmp/runner2.log
+          grep -q 'runner image unchanged' /tmp/runner2.log
+          test "$before" = "$(docker image inspect --format '{{.Id}}' dialectic-runner:poc)"
       - name: Build sandbox-runtime test image
         run: docker build -t dialectic-runner:srt-test -f poc/docker/Dockerfile.srt-test poc/docker
       - name: scripts/dialectic.sh install --with-apparmor (operation dir, harness npm ci, auth volumes, net-up)

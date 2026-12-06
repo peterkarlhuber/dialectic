@@ -131,3 +131,9 @@ credential read protection is proven by the offline sandbox checks, which run in
 
 ## Key decisions
 ADR-0001 runner isolation · ADR-0002 egress proxy · ADR-0003 runtime stack. Plan: `IMPLEMENTATION_PLAN.md`.
+
+## Runner image stable across updates — 2026-12-06
+After the rc.7 deploy the clearance went stale although nothing runner-related changed (image ID 8cd84b2 → 7aa6ba5:
+the rebuild of an unchanged Dockerfile produced a new ID). `update.sh` now uses `scripts/build-runner.sh`, which
+rebuilds the runner only when `Dockerfile.runner` changed (label with its SHA-256). Fingerprint unchanged. Owner:
+copy the new update.sh, run it once (adds the label → new ID), then P09 once (`scripts/dialectic.sh poc && up`).
