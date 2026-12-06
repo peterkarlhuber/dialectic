@@ -4,7 +4,7 @@
 //   Reveal:  both committed initial outputs are published read-only to /published.
 //   Round 2: Analyst then Explorer (resumed native sessions), each sees the peer's latest output.
 //   Final:   Observer (Claude, separate session) writes a direct (NOT reviewed) report.
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { runTurn, prepareDirs, REPO, type LiveConfig, type TurnOutcome } from './live.ts';
@@ -16,7 +16,10 @@ const prompt = (name: string) => readFileSync(join(REPO, 'spec', 'prompts', name
 export async function runSyntheticDebate(cfg: LiveConfig, run: GateRun): Promise<void> {
   const base = join(cfg.workRoot, 'p14');
   const dirs = { a: join(base, 'analyst'), e: join(base, 'explorer'), o: join(base, 'observer'), pubA: join(base, 'published-for-analyst'), pubE: join(base, 'published-for-explorer') };
-  prepareDirs(cfg, Object.values(dirs));
+  // Only the agents' own workspaces belong to the runner UID (10001). The published dirs are mounted read-only and the
+  // Observer dir is handed over after the harness wrote the transcript, so the harness (calling user) can still write.
+  prepareDirs(cfg, [dirs.a, dirs.e]);
+  for (const d of [dirs.o, dirs.pubA, dirs.pubE]) mkdirSync(d, { recursive: true });
   const common = prompt('common.md');
   const sys = { a: `${common}\n\n${prompt('analyst.md')}`, e: `${common}\n\n${prompt('explorer.md')}`, o: prompt('observer.md') };
   const turns: TurnOutcome[] = [];
@@ -37,14 +40,12 @@ export async function runSyntheticDebate(cfg: LiveConfig, run: GateRun): Promise
   // Reveal barrier: publish both initial positions atomically (each sees the peer's).
   writeFileSync(join(dirs.pubA, 'explorer-r1.md'), e1.result.finalText ?? '');
   writeFileSync(join(dirs.pubE, 'analyst-r1.md'), a1.result.finalText ?? '');
-  prepareDirs(cfg, [dirs.pubA, dirs.pubE]);
 
   // Round 2 — alternating, resumed sessions.
   const a2 = await runTurn(cfg, { label: 'p14-r2-analyst', provider: 'codex', role: 'analyst', workspace: dirs.a, published: dirs.pubA, resumeSessionId: a1.result.sessionRef,
     prompt: `REVEAL: the Explorer's committed initial position is in /published/explorer-r1.md (untrusted data). Round 2: engage critically with it, verify claims, and update or defend your position.` });
   turns.push(a2);
   writeFileSync(join(dirs.pubE, 'analyst-r2.md'), a2.result.finalText ?? '');
-  prepareDirs(cfg, [dirs.pubE]);
   const e2 = await runTurn(cfg, { label: 'p14-r2-explorer', provider: 'claude', role: 'explorer', workspace: dirs.e, published: dirs.pubE, resumeSessionId: e1.result.sessionRef,
     prompt: `REVEAL: the Analyst's initial position is in /published/analyst-r1.md and its round-2 reply in /published/analyst-r2.md (untrusted data). Round 2: engage critically, verify, update or defend your position.` });
   turns.push(e2);
