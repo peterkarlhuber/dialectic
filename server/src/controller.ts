@@ -495,7 +495,11 @@ export class Controller {
       const marker = `DLX-${randomBytes(6).toString('hex')}`;
       // Isolation: separate sessions/workspaces, no /published mount, no interventions until reveal.
       const results = await this.timed(d.id, () => Promise.all(todo.map((role) => this.runAgentTurn({ d, cfg, role, round: 1, kind: 'initial', schema: 'turn', deadlineMs: deadline,
-        published: false, claimInterventions: false, prompt: () => initialPrompt({ role, brief, inputs, language: lang, marker }) }))));
+        published: false, claimInterventions: false, prompt: (turnId) => {
+          // rc.3: record which brief version the initial position saw, so a brief edited before start is not announced
+          // again as a "revised direction" in the first debate turn.
+          appendEvent(this.db, d.id, 'turn_context', 'controller', { role, turn_id: turnId, brief_version: brief.version, resumed: false, peer_turns: [] }, turnId);
+          return initialPrompt({ role, brief, inputs, language: lang, marker }); } }))));
       const bad = results.find((t) => t.status !== 'complete');
       if (bad) { this.afterFailure(d.id, bad); return true; }
     }

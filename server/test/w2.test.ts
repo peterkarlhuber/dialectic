@@ -146,7 +146,7 @@ test('AT-017 + AT-005: saved defaults feed drafts; snapshot unaffected by later 
   const draft0 = (await c('GET', '/api/config/draft?preset=balanced')).json();
   assert.ok(draft0.errors.some((e: string) => /no model selected/.test(e)), 'no model chosen → cannot start');
   const models = (await c('GET', '/api/models')).json();
-  assert.deepEqual(models.efforts.openai, ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']); assert.ok(models.efforts.anthropic.includes('max'));
+  assert.deepEqual(models.efforts.openai, ['low', 'medium', 'high', 'xhigh', 'max']); // rc.3: "minimal" no longer documented assert.ok(models.efforts.anthropic.includes('max'));
   seedModels(db);
   await c('PATCH', '/api/preferences', { theme: 'dark', default_preset: 'quick' });
   const d = (await c('POST', '/api/discussions', { prompt: 'p' })).json().discussion;

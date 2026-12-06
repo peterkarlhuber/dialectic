@@ -12,6 +12,7 @@ import { ReportView } from './views/Report.tsx';
 import { Library } from './views/Library.tsx';
 import { Settings } from './views/Settings.tsx';
 import { StatusView } from './views/Status.tsx';
+import { UsageView } from './views/Usage.tsx';
 
 type Theme = 'light' | 'dark' | 'system';
 export function applyTheme(t: Theme) { document.documentElement.dataset.theme = t; localStorage.setItem('dlx-theme', t); }
@@ -46,7 +47,7 @@ function Sidebar({ onNavigate, onSignOut, onCollapse, theme, onTheme }: { onNavi
     <div className="side-head"><a {...linkProps('/')} onClickCapture={onNavigate} className="brand"><BrandMark />Dialectic</a>
       <button className="ghost icon-btn side-collapse" onClick={onCollapse} aria-label="Hide sidebar" title="Hide sidebar"><Icon name="sidebar" /></button></div>
     <button className="side-new" onClick={() => { onNavigate(); navigate('/'); }}><Icon name="plus" />New discussion</button>
-    <div className="side-nav"><L to="/" icon="studio">Studio</L><L to="/library" icon="library">Library</L><L to="/setup" icon="setup">Setup</L><L to="/status" icon="status">Status</L><L to="/settings" icon="settings">Settings</L></div>
+    <div className="side-nav"><L to="/" icon="studio">Studio</L><L to="/library" icon="library">Library</L><L to="/usage" icon="usage">Usage &amp; Costs</L><L to="/setup" icon="setup">Setup</L><L to="/status" icon="status">Status</L><L to="/settings" icon="settings">Settings</L></div>
     <h2 className="eyebrow side-section">Recent</h2>
     <div className="recent">{recent.length ? recent.map((d) => <a key={d.id} {...linkProps(`/d/${d.id}`)} onClickCapture={onNavigate} aria-current={path.startsWith(`/d/${d.id}`) ? 'page' : undefined} title={d.title}>
       <span className={`dot ${DOT[d.state] ?? ''}`} aria-hidden="true" /><span className="t">{d.title || 'Untitled'}</span><span className="sr-only"> ({STATE_LABEL[d.state] ?? d.state})</span></a>)
@@ -66,6 +67,7 @@ function Routes() {
   if (path === '/settings') return <Settings />;
   if (path === '/library') return <Library />;
   if (path === '/status') return <StatusView />;
+  if (path === '/usage') return <UsageView />;
   if ((m = match('/d/:id/config', path))) return <Configure id={m.id!} />;
   if ((m = match('/d/:id/notebook', path))) return <NotebookView id={m.id!} />;
   if ((m = match('/d/:id/reports/:v', path))) return <ReportView id={m.id!} version={Number(m.v)} />;

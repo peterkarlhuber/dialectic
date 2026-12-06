@@ -15,6 +15,7 @@ import { observerHooks } from '../src/observer.ts';
 import { REPO } from '../../poc/src/live.ts';
 import { seedModels, testRunnerEnv } from './helpers.ts';
 import { scripted } from './scripts.ts';
+import { withDemoUsage } from './demo-data.ts';
 
 export async function startUiServer(port = 0, delayMs = 300, o: { script?: FakeScript } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dlx-ui-'));
@@ -23,7 +24,7 @@ export async function startUiServer(port = 0, delayMs = 300, o: { script?: FakeS
   seedModels(db);
   const store = new BlobStore(join(dir, 'blobs'));
   const base = scripted();
-  const runner = new FakeRunner(o.script ?? ((req, n) => {
+  const runner = new FakeRunner(o.script ?? withDemoUsage((req, n) => {
     if (req.role === 'explorer' && req.workspace) { mkdirSync(req.workspace, { recursive: true }); writeFileSync(join(req.workspace, 'check.py'), `print(${n})\n`); }
     const r = base(req, n);
     // F-075 probe: untrusted agent Markdown with script/handler/javascript: payloads must render inert.
