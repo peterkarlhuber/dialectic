@@ -34,10 +34,12 @@ mkdir -p ~/src && git clone git@github.com:peterkarlhuber/dialectic.git ~/src/di
 cd ~/src/dialectic
 docker build -t dialectic-app:local -f deploy/Dockerfile.app .
 docker build -t dialectic-runner:poc -f poc/docker/Dockerfile.runner poc/docker
+docker build -t dialectic-runner:srt-test -f poc/docker/Dockerfile.srt-test poc/docker   # test-only, after the runner image
 docker build -t dialectic-harness:local -f poc/docker/Dockerfile.harness poc/docker
 ```
-App (also runs the egress proxy), runner (pinned official CLIs, one container per agent turn) and harness.
-Check: `docker images 'dialectic-*'` lists all three.
+App (also runs the egress proxy), runner (pinned official CLIs, one container per agent turn), the test-only
+`srt-test` image (Claude sandbox-runtime for the offline sandbox check in `poc`; never used for real turns) and harness.
+Check: `docker images 'dialectic-*'` lists all four.
 
 ## 2. Create the operation dir and `.env`
 ```sh
@@ -96,7 +98,7 @@ Every update:
 ```sh
 ~/docker/dialectic/update.sh
 ```
-It runs `cd ~/src/dialectic`, `git pull`, the three `docker build` commands of step 1, `cd ~/docker/dialectic`,
+It runs `cd ~/src/dialectic`, `git pull`, the four `docker build` commands of step 1, `cd ~/docker/dialectic`,
 `docker compose up -d`, `docker compose ps`, and shows the clearance status. If the runner image or a policy file
 changed, the clearance becomes stale; then: `cd ~/src/dialectic && scripts/dialectic.sh poc && scripts/dialectic.sh up`.
 If `deploy/docker-compose.yml` changed upstream, update.sh says so; compare and copy it by hand.

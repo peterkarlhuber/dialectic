@@ -14,6 +14,8 @@ Feature freeze: deployment and owner tooling only. All 100 requirements unchange
 - **`deploy/update.sh`**: git pull, three `docker build`s, `docker compose up -d`, `ps`, clearance status.
 - **AppArmor only on request:** `install --with-apparmor`; default writes nothing to the host (on AppArmor hosts the
   runner sandbox then fails closed; DEPLOYMENT_GUIDE.md shows the two manual commands).
+- **Test image `dialectic-runner:srt-test`** (offline Claude sandbox check in `poc`) is now built in INSTALLATION_GUIDE
+  step 1 and in `update.sh`; `install` and `poc` stop with the build hint when it is missing (found on the owner server).
 - **Tailscale Serve by hand:** `up` no longer runs `sudo tailscale serve`; it prints the command (`DLX_SERVE_PORT`).
 ### Fixed
 - The app image lacked `deploy/compose.infra.yaml`, which is part of the clearance fingerprint: the clearance import

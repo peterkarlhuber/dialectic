@@ -43,7 +43,7 @@ preflight() {
   docker compose version --short 2>/dev/null | awk -F. '{exit !($1>2 || ($1==2 && $2>=20))}' || die "Docker Compose >= 2.20 required"
 }
 
-need_image() { docker image inspect "$1" >/dev/null 2>&1 || die "image $1 not found — build the images first (DEPLOYMENT_GUIDE.md step 1)"; }
+need_image() { docker image inspect "$1" >/dev/null 2>&1 || die "image $1 not found — build the images first (INSTALLATION_GUIDE.md step 1)"; }
 
 # PoC harness in a container. Paths the HOST engine resolves for bind mounts (source checkout incl. tmp/ and poc/.work/,
 # operation dir, DLX_DATA_DIR) are mounted at the same path inside and outside. Runs as the calling user with the
@@ -109,7 +109,7 @@ write_env() {
 
 install() {
   preflight
-  need_image "$HARNESS_IMAGE"; need_image "${DIALECTIC_APP_IMAGE:-dialectic-app:local}"; need_image "${DIALECTIC_RUNNER_IMAGE:-dialectic-runner:poc}"
+  need_image "$HARNESS_IMAGE"; need_image "${DIALECTIC_APP_IMAGE:-dialectic-app:local}"; need_image "${DIALECTIC_RUNNER_IMAGE:-dialectic-runner:poc}"; need_image dialectic-runner:srt-test
   say "Operation dir $DEPLOY"
   mkdir -p "$DEPLOY"
   if [ ! -f "$DEPLOY/docker-compose.yml" ]; then cp deploy/docker-compose.yml "$DEPLOY/docker-compose.yml"; echo "copied docker-compose.yml"
@@ -150,6 +150,7 @@ login() {
 poc() {
   preflight
   [ -f "$ENV" ] || die "run scripts/dialectic.sh install first"
+  need_image dialectic-runner:srt-test   # test-only image for the offline Claude sandbox check
   say "Offline sandbox checks (no provider call)"; pocx sandbox-test || die "sandbox checks failed — live gates not started"
   say "Phase 0 live gates"
   echo "This runs ~26 small turns on YOUR ChatGPT and Claude subscriptions (no API billing)."
