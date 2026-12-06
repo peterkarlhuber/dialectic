@@ -1,7 +1,7 @@
 // Deterministic discussion controller (PROTOCOL.md, UJ-05/06/09). The only writer of lifecycle decisions.
 // Server-side loop per discussion: no client timers (F-081). Every provider invocation is a `turn` row
 // created before submission; ambiguous outcomes become UNKNOWN and are never repeated automatically.
-import { recordUsage } from './usage.ts';
+import { recordUsage, backfillUsage } from './usage.ts';
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { type Db, tx, now, AppError } from './db.ts';
 import { getDiscussion, transition, busyGate, dropQueuedRefresh, type DiscussionRow, type State } from './state.ts';
@@ -178,6 +178,8 @@ export class Controller {
         markUnknown(this.db, t.discussion_id, t.id);
       });
     }
+    // Usage records that failed to be written (journalled controller_error) are recorded now, oldest first.
+    try { backfillUsage(this.db); } catch { /* usage accounting never blocks recovery */ }
     recoverClaims(this.db, () => new Set());
     const jobs = this.db.prepare("SELECT id, discussion_id, kind FROM job WHERE state = 'running'").all() as Array<{ id: string; discussion_id: string; kind: string }>;
     for (const j of jobs) {
@@ -375,7 +377,7 @@ export class Controller {
       reg.get(d.id)?.delete(ac);
     }
     const elapsed = Math.round(this.clock.now() - t0);
-    const row = this.commitOutcome(d, role, turnId, session.id, outcome.result, outcome.submitted, o.schema, elapsed);
+    const row = this.commitOutcome(d, role, turnId, session.id, outcome.result, outcome.submitted, o.schema, elapsed, resumeRef ?? null);
     // F-013: a resumed turn that failed for a session-level reason (not login/quota/policy/model/user) drops the native
     // session, so the next attempt rebuilds the context transparently from the transcript instead of retrying a dead session.
     if (resumeRef && row.status === 'failed' && ['process', 'invalid_output', 'unknown', 'not_installed'].includes(outcome.result.reason)) {
@@ -422,7 +424,7 @@ export class Controller {
   }
 
   /** Map a provider result to a committed turn (unique terminal completion enforced by index). */
-  private commitOutcome(d: DiscussionRow, role: AgentRole, turnId: string, sessionId: string, r: TurnResult, submitted: boolean, schema: OutputSchema | null, elapsed: number): TurnRow {
+  private commitOutcome(d: DiscussionRow, role: AgentRole, turnId: string, sessionId: string, r: TurnResult, submitted: boolean, schema: OutputSchema | null, elapsed: number, resumeRef: string | null = null): TurnRow {
     // Structured output: native structured value, else JSON extracted from the final text.
     let structured: Record<string, unknown> | undefined; let metaErrors: string[] = [];
     if (schema) {
@@ -448,6 +450,7 @@ export class Controller {
       if (status === 'complete' && schema && schema !== 'turn' && !structured) structured = { structured_invalid: true, errors: metaErrors.slice(0, 5) };
       if (status === 'complete' && schema === 'turn' && !structured) structured = { recommendation: 'continue', metadata_invalid: true, errors: metaErrors.slice(0, 5) }; // default continue, never retry for metadata alone
       this.finishTurn(d.id, turnId, status, text ?? null, { ...(structured ?? {}), reason: r.reason, submitted: submitted ? 1 : 0, detail: r.detail ? sanitize(r.detail, 2000) : undefined, usage: r.usage ?? undefined,
+        native_ref: r.sessionRef ?? resumeRef, // the native session THIS call used (usage baselines, F-094)
         error: status === 'complete' ? undefined : `${r.reason}${r.detail ? `: ${sanitize(r.detail, 500)}` : ''}` }, elapsed);
       if ((status === 'complete' || status === 'partial') && role !== 'observer' && text) indexDoc(this.db, d.id, 'message', turnId, `${role} round ${(this.db.prepare('SELECT round FROM turn WHERE id = ?').get(turnId) as { round: number }).round}`, text);
       if (status === 'complete') markDelivered(this.db, d.id, turnId);

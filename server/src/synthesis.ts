@@ -22,7 +22,7 @@ interface Finding { id: string; reviewer: string; draft_hash: string; code: stri
 
 const REVIEWERS: AgentRole[] = ['analyst', 'explorer'];
 const PROVENANCE = /^#{1,4}\s*(idea provenance|provenance)/im;
-const meta = (t: TurnRow) => { const { reason: _r, detail: _d, usage: _u, error: _e, submitted: _s, ...rest } = JSON.parse(t.metadata_json ?? '{}') as Record<string, unknown>; return rest; };
+const meta = (t: TurnRow) => { const { reason: _r, detail: _d, usage: _u, error: _e, submitted: _s, native_ref: _n, ...rest } = JSON.parse(t.metadata_json ?? '{}') as Record<string, unknown>; return rest; };
 const finalReports = (db: Db, d: DiscussionRow) => db.prepare("SELECT * FROM report WHERE discussion_id = ? AND epoch = ? AND json_extract(meta_json, '$.final_stage') IS NOT NULL ORDER BY version").all(d.id, d.epoch) as unknown as ReportRow[];
 const stageOf = (r: ReportRow) => (JSON.parse(r.meta_json) as { final_stage?: string }).final_stage;
 

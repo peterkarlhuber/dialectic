@@ -403,6 +403,17 @@ a.button:hover { background: var(--surface2); }
 .cost { white-space: nowrap; }
 @media (max-width: 600px) { .usage-page .page-head .seg { flex-wrap: wrap; } .usage-table.compact td, .usage-table.compact th { padding: 5px 4px; font-size: 13px; } }
 .ledger td { min-width: 7em; }
+/* rc.4: compact call list instead of the wide table on narrow screens */
+.ledger-cards { display: none; list-style: none; margin: var(--s3) 0 0; padding: 0; }
+.ledger-cards li { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; min-width: 0; }
+.ledger-cards .lc-top { display: flex; justify-content: space-between; gap: var(--s3); align-items: baseline; font-weight: 550; }
+.ledger-cards .lc-top a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ledger-cards .lc-cost { flex: none; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+.ledger-cards .lc-meta { color: var(--muted); font-size: 12.5px; margin-top: 2px; overflow-wrap: anywhere; }
+.ledger-cards .lc-model { word-break: normal; overflow-wrap: anywhere; }
+.ledger-cards .lc-foot { display: flex; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .ledger-cards { display: block; } .ledger-table { display: none; } }
+.usage-gaps { margin: var(--s3) 0; }
 .share { display: block; height: 3px; margin-top: 6px; border-radius: 2px; background: var(--surface2); max-width: 220px; }
 .share i { display: block; height: 100%; border-radius: 2px; background: var(--o-base); min-width: 2px; }
 .usage-chart { margin: var(--s5) 0 0; }
@@ -415,6 +426,13 @@ a.button:hover { background: var(--surface2); }
   background: var(--ink); color: var(--ink-text); font-size: 12px; padding: 4px 8px; border-radius: var(--r1); pointer-events: none; }
 .bars li:first-child:hover::after, .bars li:first-child:focus-visible::after { left: 0; transform: none; }
 .bars li:last-child:hover::after, .bars li:last-child:focus-visible::after { left: auto; right: 0; transform: none; }
+.bars li.nodata i { background: repeating-linear-gradient(135deg, var(--line2) 0 3px, transparent 3px 6px); border: 1px dashed var(--muted); }
+.bar-val { position: absolute; bottom: calc(100% - 0px); left: 0; right: 0; text-align: center; font-size: 12px; color: var(--muted); transform: translateY(-2px); pointer-events: none; }
+.usage-chart.few .bars { justify-content: center; gap: var(--s5); }
+.usage-chart.few .bars li { max-width: 96px; }
+.usage-chart.few .bars li .bar-val { position: static; order: -1; }
+.usage-chart.few .bars li { flex-direction: column; justify-content: flex-end; align-items: stretch; }
+.usage-chart.few .bars-axis { justify-content: center; gap: var(--s5); } .usage-chart.few .bars-axis span { width: 96px; text-align: center; }
 .bars-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
 .bill-card h3 { display: flex; gap: 8px; align-items: center; margin: 0 0 4px; font-size: 15px; }
 .bill-card p { margin: 0 0 var(--s3); }

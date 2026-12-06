@@ -82,6 +82,7 @@ test('cumulative session totals → per-call delta; inconsistent totals → not 
 
 test('estimated API cost from official prices: input, cached input, output; reasoning not added twice', () => {
   const s = extractSnapshot('openai', { input_tokens: 200_000, cached_input_tokens: 80_000, output_tokens: 20_000, reasoning_output_tokens: 12_000 }, 'gpt-6.2-sol')!;
+  s.models['gpt-6.2-sol']!.web_search = 0; // recordUsage counts Codex web searches from the call's events
   const c = computeCost('openai', 'api', s);
   assert.equal(c.kind, 'estimated'); assert.equal(c.complete, true); assert.equal(c.price_version, PRICE_LIST.version);
   assert.ok(Math.abs(c.usd! - (120_000 * 2 + 80_000 * 0.1 + 20_000 * 10) / 1e6) < 1e-9, String(c.usd)); // 0.448 USD
