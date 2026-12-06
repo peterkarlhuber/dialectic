@@ -11,3 +11,6 @@ dist/
 *.sqlite-*
 *.db
 /tmp/
+# Harness work and scratch dirs (runner-owned files are not readable by the build user; never part of an image)
+poc/.work/
+tmp/
