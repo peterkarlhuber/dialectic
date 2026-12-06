@@ -173,7 +173,10 @@ up() {
   [ -f "$ENV" ] || die "run scripts/dialectic.sh install first"
   local data port sp; data=$(envval DLX_DATA_DIR); port=$(envval DLX_PORT); port=${port:-8787}; sp=$(envval DLX_SERVE_PORT); sp=${sp:-443}
   say "Starting the app (127.0.0.1:$port only) and the egress proxy"; compose up -d --wait
-  local sess; sess=$(curl -fsS -H "host: 127.0.0.1:$port" "http://127.0.0.1:$port/api/session") || die "the app does not answer on 127.0.0.1:$port"
+  # With DLX_TAILSCALE_LOGIN set, the app accepts only requests carrying that identity (on loopback, as Tailscale Serve
+  # adds it); this local status request carries the owner's own login from .env (owner live run 2026-12-06: 403).
+  local who sess; who=$(envval DLX_TAILSCALE_LOGIN)
+  sess=$(curl -fsS -H "host: 127.0.0.1:$port" ${who:+-H "tailscale-user-login: $who"} "http://127.0.0.1:$port/api/session") || die "the app does not answer on 127.0.0.1:$port"
   if printf '%s' "$sess" | grep -q '"setup_required":true'; then
     say "Owner passphrase (at least 12 characters; typed, not shown)"
     read -rs -p "Passphrase: " pw; echo; [ ${#pw} -ge 12 ] || die "passphrase too short"
