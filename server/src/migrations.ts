@@ -412,4 +412,10 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX usage_by_discussion ON usage_record(discussion_id, ended_at);
   CREATE INDEX usage_by_native ON usage_record(provider, native_ref, ended_at);
   `,
+  /* v12 — 1.0.0-rc.4 usage correctness: when earlier calls of the same native session reported no usage, the cumulative
+     difference that a later call reveals covers several calls. It is kept on the later call's record as span_json (calls,
+     turn ids, tokens, cost) and never attributed to that single call (its own tokens stay NULL). No other schema change. */
+  `
+  ALTER TABLE usage_record ADD COLUMN span_json TEXT;
+  `,
 ];

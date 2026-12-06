@@ -1,9 +1,9 @@
-# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.3
+# Screenshot gallery — Levuvo Dialectic 1.0.0-rc.4
 
 > **Sample data · FakeRunner.** Every image is a real browser screenshot (Chromium via Playwright, device scale 2) of the running app, taken by
 > `npm run screenshots` (`ui-test/gallery.ts`). The agents are the **test-only FakeRunner** with realistic scientific sample content
 > (`server/test/demo-data.ts`); **no provider was called**, and each image carries a visible "Sample data · FakeRunner (no real provider)" label.
-> Model ids shown are the official ids configured for the sample roles; they were not executed. The API-key hints `…x7Qa`/`…k2Pz` are sample data (no key exists). Token counts and costs are FakeRunner sample usage in the CLI reporting shape, not real consumption; the earlier sample discussion was moved three days back to show the daily chart.
+> Model ids shown are the official ids configured for the sample roles; they were not executed. The API-key hints `…x7Qa`/`…k2Pz` are sample data (no key exists). Token counts and costs are FakeRunner sample usage in the CLI reporting shape, not real consumption; the earlier sample discussion was moved three days back to show the daily chart, and one of its Codex calls deliberately reports no usage to show how a missing intermediate measurement is displayed (rc.4).
 > These are not mockups and not evidence of a real provider pass.
 
 Variants: desktop 1440×900 and mobile 390×844, each in light and dark. `before/` holds the same stations before the redesign (desktop light, mobile dark).
@@ -270,7 +270,7 @@ Variants: desktop 1440×900 and mobile 390×844, each in light and dark. `before
 |---|---|
 | <img src="uj-11-map-mobile-light.jpg" width="300"> | <img src="uj-11-map-mobile-dark.jpg" width="300"> |
 
-## Usage · Usage & Costs (rc.3)
+## Usage · Usage & Costs (rc.3, rc.4 corrections)
 
 ### Breakdown by model and subscription vs API
 

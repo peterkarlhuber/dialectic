@@ -101,6 +101,7 @@ export function demoScript(o: DemoOptions): FakeScript { return withDemoUsage(de
  *  cumulative per native session, so the app has to reduce resumed calls to their own share. Sizes are plausible, not real. */
 export function withDemoUsage(inner: FakeScript): FakeScript {
   const cum = new Map<string, { i: number; c: number; w: number; o: number; r: number; cost: number; calls: number }>();
+  const firstCodex = new Set<string>();
   let k = 0;
   return (req, n) => {
     const s = inner(req, n);
@@ -120,7 +121,10 @@ export function withDemoUsage(inner: FakeScript): FakeScript {
       t.i += fresh; t.c += read; t.w += write; t.o += out; t.cost += (fresh * p.i + read * p.r + write * p.w + out * p.o) / 1e6;
     }
     cum.set(ref, t);
-    const usage = req.provider === 'openai' ? { input_tokens: t.i, cached_input_tokens: t.c, output_tokens: t.o, reasoning_output_tokens: t.r }
+    // rc.4 sample of a missing measurement: the 1st call of the first Codex thread reports no usage, so the next
+    // call's thread total covers both and is shown as "only known together" (never attributed to one call).
+    if (req.provider === 'openai' && t.calls === 1 && !firstCodex.size) { firstCodex.add(ref); return { ...s, result: { ...s.result, sessionRef: ref, usage: undefined } }; }
+    const usage = req.provider === 'openai' ? { input_tokens: t.i, cached_input_tokens: t.c, cache_write_input_tokens: 0, output_tokens: t.o, reasoning_output_tokens: t.r }
       : { usage: { input_tokens: t.i, cache_read_input_tokens: t.c, cache_creation_input_tokens: t.w, output_tokens: t.o, cache_creation: { ephemeral_5m_input_tokens: t.w, ephemeral_1h_input_tokens: 0 } },
         modelUsage: { [model]: { inputTokens: t.i, outputTokens: t.o, cacheReadInputTokens: t.c, cacheCreationInputTokens: t.w, webSearchRequests: 0, costUSD: Math.round(t.cost * 1e6) / 1e6, costBasis: 'list' } },
         total_cost_usd_reported: Math.round(t.cost * 1e6) / 1e6 };

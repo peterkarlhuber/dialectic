@@ -1,8 +1,8 @@
 {
- "generated_by": "1.0.0-rc.3 (rc.2 + 2026-12-06 addendum: Usage & Costs F-093–F-099, mobile F-100)",
+ "generated_by": "1.0.0-rc.4 (rc.3 + usage correctness & reliability pass; no new requirements)",
  "source": "spec/requirements.json",
  "baseline": "1.0",
- "version": "1.0.0-rc.3",
+ "version": "1.0.0-rc.4",
  "status_dimensions": {
   "implementation": [
    "IMPLEMENTED",
@@ -2743,7 +2743,11 @@
    "tests": [
     "usage: filters and aggregation: period, provider, role, model, effort, billing; active time counts overlaps once",
     "usage: API: /api/usage and the CSV download require the owner session and validate filters",
-    "T-UX: /usage at 320–1440 px, light/dark, axe WCAG 2.2 AA, breakdown tabs, custom range"
+    "T-UX: /usage at 320–1440 px, light/dark, axe WCAG 2.2 AA, breakdown tabs, custom range",
+    "rc4: a span that reaches outside the selected period is not shown; its calls count as missing usage",
+    "rc4: time filters are normalized; day grouping uses the IANA time zone (DST-correct)",
+    "rc4: aggregates keep unknown parts visible: missing usage, partial fields, cost gaps",
+    "rc4: review: API cost is not marked incomplete by subscription spans; CSV carries span price version and start"
    ],
    "source_files": [
     "server/src/usage.ts",
@@ -2771,7 +2775,13 @@
    "acceptance": "PENDING",
    "tests": [
     "usage: every provider call gets exactly one record with attribution; resumed calls count only their own tokens",
-    "usage: failed, cancelled and restart-interrupted calls are recorded with status; unknown usage stays null"
+    "usage: failed, cancelled and restart-interrupted calls are recorded with status; unknown usage stays null",
+    "rc4: A=1000, B without usage, C=3000: C is NOT given 2000; the difference is kept as a not-attributable span",
+    "rc4: several missing calls, never-sent calls, session start without usage, foreign native session, legacy rows",
+    "rc4: native session reference is the one each call used, not the session value at recording time",
+    "rc4: restart: missing usage records are backfilled oldest first; old turns stay \"not recorded\"; unknown = submitted",
+    "rc4: review: a call whose record failed is recorded before a later span, so nothing is counted twice",
+    "rc4: review: restart-interrupted fresh call gets no borrowed native ref and no downtime as active time"
    ],
    "source_files": [
     "server/src/migrations.ts",
@@ -2779,8 +2789,10 @@
     "server/src/controller.ts"
    ],
    "evidence": [],
-   "live_evidence_needed": "A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).",
-   "limitations": [],
+   "live_evidence_needed": "A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items); plus the rc.4 checks L-U1–L-U8 in docs/USAGE_AND_COSTS.md (missing intermediate measurement, compaction, killed Claude call, Codex reroute/reset, cache-write fields).",
+   "limitations": [
+    "A resumed call whose earlier calls in the same native session reported no usage gets no own usage; the session difference is kept as a not-attributable span (rc.4)."
+   ],
    "open_findings": [],
    "addendum": "2026-12-06"
   },
@@ -2799,15 +2811,21 @@
     "usage: Codex turn.completed usage: input includes cached, output includes reasoning; no model or cost from the CLI",
     "usage: Claude result usage: modelUsage per resolved model, cache read/write folded into total input exactly once",
     "usage: missing, malformed or all-zero usage is \"not available\", never zero tokens",
-    "usage: cumulative session totals → per-call delta; inconsistent totals → not available"
+    "usage: cumulative session totals → per-call delta; inconsistent totals → not available",
+    "rc4: A=1000, B without usage, C=3000: C is NOT given 2000; the difference is kept as a not-attributable span",
+    "rc4: cumulative counter reset (Codex context-window refill), zero growth and unknown baseline fields are \"not available\"",
+    "rc4: Claude: 1h cache-write split only when it provably matches; never differenced; main-loop-only usage is flagged",
+    "rc4: review: Claude span after a call that did not exit normally is a lower bound, never a complete cost"
    ],
    "source_files": [
     "server/src/usage.ts",
     "docs/USAGE_AND_COSTS.md"
    ],
    "evidence": [],
-   "live_evidence_needed": "A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).",
-   "limitations": [],
+   "live_evidence_needed": "A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items); plus the rc.4 checks L-U1–L-U8 in docs/USAGE_AND_COSTS.md (missing intermediate measurement, compaction, killed Claude call, Codex reroute/reset, cache-write fields).",
+   "limitations": [
+    "CLI usage semantics verified from official docs/source (Codex 0.174.0, Claude Code 2.1.337), not yet live (docs/USAGE_AND_COSTS.md, \"Assumptions to verify live\")."
+   ],
    "open_findings": [],
    "addendum": "2026-12-06"
   },
@@ -2826,15 +2844,20 @@
     "usage: estimated API cost from official prices: input, cached input, output; reasoning not added twice",
     "usage: Anthropic cache write 5m/1h, cache read and web search are priced; unknown split is flagged incomplete",
     "usage: reported cost (Claude Code), unknown model, subscription and long-context cases are labelled, never invented",
-    "usage: historical price basis: stored cost and price version never change when the price list changes"
+    "usage: historical price basis: stored cost and price version never change when the price list changes",
+    "rc4: cost: unknown categories, OpenAI cache writes, web search, multiple models and rerouted models are never silently 0",
+    "rc4: Codex model reroute: tokens kept, cost not priced with the configured model",
+    "rc4: review: Claude span after a call that did not exit normally is a lower bound, never a complete cost"
    ],
    "source_files": [
     "server/src/pricing.ts",
     "server/src/usage.ts"
    ],
    "evidence": [],
-   "live_evidence_needed": "A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).",
-   "limitations": [],
+   "live_evidence_needed": "A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items); plus the rc.4 checks L-U1–L-U8 in docs/USAGE_AND_COSTS.md (missing intermediate measurement, compaction, killed Claude call, Codex reroute/reset, cache-write fields).",
+   "limitations": [
+    "Long-context surcharges, the OpenAI cache-write duration and the Claude 5m/1h split (when not provable) are not priced exactly; such estimates are marked incomplete."
+   ],
    "open_findings": [],
    "addendum": "2026-12-06"
   },
@@ -2851,14 +2874,15 @@
    "acceptance": "PENDING",
    "tests": [
     "usage: subscription and API are kept apart: subscription never priced; API cost reported (Claude) or estimated (Codex)",
-    "usage: failed, cancelled and restart-interrupted calls are recorded with status; unknown usage stays null"
+    "usage: failed, cancelled and restart-interrupted calls are recorded with status; unknown usage stays null",
+    "rc4: review: API cost is not marked incomplete by subscription spans; CSV carries span price version and start"
    ],
    "source_files": [
     "server/src/usage.ts",
     "web/src/views/Usage.tsx"
    ],
    "evidence": [],
-   "live_evidence_needed": "A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items).",
+   "live_evidence_needed": "A live run on the target with each sign-in path in use: compare recorded tokens/cost per call with the CLI output and the provider console (cumulative semantics after resume, Codex web-search items); plus the rc.4 checks L-U1–L-U8 in docs/USAGE_AND_COSTS.md (missing intermediate measurement, compaction, killed Claude call, Codex reroute/reset, cache-write fields).",
    "limitations": [],
    "open_findings": [],
    "addendum": "2026-12-06"
@@ -2877,7 +2901,8 @@
    "tests": [
     "usage: historical report versions contain only the usage up to their own creation; exports carry it",
     "usage: existing installation: migration adds the ledger; old discussions show \"not recorded\", nothing is invented",
-    "T-UX: workspace usage line and report usage block"
+    "T-UX: workspace usage line and report usage block",
+    "rc4: historical report version: records written after the version (e.g. backfill) never change it"
    ],
    "source_files": [
     "server/src/usage.ts",
@@ -2906,7 +2931,9 @@
    "tests": [
     "usage: CSV export: usage columns only, unknown values empty (not 0), formula injection neutralized, no prompt text",
     "usage: API: /api/usage and the CSV download require the owner session and validate filters",
-    "T-UX: CSV download contains no discussion content"
+    "T-UX: CSV download contains no discussion content",
+    "rc4: CSV contains the span columns; a span is listed once, on the call that revealed it",
+    "rc4: review: API cost is not marked incomplete by subscription spans; CSV carries span price version and start"
    ],
    "source_files": [
     "server/src/usage.ts",
@@ -2931,7 +2958,8 @@
    "acceptance": "PENDING",
    "tests": [
     "T-UX: mobile tab bar is sticky (390 px)",
-    "T-UX: no horizontal overflow at 320–1440 px"
+    "T-UX: no horizontal overflow at 320–1440 px",
+    "T-UX: mobile call log uses compact entries; chart explains days with data (390 px)"
    ],
    "source_files": [
     "web/src/views/Workspace.tsx",

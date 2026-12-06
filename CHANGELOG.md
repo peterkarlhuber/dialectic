@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.0.0-rc.4 — 2026-12-06 (release candidate; not released — owner live gates and acceptance pending)
+Feature freeze: no new product functions; correctness and reliability fixes only. All 100 requirements unchanged.
+### Fixed — usage & costs
+- **Missing intermediate measurements:** a resumed call is no longer given the cumulative difference since the last
+  *recorded* total when calls in between reported no usage. Its own usage is "not available"; the known difference is
+  kept once as a not-attributable session span (migration v12, `span_json`), shown separately and in the CSV; normal
+  per-call differences resume afterwards. Claude spans after a call that did not exit normally are a lower bound.
+- Unknown is never 0: a difference with an unknown side, a total over models with an unknown part, Claude input
+  without cache categories are unknown; zero growth of a sent call is a known 0.
+- Cost completeness: missing cache read/write categories, OpenAI cache writes (30 min/12 h prices added; price list
+  `2026-12-06`), unreported web-search counts, partially priced multi-model calls, main-loop-only Claude usage and Codex
+  model reroutes mark the estimate incomplete or unavailable; the Claude 1h cache split is only used when provable.
+- Persistence: native session reference stored per call; earlier unrecorded calls are recorded before a resumed call
+  and on restart (oldest first, only since the ledger existed); restart-interrupted calls have unknown duration and
+  do not add downtime to active time; historical report versions only include records that existed at their creation.
+- Time: filter bounds normalized (`…T10:00Z` vs `…T10:00:05.000Z`); days grouped in the browser's IANA time zone (DST).
+- CSV: span columns, `recorded_at`; truncation at 100,000 rows signalled.
+### Fixed — other
+- An Observer instruction whose notebook update is rejected goes back to the queue instead of counting as delivered.
+### Changed (UI, no redesign)
+- Usage page: compact call entries on phones; chart explains days with data, hatches days without token data and writes
+  values out for ≤ 3 days; "≥" on lower-bound figures; notice for calls without usage and not-attributable totals;
+  rounding note; "not available" instead of $0.00 for unknown reported/estimated sums.
+### Docs
+- `docs/USAGE_AND_COSTS.md`: CLI semantics table (Codex 0.174.0 source, Claude Code 2.1.337 docs) and live
+  assumptions L-U1–L-U8.
+
 ## 1.0.0-rc.3 — 2026-12-06 (release candidate; not released — owner live gates and acceptance pending)
 ### Added (owner decision 2026-12-06, addendum F-093–F-100)
 - Usage ledger (migration v11, `usage_record`): one immutable record per provider call — agents, Observer, final

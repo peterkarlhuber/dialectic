@@ -87,6 +87,13 @@ turns you saw (agents, Observer, reviews), tokens are shown (not "not available"
 agent turn is not much larger than the first one (no double counting), subscription roles show no cost, and the
 report shows "Usage for this version". If a role uses an API key: compare the cost with the provider console
 (Claude: "reported"; OpenAI: "estimated"). Export CSV once and check it contains no prompt text.
+**Usage correctness checks (rc.4, optional, ~3 small extra turns):** these confirm the CLI semantics listed in
+`docs/USAGE_AND_COSTS.md` → "Assumptions to verify live" (L-U1–L-U8). (a) In a running discussion press *Pause*
+while an agent is working (cancels the call), then *Resume*: the next call of that agent shows "not available" with
+"N-call total …" in the call log, and the page notice says the calls are "only known together" — never a large
+single-call number. (b) For an API-key role, compare the period total plus the "not attributable" amount with the
+provider console for that day. (c) Totals marked "≥" must be at most the console figure. Report anything that
+contradicts the table so the assumption can be corrected; do not run paid calls beyond what you authorise.
 
 ## 8. Backup and restore rehearsal (10 min)
 Settings → *Create backup now*. Then follow `BACKUP_RESTORE_GUIDE.md` → "Verified restore" (restore into an empty staging

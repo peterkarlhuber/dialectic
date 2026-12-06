@@ -9,7 +9,7 @@ Approved baseline: UJ-01–UJ-11, F-001–F-084, addenda F-085–F-092 (2026-12-
 
 Screenshots (sample data, FakeRunner): [`docs/screenshots/README.md`](docs/screenshots/README.md)
 
-**Status: 1.0.0-rc.3 — release candidate, not released.** All requirements are implemented and pass offline tests and
+**Status: 1.0.0-rc.4 — release candidate, not released.** All requirements are implemented and pass offline tests and
 CI; nothing is verified against real providers yet. The release waits for the owner steps in
 `OWNER_ACCEPTANCE_GUIDE.md` (live PoC on the target server, deployment, real use, acceptance). See
 `RELEASE_READINESS.md`.

@@ -114,6 +114,20 @@ export function markUnknown(db: Db, discussionId: string, turnId: string): numbe
   });
 }
 
+/** The Observer's notebook update was rejected after its turn committed: the documentation instructions it was given are
+ *  not in the notebook, so they go back to the queue for the next update instead of counting as delivered (rc.4). */
+export function requeueRejected(db: Db, discussionId: string, turnId: string): number {
+  return tx(db, () => {
+    const rows = db.prepare("SELECT intervention_id, role FROM delivery WHERE turn_id = ? AND role = 'observer' AND state = 'delivered'").all(turnId) as Array<{ intervention_id: string; role: string }>;
+    for (const r of rows) {
+      db.prepare("UPDATE delivery SET state = 'queued', turn_id = NULL, claimed_at = NULL, delivered_at = NULL WHERE intervention_id = ? AND role = ?").run(r.intervention_id, r.role);
+      appendEvent(db, discussionId, 'intervention_requeued', 'controller', { ...r, reason: 'notebook update rejected' }, turnId);
+    }
+    refreshStatus(db, rows.map((r) => r.intervention_id));
+    return rows.length;
+  });
+}
+
 /** Turn failed BEFORE submission (known not sent): return claims to the queue. */
 export function releaseClaims(db: Db, discussionId: string, turnId: string): number {
   return tx(db, () => {

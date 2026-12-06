@@ -79,6 +79,10 @@ test('T-UX: full flow, widths 320/390/430/768/1024/1440, both themes, keyboard, 
     await page.goto(`${discussionUrl}/reports/1`); await page.waitForSelector('details.usage-line >> text=Usage for this version');
     await page.setViewportSize({ width: 390, height: 800 }); await page.goto(discussionUrl); await page.waitForSelector('.tabs');
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.tabs')!).position), 'sticky', 'mobile: tab bar stays reachable');
+    // rc.4: mobile call log = compact entries instead of the wide table
+    await page.goto(`${srv.url}/usage`); await page.click('[role="radio"]:has-text("All time")'); await page.waitForSelector('.ledger-cards li');
+    assert.ok(await page.isVisible('.ledger-cards li .lc-model'), 'compact entries on mobile'); assert.equal(await page.isVisible('.ledger-table'), false, 'wide table hidden on mobile');
+    assert.ok(await page.isVisible('.usage-chart figcaption >> text=/day(s)? with calls/'), 'chart explains how many days have data');
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${srv.url}/settings`); await page.click('button:has-text("Create backup now")'); await page.waitForSelector('text=/Backup backup-.* created/');
     for (const theme of ['light', 'dark'] as const) {

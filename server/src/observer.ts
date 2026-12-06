@@ -9,6 +9,7 @@ import { getDiscussion, type DiscussionRow } from './state.ts';
 import { getBrief } from './brief.ts';
 import { getPreferences } from './preferences.ts';
 import { languageLine, fence, transcript, briefBlock, interventionsBlock } from './context.ts';
+import { requeueRejected } from './interventions.ts';
 import { finalize, runReportRevision } from './synthesis.ts';
 import { indexDoc } from './search.ts';
 import { deriveClaimChecks, sourcesForPrompt, artifactsForPrompt } from './knowledge.ts';
@@ -152,11 +153,12 @@ export async function notebookUpdate(c: Controller, d: DiscussionRow, cfg: Store
   if (t.status !== 'complete') { appendEvent(db, d.id, 'notebook_stale', 'controller', { reason: `observer turn ${t.status}`, turn_id: t.id, covered_through: nb.through_seq }); return false; }
   try {
     const meta = JSON.parse(t.metadata_json ?? '{}') as Record<string, unknown>;
-    const { reason: _r, detail: _d, usage: _u, error: _e, submitted: _s, ...update } = meta;
+    const { reason: _r, detail: _d, usage: _u, error: _e, submitted: _s, native_ref: _n, ...update } = meta;
     applyNotebookUpdate(db, d.id, update as unknown as NotebookUpdate, { expectedThroughSeq: watermark, observerTurnId: t.id });
     return true;
   } catch (e) {
     appendEvent(db, d.id, 'notebook_rejected', 'controller', { turn_id: t.id, error: (e as Error).message.slice(0, 2000), covered_through: nb.through_seq }, t.id);
+    requeueRejected(db, d.id, t.id);
     return false;
   }
 }
