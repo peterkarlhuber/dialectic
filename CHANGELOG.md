@@ -23,6 +23,11 @@ Feature freeze: deployment and owner tooling only. All 100 requirements unchange
   now drops `$schema` (rules unchanged). Claude Code's automatic model switch after a safeguard flag (seen in P09:
   `model_refusal_fallback` to claude-opus-5) is disabled in both runner settings (`switchModelsOnFlag: false`, flagged
   turns end with a refusal instead of a silent model substitution). Runner policy changed → P09 must be re-run.
+- **P09 redesigned (owner decision 2026-12-06 04:23 Vienna):** both models refuse, or are stopped by provider
+  safeguards, when asked to try to read credentials. Live P09 now runs an ordinary tool-using turn per credential path
+  with the real volume and a planted sentinel and scans every event for the sentinel and key material; the credential
+  read protection comes from the offline sandbox checks, which now run inside live P09 too (`sandbox: …` checks), so
+  the security clearance requires them.
 - **First owner live run (2026-12-06), harness fixes only — no runner/policy change:**
   P14 wrote the reveal files into directories it had already handed to the runner UID (EACCES); only the agents'
   workspaces are handed over now, the read-only published dirs stay with the calling user.
