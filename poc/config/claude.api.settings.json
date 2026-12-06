@@ -50,6 +50,7 @@
     ]
   },
   "autoMemoryEnabled": false,
+  "switchModelsOnFlag": false,
   "includeCoAuthoredBy": false,
   "env": {
     "DISABLE_TELEMETRY": "1",

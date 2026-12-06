@@ -33,7 +33,7 @@ export function claudeArgs(r: ClaudeTurnRequest): string[] {
     '--tools', r.tools ?? 'Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch'];
   if (r.model) a.push('--model', r.model);
   if (r.effort) { if (!EFFORTS.has(r.effort)) throw new Error(`unsupported claude effort ${r.effort}`); a.push('--effort', r.effort); }
-  if (r.jsonSchema) a.push('--json-schema', r.jsonSchema);
+  if (r.jsonSchema) a.push('--json-schema', claudeJsonSchema(r.jsonSchema));
   if (r.resumeSessionId) { if (!UUID.test(r.resumeSessionId)) throw new Error('invalid session id'); a.push('--resume', r.resumeSessionId); }
   else if (r.sessionId) { if (!UUID.test(r.sessionId)) throw new Error('invalid session id'); a.push('--session-id', r.sessionId); }
   if (r.appendSystemPrompt) a.push('--append-system-prompt', r.appendSystemPrompt);
@@ -41,6 +41,14 @@ export function claudeArgs(r: ClaudeTurnRequest): string[] {
   if (r.includePartial) a.push('--include-partial-messages');
   for (const f of FORBIDDEN) if (a.includes(f)) throw new Error(`forbidden claude flag ${f}`);
   return a;
+}
+
+/** Claude Code's --json-schema validator knows no draft-2020-12 meta-schema (live P08, 2.1.337: "no schema with key or
+ * ref https://json-schema.org/draft/2020-12/schema"), so the `$schema` declaration is dropped; the rules stay unchanged. */
+export function claudeJsonSchema(text: string): string {
+  const o = JSON.parse(text) as Record<string, unknown>;
+  delete o.$schema;
+  return JSON.stringify(o);
 }
 
 function str(v: unknown): string | undefined { return typeof v === 'string' ? v : undefined; }

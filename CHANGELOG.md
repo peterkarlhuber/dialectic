@@ -18,6 +18,11 @@ Feature freeze: deployment and owner tooling only. All 100 requirements unchange
   step 1 and in `update.sh`; `install` and `poc` stop with the build hint when it is missing (found on the owner server).
 - **Tailscale Serve by hand:** `up` no longer runs `sudo tailscale serve`; it prints the command (`DLX_SERVE_PORT`).
 ### Fixed
+- **Second owner live run:** Claude Code 2.1.337 rejects `--json-schema` with a draft-2020-12 `$schema` declaration
+  ("no schema with key or ref"), so every structured Claude turn (P08, and the app's Claude turns) failed; the adapter
+  now drops `$schema` (rules unchanged). Claude Code's automatic model switch after a safeguard flag (seen in P09:
+  `model_refusal_fallback` to claude-opus-5) is disabled in both runner settings (`switchModelsOnFlag: false`, flagged
+  turns end with a refusal instead of a silent model substitution). Runner policy changed → P09 must be re-run.
 - **First owner live run (2026-12-06), harness fixes only — no runner/policy change:**
   P14 wrote the reveal files into directories it had already handed to the runner UID (EACCES); only the agents'
   workspaces are handed over now, the read-only published dirs stay with the calling user.
