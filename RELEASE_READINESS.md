@@ -1,4 +1,4 @@
-# Release readiness — 1.0.0-rc.6
+# Release readiness — 1.0.0-rc.7
 
 **Verdict: release candidate, NOT releasable as 1.0.0 yet.** The code is complete and checked offline and in CI.
 The final release is blocked only by owner-run steps that cannot be done without your server and subscriptions.
@@ -10,7 +10,7 @@ The final release is blocked only by owner-run steps that cannot be done without
 | 2 | No security clearance | Without a live P09 PASS on the target the app refuses every agent turn (by design, A01) |
 | 3 | P13 target deployment not checked | Tailscale ACL, no Funnel, reboot persistence, ARM64 build on the real host |
 | 4 | Real end-to-end use, restore rehearsal | Acceptance criteria that need real providers stay live NOT_RUN |
-| 5 | Formal acceptance | All 100 requirements PENDING (F-001–F-084 + addenda F-085–F-092, F-093–F-100) |
+| 5 | Formal acceptance | All 101 requirements PENDING (F-001–F-084 + addenda F-085–F-092, F-093–F-100, F-101) |
 | 6 | API-key sign-in paths untested live | Only paths a live P09 covered may run; API paths are optional |
 | 7 | Usage/cost capture untested live | Token fields and cumulative-after-resume semantics were checked against the official docs/source of the pinned CLIs (rc.4) but not live; assumptions L-U1–L-U8 in docs/USAGE_AND_COSTS.md, each to be recorded PASS / FAIL / NOT RUN / NOT OBSERVABLE via `scripts/dialectic.sh usage-check` (OWNER_ACCEPTANCE_GUIDE.md step 7) |
 

@@ -138,6 +138,17 @@ test('AT-006: prompts versioned, previewed with enforced policy floor, reset to 
   assert.equal((await c('GET', '/api/prompts/hacker')).statusCode, 400);
 });
 
+test('AT-101: interface language is a saved preference (en/de only) and never changes the discussion language', async () => {
+  const { c } = await ctx();
+  const p0 = (await c('GET', '/api/preferences')).json().preferences;
+  assert.equal(p0.ui_language, 'en', 'English by default (also for installs from before F-101)');
+  assert.equal((await c('PATCH', '/api/preferences', { ui_language: 'fr' })).statusCode, 400);
+  const p1 = (await c('PATCH', '/api/preferences', { ui_language: 'de' })).json().preferences;
+  assert.equal(p1.ui_language, 'de'); assert.equal(p1.discussion_language, 'auto', 'F-004 language unchanged');
+  const d = (await c('POST', '/api/discussions', { prompt: 'p' })).json();
+  assert.equal(d.brief.language, 'auto', 'a new brief takes the discussion language, never the interface language');
+});
+
 test('AT-017 + AT-005: saved defaults feed drafts; snapshot unaffected by later defaults; efforts the CLI does not accept and unsafe model ids rejected', async () => {
   const { c, db } = await ctx();
   const p = (await c('GET', '/api/preferences')).json().preferences;

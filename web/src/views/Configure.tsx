@@ -5,6 +5,7 @@ import { navigate, linkProps } from '../router.ts';
 import { ErrorNotice, Loading, Markdown } from '../ui.tsx';
 import { AgentCard, BillingSummary, useAgentMeta, type AgentRole, type AgentValue } from './Agents.tsx';
 import { Icon } from '../icons.tsx';
+import { t, isDe, tmap } from '../i18n.ts';
 
 export function Configure({ id }: { id: string }) {
   const [snap, setSnap] = useState<Snapshot | null>(null); const [cfg, setCfg] = useState<SessionConfig | null>(null); const [preset, setPreset] = useState<string>('balanced');
@@ -25,7 +26,7 @@ export function Configure({ id }: { id: string }) {
   };
   if (err && !snap) return <ErrorNotice error={err} />;
   if (!snap || !cfg) return <Loading />;
-  if (snap.discussion.state !== 'DRAFT') return <div><h1>Configuration</h1><p>This discussion has started; change limits from the workspace.</p><a {...linkProps(`/d/${id}`)}>Open workspace</a></div>;
+  if (snap.discussion.state !== 'DRAFT') return <div><h1>{t('Configuration')}</h1><p>{t('This discussion has started; change limits from the workspace.')}</p><a {...linkProps(`/d/${id}`)}>{t('Open workspace')}</a></div>;
   const set = (f: (c: SessionConfig) => void) => { const n = structuredClone(cfg); f(n); setCfg(n); setPreset('custom'); };
   const min = (ms: number) => Math.round(ms / 60_000);
   const save = async (): Promise<{ ok: boolean; version: number }> => {
@@ -49,49 +50,49 @@ export function Configure({ id }: { id: string }) {
   };
   const roleVal = (r: AgentRole): AgentValue => cfg.roles[r];
   const setRole = (r: AgentRole) => (v: AgentValue) => set((c) => { Object.assign(c.roles[r], v); });
-  const PRESET_NOTE: Record<string, string> = { quick: 'A short exchange for a first orientation.', balanced: 'Enough rounds for a real debate and a reviewed report.', deep: 'Long, thorough research with more time per turn.' };
+  const PRESET_NOTE: Record<string, string> = tmap({ quick: 'A short exchange for a first orientation.', balanced: 'Enough rounds for a real debate and a reviewed report.', deep: 'Long, thorough research with more time per turn.' });
   return <div>
-    <div className="page-head"><div><div className="eyebrow">New discussion · step 2 of 2</div><h1>Configure discussion</h1></div></div>
-    <blockquote className="brief-quote"><Markdown text={snap.brief.original_prompt || '_File-only brief_'} />
+    <div className="page-head"><div><div className="eyebrow">{t('New discussion · step 2 of 2')}</div><h1>{t('Configure discussion')}</h1></div></div>
+    <blockquote className="brief-quote"><Markdown text={snap.brief.original_prompt || `_${t('File-only brief')}_`} />
       {snap.brief.attachments.length > 0 && <small className="muted"><Icon name="attach" size={14} /> {snap.brief.attachments.map((a) => a.name).join(', ')}</small>}</blockquote>
 
-    <h2>Depth</h2>
+    <h2>{t('Depth')}</h2>
     <div className="row" style={{ alignItems: 'center', gap: 12 }}>
-      <div className="seg" role="group" aria-label="Preset">{['quick', 'balanced', 'deep'].map((p) => <button key={p} aria-pressed={preset === p} onClick={() => loadPreset(p).catch(setErr)}>{p[0]!.toUpperCase() + p.slice(1)}</button>)}</div>
-      {preset === 'custom' ? <span className="chip">custom</span> : <small className="muted">{PRESET_NOTE[preset]}</small>}</div>
+      <div className="seg" role="group" aria-label={t('Preset')}>{(['quick', 'balanced', 'deep'] as const).map((p) => <button key={p} aria-pressed={preset === p} onClick={() => loadPreset(p).catch(setErr)}>{{ quick: t('Quick'), balanced: t('Balanced'), deep: t('Deep') }[p]}</button>)}</div>
+      {preset === 'custom' ? <span className="chip">{t('custom')}</span> : <small className="muted">{PRESET_NOTE[preset]}</small>}</div>
     <div className="summary" style={{ marginTop: 12 }}>
-      <div><b>{cfg.max_rounds}</b><span>rounds at most</span></div>
-      <div><b>{min(cfg.max_active_ms)} min</b><span>active time, {min(cfg.final_reserve_ms)} min kept for the report</span></div>
-      <div><b>{{ adaptive: 'Adaptive', fixed: 'Fixed', manual: 'Manual' }[cfg.mode]}</b><span>{cfg.mode === 'adaptive' ? 'stops when both agents agree' : cfg.mode === 'manual' ? 'you authorize each turn' : 'runs all rounds'}</span></div>
-      <div><b>{cfg.observer_interval === 'final' ? 'At the end' : `Every ${cfg.observer_interval === 1 ? '' : cfg.observer_interval + ' '}round${cfg.observer_interval === 1 ? '' : 's'}`}</b><span>notebook updates, in parallel</span></div>
+      <div><b>{cfg.max_rounds}</b><span>{t('rounds at most')}</span></div>
+      <div><b>{min(cfg.max_active_ms)} min</b><span>{t('active time, {n} min kept for the report', { n: min(cfg.final_reserve_ms) })}</span></div>
+      <div><b>{{ adaptive: t('Adaptive'), fixed: t('Fixed'), manual: t('Manual') }[cfg.mode]}</b><span>{cfg.mode === 'adaptive' ? t('stops when both agents agree') : cfg.mode === 'manual' ? t('you authorize each turn') : t('runs all rounds')}</span></div>
+      <div><b>{cfg.observer_interval === 'final' ? t('At the end') : cfg.observer_interval === 1 ? t('Every round') : t('Every {n} rounds', { n: cfg.observer_interval })}</b><span>{t('notebook updates, in parallel')}</span></div>
     </div>
 
-    <div className="row between" style={{ marginTop: 32 }}><h2 style={{ margin: 0 }}>Agents</h2>
-      <div className="row"><button className="ghost" onClick={swap} title="Exchange provider, sign-in, model and effort of Analyst and Explorer"><Icon name="swap" />Swap Analyst ↔ Explorer</button>
-        <button className="ghost" onClick={saveDefaults}>{defSaved ? <><Icon name="check" />Saved as defaults</> : 'Save as my defaults'}</button></div></div>
-    <p className="muted" style={{ marginTop: 6 }}>Each role chooses its own provider, sign-in, model and effort — both debaters may even use the same provider; they always keep separate sessions and workspaces. Model and effort go unchanged to the official CLI.</p>
+    <div className="row between" style={{ marginTop: 32 }}><h2 style={{ margin: 0 }}>{t('Agents')}</h2>
+      <div className="row"><button className="ghost" onClick={swap} title={t('Exchange provider, sign-in, model and effort of Analyst and Explorer')}><Icon name="swap" />{t('Swap Analyst ↔ Explorer')}</button>
+        <button className="ghost" onClick={saveDefaults}>{defSaved ? <><Icon name="check" />{t('Saved as defaults')}</> : t('Save as my defaults')}</button></div></div>
+    <p className="muted" style={{ marginTop: 6 }}>{t('Each role chooses its own provider, sign-in, model and effort — both debaters may even use the same provider; they always keep separate sessions and workspaces. Model and effort go unchanged to the official CLI.')}</p>
     <div className="agents">{(['analyst', 'explorer', 'observer'] as const).map((r) => <AgentCard key={r} role={r} value={roleVal(r)} onChange={setRole(r)} meta={meta} />)}</div>
     <BillingSummary roles={{ analyst: roleVal('analyst'), explorer: roleVal('explorer'), observer: roleVal('observer') }} />
 
-    {!reviewAvailable && <div className="banner">In this version the final report is a <strong>direct synthesis by the Observer, not reviewed</strong> by the two agents.</div>}
+    {!reviewAvailable && <div className="banner">{isDe() ? <>In dieser Version ist der Abschlussbericht eine <strong>direkte Synthese des Observers, nicht geprüft</strong> von den beiden Agenten.</> : <>In this version the final report is a <strong>direct synthesis by the Observer, not reviewed</strong> by the two agents.</>}</div>}
     {reviewAvailable && <label className="check" style={{ marginTop: 16 }}><input type="checkbox" checked={cfg.final_review} onChange={(e) => set((c) => { c.final_review = e.target.checked; })} />
-      <span>Independent final review by Analyst and Explorer, then one Observer revision (reserves 4 final turns). Off: direct synthesis, labelled “not reviewed”.</span></label>}
-    <details style={{ marginTop: 24 }}><summary>Advanced settings</summary>
+      <span>{t('Independent final review by Analyst and Explorer, then one Observer revision (reserves 4 final turns). Off: direct synthesis, labelled “not reviewed”.')}</span></label>}
+    <details style={{ marginTop: 24 }}><summary>{t('Advanced settings')}</summary>
       <div className="grid3">
-        <div><label htmlFor="mode">Mode</label><select id="mode" value={cfg.mode} onChange={(e) => set((c) => { c.mode = e.target.value as SessionConfig['mode']; })}><option value="adaptive">Adaptive (stop when both recommend)</option><option value="fixed">Fixed rounds</option><option value="manual">Manual (authorize each turn)</option></select></div>
-        <div><label htmlFor="init">First round</label><select id="init" value={cfg.initial_mode} onChange={(e) => set((c) => { c.initial_mode = e.target.value as SessionConfig['initial_mode']; })}><option value="independent">Independent, in parallel</option><option value="sequential">Sequential</option></select></div>
-        <div><label htmlFor="obs">Observer updates</label><select id="obs" value={String(cfg.observer_interval)} onChange={(e) => set((c) => { c.observer_interval = (e.target.value === 'final' ? 'final' : Number(e.target.value)) as SessionConfig['observer_interval']; })}>
-          {['1', '2', '3', '5'].map((x) => <option key={x} value={x}>every {x} round(s)</option>)}<option value="final">final only</option></select></div>
-        <div><label htmlFor="rounds">Max rounds</label><input id="rounds" type="number" min={1} max={30} value={cfg.max_rounds} onChange={(e) => set((c) => { c.max_rounds = Number(e.target.value); })} /></div>
-        <div><label htmlFor="time">Active time (min)</label><input id="time" type="number" min={1} value={min(cfg.max_active_ms)} onChange={(e) => set((c) => { c.max_active_ms = Number(e.target.value) * 60_000; })} /></div>
-        <div><label htmlFor="reserve">Final reserve (min)</label><input id="reserve" type="number" min={0} value={min(cfg.final_reserve_ms)} onChange={(e) => set((c) => { c.final_reserve_ms = Number(e.target.value) * 60_000; })} /></div>
+        <div><label htmlFor="mode">{t('Mode')}</label><select id="mode" value={cfg.mode} onChange={(e) => set((c) => { c.mode = e.target.value as SessionConfig['mode']; })}><option value="adaptive">{t('Adaptive (stop when both recommend)')}</option><option value="fixed">{t('Fixed rounds')}</option><option value="manual">{t('Manual (authorize each turn)')}</option></select></div>
+        <div><label htmlFor="init">{t('First round')}</label><select id="init" value={cfg.initial_mode} onChange={(e) => set((c) => { c.initial_mode = e.target.value as SessionConfig['initial_mode']; })}><option value="independent">{t('Independent, in parallel')}</option><option value="sequential">{t('Sequential')}</option></select></div>
+        <div><label htmlFor="obs">{t('Observer updates')}</label><select id="obs" value={String(cfg.observer_interval)} onChange={(e) => set((c) => { c.observer_interval = (e.target.value === 'final' ? 'final' : Number(e.target.value)) as SessionConfig['observer_interval']; })}>
+          {['1', '2', '3', '5'].map((x) => <option key={x} value={x}>{x === '1' ? t('every round') : t('every {n} rounds', { n: x })}</option>)}<option value="final">{t('final only')}</option></select></div>
+        <div><label htmlFor="rounds">{t('Max rounds')}</label><input id="rounds" type="number" min={1} max={30} value={cfg.max_rounds} onChange={(e) => set((c) => { c.max_rounds = Number(e.target.value); })} /></div>
+        <div><label htmlFor="time">{t('Active time (min)')}</label><input id="time" type="number" min={1} value={min(cfg.max_active_ms)} onChange={(e) => set((c) => { c.max_active_ms = Number(e.target.value) * 60_000; })} /></div>
+        <div><label htmlFor="reserve">{t('Final reserve (min)')}</label><input id="reserve" type="number" min={0} value={min(cfg.final_reserve_ms)} onChange={(e) => set((c) => { c.final_reserve_ms = Number(e.target.value) * 60_000; })} /></div>
       </div>
-      <fieldset><legend>Tools <small className="muted" style={{ fontWeight: 400 }}>· enforced by the runner, not by prompts</small></legend>{(['web', 'read_inputs', 'python', 'write_artifacts'] as const).map((t) => <label key={t} className="check">
-        <input type="checkbox" checked={cfg.tools[t]} onChange={(e) => set((c) => { c.tools[t] = e.target.checked; })} />{{ web: 'Web research (approved public endpoints)', read_inputs: 'Read attached files', python: 'Python calculations', write_artifacts: 'Write result files' }[t]}</label>)}</fieldset>
+      <fieldset><legend>{t('Tools')} <small className="muted" style={{ fontWeight: 400 }}>· {t('enforced by the runner, not by prompts')}</small></legend>{(['web', 'read_inputs', 'python', 'write_artifacts'] as const).map((k) => <label key={k} className="check">
+        <input type="checkbox" checked={cfg.tools[k]} onChange={(e) => set((c) => { c.tools[k] = e.target.checked; })} />{{ web: t('Web research (approved public endpoints)'), read_inputs: t('Read attached files'), python: t('Python calculations'), write_artifacts: t('Write result files') }[k]}</label>)}</fieldset>
     </details>
-    {errors.length > 0 && <div className="notice error" role="alert"><strong>Cannot start yet:</strong><ul style={{ margin: '6px 0' }}>{errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
-      <a {...linkProps('/settings#connections')}>Provider connections</a> · <a {...linkProps('/setup')}>Setup</a></div>}
+    {errors.length > 0 && <div className="notice error" role="alert"><strong>{t('Cannot start yet:')}</strong><ul style={{ margin: '6px 0' }}>{errors.map((e, i) => <li key={i}>{t(e)}</li>)}</ul>
+      <a {...linkProps('/settings#connections')}>{t('Provider connections')}</a> · <a {...linkProps('/setup')}>{t('Setup')}</a></div>}
     <ErrorNotice error={err} />
-    <div className="actionbar"><button onClick={() => save().catch(setErr)}>Save draft</button><button className="primary" disabled={busy} onClick={start}><Icon name="play" size={16} />{busy ? 'Starting…' : 'Start discussion'}</button></div>
+    <div className="actionbar"><button onClick={() => save().catch(setErr)}>{t('Save draft')}</button><button className="primary" disabled={busy} onClick={start}><Icon name="play" size={16} />{busy ? t('Starting…') : t('Start discussion')}</button></div>
   </div>;
 }

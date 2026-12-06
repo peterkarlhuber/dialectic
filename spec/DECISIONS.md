@@ -43,3 +43,9 @@ Stages 6–8 interleave. User may leave browser; server maintains bounded work. 
   subscriptions show calls, time, tokens and limit errors, no fictional quota or API-equivalent cost; per-discussion
   and per-report-version summaries; CSV of usage data only. Requirements F-093–F-099.
 * **Mobile long discussions** usable (controls, tabs, composer, keyboard, safe areas). Requirement F-100.
+
+## Addendum 2026-12-06b (owner decision, addition only — F-001–F-100 unchanged)
+* **Interface language English/German.** Peter (project thread, 2026-12-06): "auch die Oberfläche soll zwischen
+  Englisch und Deutsch umschaltbar sein". Lifts the feature freeze for this feature only. English stays the default;
+  the switch changes only the interface. The discussion and report language (F-004) stays a separate per-discussion
+  choice; prompts, exports and the runner (security fingerprint, P09 clearance) are untouched. Requirement F-101.

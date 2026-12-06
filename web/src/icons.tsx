@@ -40,6 +40,7 @@ const P: Record<string, string> = {
   pin: 'M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7',
   usage: 'M3.5 17.5a8.5 8.5 0 1 1 17 0M12 17.5l3.6-5.2M7 17.5h.01M17 17.5h.01',
   history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
+  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
 };
 export type IconName = keyof typeof P;
 

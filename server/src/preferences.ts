@@ -8,6 +8,8 @@ export interface RolePref { provider: ProviderId; auth: AuthMethod; model: strin
 
 export interface Preferences {
   theme: 'light' | 'dark' | 'system';
+  /** F-101: interface language only; never used for prompts, discussions or reports (F-004 is discussion_language). */
+  ui_language: 'en' | 'de';
   discussion_language: string;      // 'auto' or a BCP-47-like tag; independent of the UI language
   default_preset: 'quick' | 'balanced' | 'deep';
   default_profile: string;
@@ -25,7 +27,7 @@ export interface Preferences {
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
-  theme: 'system', discussion_language: 'auto', default_preset: 'balanced', default_profile: 'auto', mode: 'adaptive', initial_mode: 'independent',
+  theme: 'system', ui_language: 'en', discussion_language: 'auto', default_preset: 'balanced', default_profile: 'auto', mode: 'adaptive', initial_mode: 'independent',
   roles: { analyst: { provider: 'openai', auth: 'subscription', model: '', effort: '' }, explorer: { provider: 'anthropic', auth: 'subscription', model: '', effort: '' },
     observer: { provider: 'anthropic', auth: 'subscription', model: '', effort: '', final_effort: '' } },
   tools: { web: false, read_inputs: true, python: true, write_artifacts: true },
@@ -37,6 +39,7 @@ const roleModel = { type: 'object', additionalProperties: false, properties: rol
 export const PREFERENCES_PATCH_SCHEMA = {
   type: 'object', additionalProperties: false, properties: {
     theme: { enum: ['light', 'dark', 'system'] },
+    ui_language: { enum: ['en', 'de'] },
     discussion_language: { type: 'string', pattern: '^(auto|[a-z]{2,3}(-[A-Za-z0-9]{2,8})?)$' },
     default_preset: { enum: ['quick', 'balanced', 'deep'] },
     default_profile: { enum: ['auto', 'research', 'mathematics', 'creativity', 'innovation', 'critical_review', 'free_exploration'] },

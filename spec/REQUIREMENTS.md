@@ -505,3 +505,8 @@ CSV download of the filtered usage ledger with usage and attribution data only (
 Decision: UJ-07 | target V1.0 | AT-100
 
 On phones the composer stays reachable at the bottom, the tab bar (Discussion / Notebook / Activity / Files) and the essential controls (pause, resume, next, write) stay reachable at the top while scrolling, inputs use 16 px (no iOS focus zoom), safe areas and the on-screen keyboard are respected, and no control is covered.
+
+### F-101 — Interface language English/German
+Decision: UJ-01 | target V1.0 | AT-101
+
+Interface language switchable between English (default) and German at any time — on the sign-in page, in the sidebar and in Settings; applies immediately to every view without a reload, is saved with the owner preferences (also when chosen before sign-in) and in the browser, sets the document language, and uses German number and date formats; every interface text has a German translation (fixed server labels included); the discussion/report language (F-004), prompts, exports and the runner security fingerprint are not affected.

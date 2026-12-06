@@ -1,6 +1,6 @@
 {
   "name": "levuvo-dialectic",
-  "version": "1.0.0-rc.6",
+  "version": "1.0.0-rc.7",
   "private": true,
   "description": "Levuvo Dialectic \u2014 Two minds. New perspectives.",
   "type": "module",
@@ -18,7 +18,8 @@
     "test:ui": "npm run build:web && node --disable-warning=ExperimentalWarning --test ui-test/*.test.ts",
     "scan:secrets": "node scripts/secret-scan.mjs",
     "scan:deps": "npm audit --audit-level=low",
-    "screenshots": "npm run build:web && node --disable-warning=ExperimentalWarning ui-test/gallery.ts docs/screenshots"
+    "screenshots": "npm run build:web && node --disable-warning=ExperimentalWarning ui-test/gallery.ts docs/screenshots",
+    "screenshots:de": "npm run build:web && node --disable-warning=ExperimentalWarning ui-test/gallery.ts docs/screenshots/de --lang de --variants desktop-light,mobile-light"
   },
   "dependencies": {
     "@fastify/multipart": "10.1.9",
