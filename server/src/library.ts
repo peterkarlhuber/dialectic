@@ -1,7 +1,8 @@
 // Connected Discovery (V0.4, UJ-10/UJ-11): library search and organization, archive/restore, controlled deletion,
 // reopen with a new epoch, branches from a discussion/item/message with selected immutable context, discovery map.
 import { createHash, randomUUID } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { rmSync, existsSync } from 'node:fs';
+import { dockerOut, bind } from '../../poc/src/live.ts';
 import { type Db, tx, now, AppError } from './db.ts';
 import { appendEvent } from './events.ts';
 import { getDiscussion, transition, busyGate, createDiscussion, type DiscussionRow } from './state.ts';
@@ -97,7 +98,7 @@ export function deletePreview(db: Db, id: string): { discussion: { id: string; t
 const confirmToken = (d: DiscussionRow) => createHash('sha256').update(`delete:${d.id}:${d.version}`).digest('hex').slice(0, 24);
 
 /** Delete one discussion: rows (cascade), search entries, workspaces, unreferenced blobs. Children are never deleted. */
-export function deleteDiscussion(db: Db, store: BlobStore, ws: Workspaces | undefined, id: string, token: string, gcLock: { held: boolean }): { deleted: string; blobs_removed: number } {
+export function deleteDiscussion(db: Db, store: BlobStore, ws: Workspaces | undefined, id: string, token: string, gcLock: { held: boolean }): { deleted: string; blobs_removed: number; leftover_dirs: string[] } {
   const removed = tx(db, () => {
     const d = getDiscussion(db, id);
     if (ACTIVE.includes(d.state)) throw new AppError(409, 'invalid_state', 'pause or end the discussion before deleting it');
@@ -109,8 +110,12 @@ export function deleteDiscussion(db: Db, store: BlobStore, ws: Workspaces | unde
     db.prepare('DELETE FROM discussion WHERE id = ?').run(id);
     return blobs;
   });
-  if (ws) for (const p of ws.discussionDirs(id)) rmSync(p, { recursive: true, force: true });
-  return { deleted: id, blobs_removed: gcBlobs(db, store, removed, gcLock) };
+  // Agent workspaces contain files owned by the runner UID (10001); the app user may not be allowed to remove them.
+  // The discussion is already gone at this point, so a failure here must not turn into an error: the directories are
+  // returned and removed with the runner image as root by the caller (removeLeftoverDirs).
+  const leftover: string[] = [];
+  if (ws) for (const p of ws.discussionDirs(id)) { try { rmSync(p, { recursive: true, force: true }); } catch { leftover.push(p); } }
+  return { deleted: id, blobs_removed: gcBlobs(db, store, removed, gcLock), leftover_dirs: leftover };
 }
 
 /** Remove blobs no longer referenced anywhere (attachments, artifacts, exports of any discussion). Serialized with backups. */
@@ -262,4 +267,16 @@ export function getBranchInfo(db: Db, id: string) {
 export function discoveryMap(db: Db): { nodes: Array<{ id: string; title: string; state: string; archived: boolean; parent_id: string | null; parent_original_id: string | null; parent_title: string | null; parent_missing: boolean; origin_type: string | null }> } {
   const rows = db.prepare(`SELECT d.id, d.title, d.state, d.archived_at, b.parent_id, b.parent_original_id, b.parent_title, b.origin_type FROM discussion d LEFT JOIN branch b ON b.child_id = d.id ORDER BY d.created_at`).all() as Array<{ id: string; title: string; state: string; archived_at: string | null; parent_id: string | null; parent_original_id: string | null; parent_title: string | null; origin_type: string | null }>;
   return { nodes: rows.map((r) => ({ id: r.id, title: r.title, state: r.state, archived: !!r.archived_at, parent_id: r.parent_id, parent_original_id: r.parent_original_id, parent_title: r.parent_title, parent_missing: !!r.parent_original_id && !r.parent_id, origin_type: r.origin_type })) };
+}
+
+/** Remove workspace directories the app user cannot delete (agent-owned files) with a short root helper container of the
+ * runner image (no network, only that directory mounted). Returns the directories that still exist. */
+export async function removeLeftoverDirs(dirs: string[], image: string | undefined, run: (args: string[]) => Promise<{ code: number }> = (a) => dockerOut(a, 60_000)): Promise<string[]> {
+  const left: string[] = [];
+  for (const d of dirs) {
+    if (image) await run(['run', '--rm', '--user', '0', '--network', 'none', ...bind(d, '/d'), '--entrypoint', 'sh', image, '-c', 'rm -rf /d/* /d/.[!.]* /d/..?* 2>/dev/null; true']).catch(() => ({ code: -1 }));
+    try { rmSync(d, { recursive: true, force: true }); } catch { /* still not removable */ }
+    if (existsSync(d)) left.push(d);
+  }
+  return left;
 }

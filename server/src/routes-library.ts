@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Db } from './db.ts';
 import type { BlobStore } from './files.ts';
 import type { Controller } from './controller.ts';
-import { searchLibrary, setFavorite, setTags, listTags, getLibraryView, saveLibraryView, setArchived, deletePreview, deleteDiscussion, reopen,
+import { searchLibrary, setFavorite, setTags, listTags, getLibraryView, saveLibraryView, setArchived, deletePreview, deleteDiscussion, removeLeftoverDirs, reopen,
   branchSnapshot, snapshotMarkdown, contextSha256, createBranch, getBranchInfo, discoveryMap, type LibraryQuery, type BranchRequest } from './library.ts';
 import { createBackup, listBackups } from './backup.ts';
 import { getDiscussion } from './state.ts';
@@ -29,7 +29,7 @@ const branchBody = { type: 'object', additionalProperties: false, required: ['or
     attachment_ids: { type: 'array', maxItems: 50, items: { type: 'string', pattern: UUID } }, report: { type: 'boolean' } } },
   prompt: { type: 'string', maxLength: 32_000 }, title: { type: 'string', maxLength: 200 }, expected_context_sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' } } } as const;
 
-export interface LibraryDeps { store: BlobStore; controller?: Controller; backupRoot?: string; gcLock: { held: boolean } }
+export interface LibraryDeps { store: BlobStore; controller?: Controller; backupRoot?: string; gcLock: { held: boolean }; runnerEnv?: { image: string } }
 
 export function registerLibraryRoutes(app: FastifyInstance, db: Db, deps: LibraryDeps): void {
   app.get('/api/discussions', { schema: { querystring: { type: 'object', additionalProperties: false, properties: libraryProps } } },
@@ -52,7 +52,12 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db, deps: Librar
 
   app.get('/api/discussions/:id/delete-preview', { schema: { params: idParam } }, async (req: FastifyRequest<{ Params: { id: string } }>) => deletePreview(db, req.params.id));
   app.delete('/api/discussions/:id', { schema: { params: idParam, querystring: { type: 'object', additionalProperties: false, required: ['confirm'], properties: { confirm: { type: 'string', pattern: '^[0-9a-f]{24}$' } } } } },
-    async (req: FastifyRequest<{ Params: { id: string }; Querystring: { confirm: string } }>) => deleteDiscussion(db, deps.store, deps.controller?.ws, req.params.id, req.query.confirm, deps.gcLock));
+    async (req: FastifyRequest<{ Params: { id: string }; Querystring: { confirm: string } }>) => {
+      const { leftover_dirs, ...r } = deleteDiscussion(db, deps.store, deps.controller?.ws, req.params.id, req.query.confirm, deps.gcLock);
+      const left = leftover_dirs.length ? await removeLeftoverDirs(leftover_dirs, deps.runnerEnv?.image) : [];
+      if (left.length) req.log.warn({ dirs: left }, 'discussion deleted, but some workspace files could not be removed');
+      return { ...r, workspace_files_left: left.length > 0 };
+    });
 
   app.post('/api/discussions/:id/reopen', { schema: { params: idParam, body: { type: 'object', additionalProperties: false, required: ['expected_version', 'add_rounds', 'add_minutes'], properties: {
     expected_version: { type: 'integer', minimum: 1 }, add_rounds: { type: 'integer', minimum: 1, maximum: 20 }, add_minutes: { type: 'integer', minimum: 5, maximum: 600 } } } } },

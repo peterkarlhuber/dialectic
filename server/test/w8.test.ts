@@ -282,3 +282,15 @@ test('T-LIBRARY API: library query, tags, favorite, delete with confirmation, re
   assert.equal((await app.inject({ method: 'DELETE', url: `/api/discussions/${id}?confirm=${prev.confirm_token}`, headers: M })).statusCode, 200);
   assert.equal((await app.inject({ url: `/api/discussions/${id}`, headers: H })).statusCode, 404);
 });
+
+test('Owner 2026-12-06: agent-owned workspace files left after deletion are removed by a root helper of the runner image; never an error', async () => {
+  const { removeLeftoverDirs } = await import('../src/library.ts');
+  const base = mkdtempSync(join(tmpdir(), 'dlx-left-')); const d = join(base, 'disc'); mkdirSync(join(d, 'epoch-1'), { recursive: true }); writeFileSync(join(d, 'epoch-1', 'x.py'), 'print(1)');
+  const calls: string[][] = [];
+  assert.deepEqual(await removeLeftoverDirs([d], 'dialectic-runner:poc', async (a) => { calls.push(a); return { code: 0 }; }), []);
+  assert.equal(calls.length, 1); const a = calls[0]!;
+  assert.deepEqual(a.slice(0, 6), ['run', '--rm', '--user', '0', '--network', 'none']); assert.ok(a.includes('dialectic-runner:poc')); assert.ok(a.some((x) => x.includes(d)), 'only that directory is mounted');
+  assert.ok(!existsSync(d));
+  // helper unavailable → reported, not thrown
+  assert.deepEqual(await removeLeftoverDirs([join(base, 'gone')], undefined), []);
+});

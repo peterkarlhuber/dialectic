@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — deletion without a false error
+- Deleting a discussion whose agents had written files no longer reports "internal": agent files belong to the runner
+  user and could not be removed by the app, which failed the request after the discussion was already deleted. They are
+  now removed with a short root helper container of the runner image (no network, only that directory mounted); if even
+  that fails, the deletion still succeeds and the leftover is logged.
+
 ## Unreleased — tool activity list
 - "Tool activity" merges the history fetched when it was opened with steps streamed afterwards and refetches on every
   open. Before, a list opened early in a long turn stayed at that state (owner saw "63 steps" but an empty list).

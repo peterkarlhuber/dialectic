@@ -111,7 +111,7 @@ export function buildApp(db: Db, cfg: AppConfig, deps: AppDeps): FastifyInstance
   if (deps.controller) registerRunRoutes(app, db, deps.store, deps.controller);
   registerUsageRoutes(app, db);
   app.get('/api/status', async () => systemStatus(db, { dataDir: deps.dataDir, backupRoot: deps.backupRoot, dbPath: deps.dbPath }));
-  registerLibraryRoutes(app, db, { store: deps.store, controller: deps.controller, backupRoot: deps.backupRoot, gcLock: deps.gcLock ?? { held: false } });
+  registerLibraryRoutes(app, db, { store: deps.store, controller: deps.controller, backupRoot: deps.backupRoot, gcLock: deps.gcLock ?? { held: false }, runnerEnv: deps.runnerEnv });
 
   app.get('/api/health', async () => ({ ok: true }));
   app.get('/api/setup/clearance', async () => {
