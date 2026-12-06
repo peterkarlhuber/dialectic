@@ -71,20 +71,21 @@ test('2026-12-05: the clearance covers only the credential paths P09 tested; an 
   await assert.rejects(requireClearance(g, 'anthropic:subscription'), /has not tested/);
 });
 
-test('A01: DockerClearanceGuard caches the fingerprint, fails closed when it cannot be computed, and reacts to revoke immediately', async () => {
+test('A01: DockerClearanceGuard caches the fingerprint, fails closed when it cannot be computed, and reacts to grant and revoke immediately', async () => {
   const { db } = tempDb();
   let calls = 0; let fail = false;
   const g = new DockerClearanceGuard(db, { image: 'i', network: 'n', seccompProfile: 's', authVolume: { codex: 'a', claude: 'b' }, memory: '2g', cpus: '2', pids: 256 }, 60_000,
     async () => { calls++; if (fail) throw new Error('docker down'); return FP; });
   assert.equal((await g.check()).valid, false);
-  grantFromEvidence(db, evidence(), FP); g.invalidate();
-  assert.equal((await g.check()).valid, true);
-  assert.equal((await g.check()).valid, true); assert.equal(calls, 2, 'second check served from cache');
+  assert.equal((await g.check()).valid, false); assert.equal(calls, 1, 'second check served from cache');
+  grantFromEvidence(db, evidence(), FP);
+  assert.equal((await g.check()).valid, true, 'a new grant takes effect without waiting for the cache (owner saw a stale red status after up)');
+  assert.equal((await g.check()).valid, true); assert.equal(calls, 2, 'same record → served from cache');
   revoke(db, 'owner');
   assert.equal((await g.check()).valid, false, 'revocation takes effect without waiting for the cache');
   g.invalidate(); fail = true;
   assert.equal((await g.check()).state, 'revoked');
-  grantFromEvidence(db, evidence(), FP); g.invalidate();
+  grantFromEvidence(db, evidence(), FP);
   assert.equal((await g.check()).state, 'unavailable', 'Docker unreachable → not cleared');
   await assert.rejects(requireClearance(undefined), /security clearance/i, 'no guard configured → refused');
 });
